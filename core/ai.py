@@ -39,6 +39,8 @@ def _post(url, headers, body, timeout=180):
     except urllib.error.URLError as e:
         raise RuntimeError("Cannot reach the AI service (internet or Ollama not running): " + str(e.reason))
 
+DEFAULT_CLAUDE_MODEL = "claude-sonnet-4-20250514"
+
 def ask(cfg, system, user, max_tokens=4096):
     if cfg.get("provider") == "ollama":
         base = cfg.get("ollama_url", "http://localhost:11434").rstrip("/")
@@ -50,7 +52,7 @@ def ask(cfg, system, user, max_tokens=4096):
     if not key: raise RuntimeError("No API key. Open the Settings tab and paste your Claude API key (or choose Ollama).")
     r = _post("https://api.anthropic.com/v1/messages",
               {"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-              {"model": cfg.get("model", "claude-sonnet-5-5"), "max_tokens": max_tokens, "system": system,
+              {"model": cfg.get("model") or DEFAULT_CLAUDE_MODEL, "max_tokens": max_tokens, "system": system,
                "messages": [{"role": "user", "content": user}]})
     return "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text")
 
@@ -95,3 +97,45 @@ def ideas(cfg, niche, n=10, language="English (UK)"):
     out = [{"title": str(i.get("title", "")).strip(), "hook": str(i.get("hook", "")).strip()} for i in d.get("ideas", []) if i.get("title")]
     if not out: raise RuntimeError("No ideas returned. Try again.")
     return out
+
+
+def from_transcript(cfg, scenes, style="Storytelling"):
+    """Enrich Whisper-transcribed scenes with title, subtitle, description, hashtags, and per-scene theme/pose."""
+    items = [{"index": i, "text": sc.get("text", "")} for i, sc in enumerate(scenes) if (sc.get("text") or "").strip()]
+    if not items:
+        raise RuntimeError("Transcript has no text to analyze.")
+    user = (
+        f"Analyze this transcribed audio script (already split into {len(items)} timed caption chunks).\n"
+        f"Style hint: {style}.\n"
+        f"Chunks:\n{json.dumps(items, ensure_ascii=False)}\n\n"
+        "Keep the exact same number of scenes and keep each scene's spoken text unchanged (only minor punctuation fixes if needed).\n"
+        "Return JSON only:\n"
+        '{"title": "max 4 words, shown on screen", "subtitle": "max 6 words", '
+        '"scenes": [{"index": 0, "theme": "auto|rain|day|night", "pose": "normal|question|excited"}], '
+        '"description": "YouTube/TikTok description, 2-3 sentences", "hashtags": ["#tag1", "#tag2"]}'
+    )
+    d = parse_json(ask(cfg, SYSTEM, user, max_tokens=4096))
+    by_idx = {}
+    for entry in d.get("scenes", []):
+        if isinstance(entry, dict) and "index" in entry:
+            try:
+                by_idx[int(entry["index"])] = entry
+            except Exception:
+                pass
+    merged = []
+    for i, sc in enumerate(scenes):
+        ai_sc = by_idx.get(i, {})
+        th = ai_sc.get("theme", sc.get("theme", "auto"))
+        po = ai_sc.get("pose", sc.get("pose", "normal"))
+        out_sc = dict(sc)
+        out_sc["theme"] = th if th in THEMES else "auto"
+        out_sc["pose"] = po if po in POSES else "normal"
+        merged.append(out_sc)
+    tags = [("#" + str(t).lstrip("# ").replace(" ", "")) for t in d.get("hashtags", []) if str(t).strip()]
+    return {
+        "title": str(d.get("title", "")).strip(),
+        "subtitle": str(d.get("subtitle", "")).strip(),
+        "scenes": merged,
+        "description": str(d.get("description", "")).strip(),
+        "hashtags": tags,
+    }

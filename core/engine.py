@@ -88,18 +88,92 @@ def envelope(x, sr, fps, n):
     e = np.clip(e / (np.percentile(e, 95) + 1e-9), 0, 1)
     return np.convolve(e, [.25, .5, .25], mode="same")
 
-def whisper_segments(path, log):
+WHISPER_MODELS = ("tiny", "base", "small", "medium", "large-v3-turbo")
+_WHISPER_CACHE = {}
+
+def _load_whisper_model(model_size="small", log=None):
+    from faster_whisper import WhisperModel
+    size = model_size if model_size in WHISPER_MODELS else "small"
+    if size in _WHISPER_CACHE:
+        return _WHISPER_CACHE[size]
+    attempts = [("cuda", "int8_float16"), ("cuda", "float16"), ("cuda", "float32"), ("cpu", "int8")]
+    last_err = None
+    for dev, ct in attempts:
+        try:
+            if log: log(f"Loading Whisper '{size}' on {dev} ({ct})...")
+            m = WhisperModel(size, device=dev, compute_type=ct)
+            _WHISPER_CACHE[size] = m
+            return m
+        except Exception as e:
+            last_err = e
+            continue
+    raise RuntimeError(f"Could not load Whisper model '{size}': {last_err}")
+
+def _infer_pose(text):
+    t = text.rstrip()
+    if t.endswith(("?", "\u061f")): return "question"
+    if t.endswith("!"): return "excited"
+    return "normal"
+
+def transcribe_audio(path, model_size="small", language=None, max_words=7, log=None):
+    """Transcribe audio with faster-whisper into timed stickman scenes."""
+    if not path or not os.path.exists(path):
+        raise RuntimeError("Audio file not found for Whisper transcription.")
     try:
-        from faster_whisper import WhisperModel
+        m = _load_whisper_model(model_size, log=log)
+    except ImportError:
+        raise RuntimeError("faster-whisper is not installed. Run: pip install faster-whisper")
+    lang = (language or "").strip() or None
+    if log: log("Transcribing audio with Whisper...")
+    try:
+        segs, info = m.transcribe(path, language=lang, vad_filter=True, word_timestamps=True)
+        segs = list(segs)
     except Exception:
-        log("Auto captions skipped (faster-whisper not installed)."); return []
-    m = None
-    for dev, ct in [("cuda", "int8_float16"), ("cuda", "float32"), ("cpu", "int8")]:
-        try: m = WhisperModel("large-v3-turbo" if dev == "cuda" else "small", device=dev, compute_type=ct); break
-        except Exception: continue
-    if not m: return []
-    segs, _ = m.transcribe(path)
-    return [(s.start, s.end, s.text.strip()) for s in segs if s.text.strip()]
+        segs, info = m.transcribe(path, language=lang, word_timestamps=False)
+        segs = list(segs)
+
+    scenes = []
+    for s in segs:
+        words = getattr(s, "words", None) or []
+        if words:
+            chunk = []
+            c_start = None
+            for w in words:
+                wt = (w.word or "").strip()
+                if not wt: continue
+                if c_start is None: c_start = float(w.start)
+                chunk.append(wt)
+                c_end = float(w.end)
+                end_punct = wt.endswith((".", "!", "?", "\u06d4", "\u061f"))
+                if len(chunk) >= max_words or (end_punct and len(chunk) >= 3):
+                    txt = " ".join(chunk).strip()
+                    scenes.append({"text": txt, "start": round(c_start, 3), "end": round(max(c_end, c_start + 0.2), 3),
+                                   "theme": "auto", "pose": _infer_pose(txt)})
+                    chunk, c_start = [], None
+            if chunk:
+                txt = " ".join(chunk).strip()
+                c_end = float(getattr(s, "end", c_start + 0.5))
+                scenes.append({"text": txt, "start": round(c_start, 3), "end": round(max(c_end, c_start + 0.2), 3),
+                               "theme": "auto", "pose": _infer_pose(txt)})
+        else:
+            txt = (s.text or "").strip()
+            if txt:
+                scenes.append({"text": txt, "start": round(float(s.start), 3), "end": round(max(float(s.end), float(s.start) + 0.2), 3),
+                               "theme": "auto", "pose": _infer_pose(txt)})
+
+    return {
+        "language": getattr(info, "language", lang or "unknown"),
+        "duration": round(float(getattr(info, "duration", 0.0)), 2),
+        "scenes": scenes,
+    }
+
+def whisper_segments(path, log, model_size="small", language=None):
+    try:
+        res = transcribe_audio(path, model_size=model_size, language=language, log=log)
+        return [(sc["start"], sc["end"], sc["text"]) for sc in res["scenes"]]
+    except Exception as e:
+        if log: log(f"Auto captions skipped ({e}).")
+        return []
 
 # ------------------------------------------------------------------ look
 THEMES = {"rain": dict(top=(90, 105, 125), bot=(150, 165, 180), win=(230, 215, 150), bld=(95, 100, 110)),
@@ -185,12 +259,17 @@ class Renderer:
             d.ellipse([cx - r(8), hy - r(122), cx + r(8), hy - r(106)], fill=(220, 50, 120))
 
     def wrap(self, d, text, f, maxw):
+        words = (text or "").split()
+        if not words: return []
         lines, cur = [], ""
-        for w in text.split():
+        for w in words:
             tst = (cur + " " + w).strip()
             if d.textlength(tst, font=f) <= maxw: cur = tst
-            else: lines.append(cur); cur = w
-        lines.append(cur); return lines
+            else:
+                if cur: lines.append(cur)
+                cur = w
+        if cur: lines.append(cur)
+        return lines
 
     def frame(self, i, now, e, talk, theme, text, kind, fade):
         W, H, r = self.W, self.H, self.r
@@ -232,7 +311,8 @@ class Renderer:
 # ------------------------------------------------------------------ main
 def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", theme="auto",
              size=(1080, 1920), fps=30, title="", sub="", captions=True, progress=None,
-             scenes=None, style=None, music=None, music_vol=0.15, cap_scale=1.0):
+             scenes=None, style=None, music=None, music_vol=0.15, cap_scale=1.0,
+             use_whisper=False, whisper_model="small", whisper_lang=None):
     P = progress or (lambda f, m: None)
     tmp = tempfile.mkdtemp(prefix="stickman_")
     try:
@@ -249,18 +329,32 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         if audio:
             P(.02, "Reading audio...")
             w = os.path.join(tmp, "in.wav"); to_wav(audio, w); sr0, x = read_wav(w)
-            total = len(x) / sr0
-            n = int(math.ceil(total * fps)); env = envelope(x, sr0, fps, n)
-            if sents:
-                act = np.where(env > .12)[0]; a0 = act[0] / fps if len(act) else .3; a1 = (act[-1] + 1) / fps if len(act) else total
+            total = max(0.1, len(x) / sr0)
+            n = max(1, int(math.ceil(total * fps))); env = envelope(x, sr0, fps, n)
+            has_ts = bool(plan) and all(sc.get("start") is not None and sc.get("end") is not None for sc in plan)
+            if has_ts:
+                timings = [(clamp(float(sc["start"]), 0.0, total), clamp(float(sc["end"]), 0.0, total)) for sc in plan]
+            elif not sents:
+                P(.05, f"Transcribing audio with Whisper ({whisper_model})...")
+                segs = whisper_segments(audio, lambda m: P(.05, m), model_size=whisper_model, language=whisper_lang)
+                sents = [s[2] for s in segs]; timings = [(s[0], s[1]) for s in segs]; plan = None
+            elif use_whisper:
+                P(.05, f"Syncing audio with Whisper ({whisper_model})...")
+                segs = whisper_segments(audio, lambda m: P(.05, m), model_size=whisper_model, language=whisper_lang)
+                if segs:
+                    a0, a1 = segs[0][0], segs[-1][1]
+                    if a1 <= a0: a0, a1 = 0.0, total
+                else:
+                    act = np.where(env > .12)[0]; a0 = act[0] / fps if len(act) else .3; a1 = (act[-1] + 1) / fps if len(act) else total
                 wts = np.array([max(len(s), 1) for s in sents], dtype=float); cum = np.concatenate([[0], np.cumsum(wts)]) / wts.sum()
                 timings = [(a0 + (a1 - a0) * cum[i], a0 + (a1 - a0) * cum[i + 1] - .05) for i in range(len(sents))]
             else:
-                P(.05, "Transcribing audio for captions..."); segs = whisper_segments(audio, lambda m: P(.05, m))
-                sents = [s[2] for s in segs]; timings = [(s[0], s[1]) for s in segs]; plan = None
+                act = np.where(env > .12)[0]; a0 = act[0] / fps if len(act) else .3; a1 = (act[-1] + 1) / fps if len(act) else total
+                wts = np.array([max(len(s), 1) for s in sents], dtype=float); cum = np.concatenate([[0], np.cumsum(wts)]) / wts.sum()
+                timings = [(a0 + (a1 - a0) * cum[i], a0 + (a1 - a0) * cum[i + 1] - .05) for i in range(len(sents))]
             audio_path = audio; msg = f"Audio length used: {total:.0f}s."
         elif voice == "silent":
-            total = float(duration); n = int(math.ceil(total * fps))
+            total = float(duration); n = max(1, int(math.ceil(total * fps)))
             wts = np.array([max(len(s), 1) for s in sents], dtype=float); cum = np.concatenate([[0], np.cumsum(wts)]) / wts.sum()
             timings = [(.5 + (total - 1.0) * cum[i], .5 + (total - 1.0) * cum[i + 1] - .15) for i in range(len(sents))]
             x = np.zeros(int(SR * total), dtype=np.float32); audio_path = os.path.join(tmp, "silent.wav"); write_wav(audio_path, SR, x)
@@ -276,15 +370,17 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                 if abs(total - duration) / duration < .06: break
                 speed = clamp(speed * total / duration, .7, 1.4)
             audio_path = os.path.join(tmp, "voice.wav"); write_wav(audio_path, SR, x)
-            n = int(math.ceil(total * fps)); env = envelope(x, SR, fps, n); sr0 = SR
+            n = max(1, int(math.ceil(total * fps))); env = envelope(x, SR, fps, n); sr0 = SR
             msg = f"Video length {total:.0f}s (target {duration:.0f}s)."
             if abs(total - duration) / duration > .12:
                 msg += " Script is too " + ("short" if total < duration else "long") + " for that duration; add/remove text to match."
         # ---- 2. scene plan
-        th_list, prev = [], (theme if theme != "auto" else "day")
+        th_list, prev = [], (theme if theme in THEMES else "day")
         for k_, s in enumerate(sents):
             t_ = plan[k_].get("theme", "auto") if (plan and len(plan) == len(sents)) else theme
-            prev = pick_theme(s, prev) if t_ in (None, "", "auto") else t_; th_list.append(prev)
+            if t_ in (None, "", "auto"): prev = pick_theme(s, prev)
+            elif t_ in THEMES: prev = t_
+            th_list.append(prev)
         if plan and len(plan) == len(sents):
             kinds = [POSES.get(sc.get("pose", "normal"), "n") for sc in plan]
         else:
@@ -293,6 +389,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         # ---- 3. render
         W, H = size; R = Renderer(W, H, title, sub, captions, style, cap_scale)
         outp = os.path.abspath(out)
+        os.makedirs(os.path.dirname(outp), exist_ok=True)
         cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-i", audio_path]
         if music and os.path.exists(music):
             cmd += ["-stream_loop", "-1", "-i", music, "-filter_complex",
@@ -303,7 +400,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         for i in range(n):
             now = i / fps
             while idx + 1 < len(timings) and now >= timings[idx + 1][0] - .05: idx += 1
-            cur = None; text = ""; kind = "n"; theme_now = th_list[0] if th_list else (theme if theme != "auto" else "day"); fade = 0
+            text = ""; kind = "n"; theme_now = th_list[0] if th_list else (theme if theme in THEMES else "day"); fade = 0
             if sents and timings:
                 s0, s1 = timings[idx]
                 theme_now = th_list[idx]

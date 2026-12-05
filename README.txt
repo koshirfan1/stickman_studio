@@ -1,33 +1,38 @@
-STICKMAN STUDIO AI  -  topic -> script -> scenes -> finished stick figure video
-===============================================================================
-INSTALL (Windows)
- 1. Install Python 3.10+ from python.org (tick "Add Python to PATH").
- 2. Double-click run.bat (first time installs everything, about 2 minutes).
- 3. Open the "Settings" tab, paste your Claude API key (console.anthropic.com), press Save.
-    Free alternative: install Ollama (ollama.com), run "ollama pull llama3.1", choose Ollama in Settings.
+STICKMAN STUDIO AI  -  topic / script / Whisper audio -> finished stick figure video
+========================================================================================
 
-HOW TO USE
- Tab 1  AI Director : write a topic, choose length / language / style, press Generate.
-                      AI writes the script, splits it into scenes, picks title, description, hashtags.
-                      "Get ideas" gives 10 video ideas for a niche. "Apply change" lets you tell the AI
-                      things like "make it funnier", "shorten to 1 minute", "translate to Roman Urdu".
- Tab 2  Scenes      : full control. Edit every scene text, theme (rain/day/night/auto), pose
-                      (normal/question/excited), add, delete, reorder, and preview each scene.
-                      You can also paste your own script and split it into scenes.
- Tab 3  Make video  : your own audio (optional), length, voice, format (Shorts/TikTok or YouTube),
-                      character colour / hat / glasses, captions, title, background music, save path.
- File menu          : save and open projects (.stk) so you can continue later.
+PROJECT STRUCTURE
+-----------------
+  core/
+    ai.py        AI Director (Claude API & local Ollama)
+    engine.py    Stickman animation renderer, Edge/Offline TTS, Faster-Whisper & FFmpeg
+    cli.py       Command-line runner (`python -m core.cli ...`) used by SKILL.md
+  backend/
+    api.py       Flask HTTP backend for the Electron app
+    requirements.txt
+  electron/
+    main.js      Electron main process (auto-starts backend on free port, native file dialogs)
+    preload.js   Safe IPC bridge
+    renderer/    4-tab modern UI (AI Director, Scenes & Whisper, Make Video, Settings)
+    assets/      App icon (icon.ico)
+  .agents/skills/stickman-video-maker/
+    SKILL.md     Antigravity workspace skill wired directly to `python -m core.cli`
+  tests/
+    test_studio.py  Automated backend, Whisper, and MP4 render tests
 
-AUDIO RULES
- - Your own audio given  -> video length = audio length.
- - No audio              -> an AI voice (Microsoft Edge voices, needs internet) reads the scenes and its
-                            speed is fitted to the length you chose (limits +-40%). If the script is too
-                            short/long the app tells you. 150 words = about 1 minute.
- - "No voice"            -> silent video of exactly the chosen length.
+INSTALL & RUN (Windows)
+-----------------------
+  1. Install Python 3.10+ (tick "Add Python to PATH") and Node.js 18+.
+  2. Double-click `run.bat` OR run manually:
+       pip install -r backend/requirements.txt
+       npm run install:electron
+       npm start
+  3. CLI / Skill usage:
+       python -m core.cli --audio voice.mp3 --out video.mp4 --whisper-model small --ai-enrich
+       python -m core.cli --topic "Why cats purr" --duration 60 --out video.mp4
 
-NOTES
- - 1080x1920 is slower than 720x1280. About 1-3 minutes of rendering per minute of video.
- - Urdu/Hindi in their own script may look broken in captions on some PCs; Roman Urdu or English is safest.
- - The API key is stored as plain text in  C:\Users\<you>\.stickman_studio\config.json . Do not share that file.
- - Use only music that you own or that is royalty-free.
- - Make an .exe:  pip install pyinstaller  then  pyinstaller --onefile --windowed app.py
+AI & WHISPER SETTINGS
+---------------------
+  - Open Settings tab in Electron app and paste your Claude API key (console.anthropic.com) or select Ollama.
+  - Settings are stored locally in  C:\Users\<you>\.stickman_studio\config.json .
+  - Whisper (`faster-whisper`) runs locally on GPU (CUDA) when available or CPU (`int8`).

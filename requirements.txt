@@ -3,5 +3,4 @@ pillow
 imageio-ffmpeg
 edge-tts
 pyttsx3
-# optional, only for auto captions when you give audio without scenes:
-# faster-whisper
+faster-whisper
