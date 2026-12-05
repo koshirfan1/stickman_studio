@@ -1,0 +1,22 @@
+{
+  "id": "market",
+  "kind": "location",
+  "names": [
+    "market",
+    "dukaan",
+    "dukan"
+  ],
+  "tags": [
+    "outdoor",
+    "shopping"
+  ],
+  "anchor": "bottom-center",
+  "size": [
+    500,
+    300
+  ],
+  "params": {
+    "source": "procedural"
+  },
+  "origin": "builtin"
+}

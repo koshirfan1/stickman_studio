@@ -1,0 +1,20 @@
+{
+  "id": "office",
+  "kind": "location",
+  "names": [
+    "office"
+  ],
+  "tags": [
+    "outdoor",
+    "work"
+  ],
+  "anchor": "bottom-center",
+  "size": [
+    500,
+    300
+  ],
+  "params": {
+    "source": "procedural"
+  },
+  "origin": "builtin"
+}

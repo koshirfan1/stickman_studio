@@ -1,0 +1,21 @@
+{
+  "id": "kitchen",
+  "kind": "location",
+  "names": [
+    "kitchen"
+  ],
+  "tags": [
+    "outdoor",
+    "indoor",
+    "cooking"
+  ],
+  "anchor": "bottom-center",
+  "size": [
+    500,
+    300
+  ],
+  "params": {
+    "source": "procedural"
+  },
+  "origin": "builtin"
+}

@@ -1,10 +1,12 @@
-"""
-Stickman Studio v2 - Asset Registry.
+"""Stickman Studio v2 - Asset Registry.
 
 Loads asset manifests from the library folder, indexes them by id/kind/tags/names,
 and provides fuzzy search (English + Roman Urdu + Urdu script aliases).
-"""
 
+KIND_DIR_MAP: Maps singular kind names to actual library directory names.
+Some directories use plural forms (e.g., "locations" for kind "location").
+"""
+KIND_DIR_MAP = {
 import difflib
 import json
 import os
@@ -23,12 +25,16 @@ def _norm(text: str) -> str:
     """Normalize text for matching: lowercase, collapse whitespace."""
     return re.sub(r"\s+", " ", str(text or "").strip().lower())
 
-
+    "character": "characters",
+    "location": "locations",
+    "prop": "props",
+    "vehicle": "vehicles",
+    "effect": "effects",
+    "sfx": "sfx",
+    "music": "music",
 class AssetRegistry:
-    """
-    Central asset registry. Loads all asset manifests from the library folder
-    and indexes them for fast lookup by id, kind, tags, or name alias.
-    """
+    """Central asset registry. Loads all asset manifests from the library folder
+    and indexes them for fast lookup by id, kind, tags, or name alias."""
 
     def __init__(self, library_root: Optional[str] = None):
         self.library_root = library_root or LIBRARY_ROOT
@@ -37,8 +43,6 @@ class AssetRegistry:
         self._name_index: List[Tuple[str, str]] = []
         self._tag_index: Dict[str, List[str]] = {}
         self._loaded = False
-
-    # ------------------------------------------------------------------ load
 
     def load(self) -> None:
         """Load all asset manifests from the library folder."""
@@ -54,7 +58,8 @@ class AssetRegistry:
             return
 
         for kind in VALID_KINDS:
-            kind_dir = os.path.join(self.library_root, kind)
+            dir_name = KIND_DIR_MAP.get(kind, kind)
+            kind_dir = os.path.join(self.library_root, dir_name)
             if not os.path.isdir(kind_dir):
                 continue
             for fname in os.listdir(kind_dir):
@@ -63,8 +68,21 @@ class AssetRegistry:
                 fpath = os.path.join(kind_dir, fname)
                 try:
                     with open(fpath, encoding="utf-8") as f:
+                        manifest = json.load(f)
+                except (json.JSONDecodeError, OSError):
+                    continue
+                errors = validate_manifest(manifest)
+                if errors:
+                    continue
+                aid = manifest["id"]
+                self._by_id[aid] = manifest
+                self._by_kind[manifest["kind"]].append(manifest)
+                for name in manifest.get("names", []):
+                    self._name_index.append((_norm(name), aid))
+                for tag in manifest.get("tags", []):
+                    self._tag_index.setdefault(_norm(tag), []).append(aid)
 
-    # ------------------------------------------------------------------ lookup
+        self._loaded = True
 
     def get(self, asset_id: str) -> Optional[Dict[str, Any]]:
         """Get an asset manifest by exact id."""
@@ -79,10 +97,7 @@ class AssetRegistry:
         return list(self._by_kind.get(kind, []))
 
     def resolve(self, value: str, kind: Optional[str] = None) -> Optional[str]:
-        """
-        Resolve a free-form value (id, alias, or near-match) to a valid asset id.
-        Returns None if no good match found.
-        """
+        """Resolve a free-form value (id, alias, or near-match) to a valid asset id."""
         if not self._loaded:
             self.load()
         v = _norm(value)
@@ -116,98 +131,9 @@ class AssetRegistry:
                     return aid
 
         return None
-
-                        manifest = json.load(f)
-                except (json.JSONDecodeError, OSError):
-                    continue
-                errors = validate_manifest(manifest)
-                if errors:
-                    continue
-                aid = manifest["id"]
-                self._by_id[aid] = manifest
-                self._by_kind[manifest["kind"]].append(manifest)
-                for name in manifest.get("names", []):
-                    self._name_index.append((_norm(name), aid))
-                for tag in manifest.get("tags", []):
-
-    def search(
-        self,
-        query: str = "",
-        kind: Optional[str] = None,
-        tags: Optional[List[str]] = None,
-        limit: int = 50,
-    ) -> List[Dict[str, Any]]:
-        """
-        Search assets by query string, kind, and/or tags.
-        Returns list of manifests (sorted by relevance).
-        """
+    def get(self, asset_id: str) -> Optional[Dict[str, Any]]:
+        """Get an asset manifest by exact id."""
         if not self._loaded:
             self.load()
-
-        q = _norm(query)
-        tag_set = set(_norm(t) for t in (tags or []))
-
-        results = []
-        for aid, manifest in self._by_id.items():
-            if kind and manifest["kind"] != kind:
-                continue
-            if tag_set:
-                manifest_tags = set(_norm(t) for t in manifest.get("tags", []))
-                if not tag_set.issubset(manifest_tags):
-                    continue
-            if q:
-                haystack = " ".join(
-                    [manifest.get("id", "")]
-                    + manifest.get("names", [])
-                    + manifest.get("tags", [])
-                )
-                haystack = _norm(haystack)
-                if q not in haystack:
-                    continue
-            results.append(manifest)
-
-        def score(m: Dict[str, Any]) -> Tuple[int, int, str]:
-            name_match = 2
-            if q:
-                for n in m.get("names", []):
-                    nn = _norm(n)
-                    if nn == q:
-                        name_match = 0
-                        break
-                    if nn.startswith(q):
-                        name_match = 1
-                        break
-                    if q in nn:
-                        name_match = 2
-                        break
-            id_exact = 0 if m.get("id", "") == q else 1
-            return (id_exact, name_match, m.get("id", ""))
-
-        results.sort(key=score)
-        return results[:limit]
-
-    def get_random(self, kind: str, count: int = 1) -> List[Dict[str, Any]]:
-        """Get random assets of a kind (useful for variety)."""
-        import random
-        items = self.get_by_kind(kind)
-        random.shuffle(items)
-        return items[:count]
-
-    def stats(self) -> Dict[str, Any]:
-        """Return registry statistics."""
-        if not self._loaded:
-            self.load()
-        return {
-            "total": len(self._by_id),
-            "by_kind": {k: len(v) for k, v in self._by_kind.items()},
-            "library_root": self.library_root,
-        }
-
-
-# Global registry instance
-registry = AssetRegistry()
-
-                    self._tag_index.setdefault(_norm(tag), []).append(aid)
-
-        self._loaded = True
+        return self._by_id.get(asset_id)
 

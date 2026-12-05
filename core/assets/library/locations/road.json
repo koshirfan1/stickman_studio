@@ -1,0 +1,22 @@
+{
+  "id": "road",
+  "kind": "location",
+  "names": [
+    "road",
+    "highway",
+    "sadak"
+  ],
+  "tags": [
+    "outdoor",
+    "travel"
+  ],
+  "anchor": "bottom-center",
+  "size": [
+    500,
+    300
+  ],
+  "params": {
+    "source": "procedural"
+  },
+  "origin": "builtin"
+}

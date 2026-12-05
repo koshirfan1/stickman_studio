@@ -1,0 +1,21 @@
+{
+  "id": "field",
+  "kind": "location",
+  "names": [
+    "field",
+    "khet"
+  ],
+  "tags": [
+    "outdoor",
+    "agriculture"
+  ],
+  "anchor": "bottom-center",
+  "size": [
+    500,
+    300
+  ],
+  "params": {
+    "source": "procedural"
+  },
+  "origin": "builtin"
+}

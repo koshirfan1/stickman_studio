@@ -1,0 +1,20 @@
+{
+  "id": "police station",
+  "kind": "location",
+  "names": [
+    "police station"
+  ],
+  "tags": [
+    "outdoor",
+    "authority"
+  ],
+  "anchor": "bottom-center",
+  "size": [
+    500,
+    300
+  ],
+  "params": {
+    "source": "procedural"
+  },
+  "origin": "builtin"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "bazaar",
+  "kind": "location",
+  "names": [
+    "bazaar",
+    "bazar",
+    "market",
+    "dukaan",
+    "dukan",
+    "shop",
+    "mandi",
+    "بازار",
+    "دکان",
+    "منandi"
+  ],
+  "tags": [
+    "outdoor",
+    "shopping",
+    "crowded",
+    "sadak",
+    "basauri"
+  ],
+  "anchor": "bottom-center",
+  "size": [
+    500,
+    300
+  ],
+  "params": {
+    "source": "procedural"
+  },
+  "origin": "builtin"
+}

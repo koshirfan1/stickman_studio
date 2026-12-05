@@ -1,0 +1,22 @@
+{
+  "id": "masjid",
+  "kind": "location",
+  "names": [
+    "masjid",
+    " mosque",
+    "مسجد"
+  ],
+  "tags": [
+    "outdoor",
+    "religious"
+  ],
+  "anchor": "bottom-center",
+  "size": [
+    500,
+    300
+  ],
+  "params": {
+    "source": "procedural"
+  },
+  "origin": "builtin"
+}

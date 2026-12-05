@@ -1,0 +1,29 @@
+{
+  "id": "gali",
+  "kind": "location",
+  "names": [
+    "gali",
+    "sadak",
+    "rasta",
+    "highway",
+    "lane",
+    "گلی",
+    "سڑک",
+    "راستہ"
+  ],
+  "tags": [
+    "outdoor",
+    "road",
+    "travel",
+    "basauri"
+  ],
+  "anchor": "bottom-center",
+  "size": [
+    500,
+    300
+  ],
+  "params": {
+    "source": "procedural"
+  },
+  "origin": "builtin"
+}

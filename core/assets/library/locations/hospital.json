@@ -1,0 +1,21 @@
+{
+  "id": "hospital",
+  "kind": "location",
+  "names": [
+    "hospital",
+    "clinic"
+  ],
+  "tags": [
+    "outdoor",
+    "medical"
+  ],
+  "anchor": "bottom-center",
+  "size": [
+    500,
+    300
+  ],
+  "params": {
+    "source": "procedural"
+  },
+  "origin": "builtin"
+}
