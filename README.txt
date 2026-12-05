@@ -5,7 +5,8 @@ PROJECT STRUCTURE
 -----------------
   core/
     ai.py        AI Director (Claude API & local Ollama)
-    engine.py    Stickman animation renderer, Edge/Offline TTS, Faster-Whisper & FFmpeg
+    engine.py    Stickman animation renderer, Edge/Offline/ElevenLabs TTS, Faster-Whisper & FFmpeg
+    tts_eleven.py  ElevenLabs voices (speech, voice list, models, credits) with a local cache
     cli.py       Command-line runner (`python -m core.cli ...`) used by SKILL.md
   backend/
     api.py       Flask HTTP backend for the Electron app
@@ -19,6 +20,7 @@ PROJECT STRUCTURE
     SKILL.md     Antigravity workspace skill wired directly to `python -m core.cli`
   tests/
     test_studio.py  Automated backend, Whisper, and MP4 render tests
+    test_eleven.py  ElevenLabs tests (fake network, no key needed)
 
 INSTALL & RUN (Windows)
 -----------------------
@@ -44,3 +46,19 @@ AI & WHISPER SETTINGS
   - Or paste a Claude API key (console.anthropic.com), or select Ollama.
   - Settings are stored locally in  C:\Users\<you>\.stickman_studio\config.json .
   - Whisper (`faster-whisper`) runs locally on GPU (CUDA) when available or CPU (`int8`).
+
+ELEVENLABS VOICES (optional, paid or free plan)
+-----------------------------------------------
+  1. elevenlabs.io -> profile -> API keys -> create a key (allow text-to-speech; add "voices read" and
+     "user read" if you want the voice list and the credit display).
+  2. Settings tab -> ElevenLabs -> paste the key -> pick the voice model -> Save Settings.
+     "Test ElevenLabs" shows your plan and credits left, and which models list Urdu.
+  3. Make Video tab -> Voice -> choose one under "ElevenLabs (your account)". Use "Load ElevenLabs voices" to refresh.
+     CLI:  python -m core.cli --topic "..." --voice eleven:<voice_id> --out video.mp4
+  - Free plans can only use "premade" voices through the API (library voices answer "paid plan required").
+  - Urdu needs a model whose language list contains Urdu (Eleven v3 or newer). Multilingual v2 and
+    Flash v2.5 do not list Urdu; Hindi works there.
+  - Each sentence is sent once and cached in  ~/.stickman_studio/tts_cache  (max 400 MB), so rendering the same
+    text again costs no credits, even for a different video length. The video length is matched afterwards by
+    speeding up or slowing down the voice (about -25% to +35%); if the script is too short or long the app says so.
+  - The key is stored in config.json like the other keys (plain text, this PC only). Never share that file.

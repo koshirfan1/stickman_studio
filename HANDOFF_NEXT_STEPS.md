@@ -11,14 +11,22 @@
   "Use Whisper" off is respected, video-wide theme applies to `auto` scenes, timed scenes sorted.
 - **Whisper:** CPU fallback when GPU transcription fails, `cached_models` in `/options` and in the UI.
 - **Packaging:** `core/` and `backend/` bundled through `extraResources` (Python itself is not bundled).
-- **Checks:** `python -m unittest discover -s tests` = 19/19. Electron run on a virtual display (script split,
+- **Checks:** `python -m unittest discover -s tests` = 43/43 (24 studio + 19 ElevenLabs). Electron run on a virtual display (script split,
   preview, render, playback, save/open) and an unpacked Linux package connecting to its backend.
+
+- **ElevenLabs voices (`core/tts_eleven.py`):** speech, voice list, model list (Urdu flag), credit check, 402/401/429
+  explained, sentence cache, length matched with ffmpeg `atempo` (one billed request per sentence). Settings card,
+  voice list in Make Video, character estimate. Verified with a fake network and in the real Electron UI on a
+  virtual display (voices load, test shows credits, a video rendered with an `eleven:` voice).
 
 ## Still needs a person (Windows PC / real accounts)
 1. `run.bat` on Windows: native file dialogs, Open Folder, offline voice, `npm run dist` installer.
 2. Real Whisper transcription with an already downloaded model and a voice sample (GPU fallback is only mock-tested).
 3. Groq key, Claude API key or Ollama (Groq is only mock-tested): Test Connection, Generate Plan, Ideas, Apply Change, AI Enrich.
 4. Online voices (edge-tts).
+5. **ElevenLabs with a real key:** Test button, voice list, one render, then the same render again (log must say
+   "0 new characters billed"). Check which of your models list Urdu and listen to a Urdu sentence.
+   Request/response shapes follow the ElevenLabs docs but were never run against the live service.
 
 ## Known limitations
 - Adding a new scene to a timed Whisper transcript makes all timings get re-estimated.

@@ -73,6 +73,10 @@ const els = {
   durationSelect: $('duration-select'),
   customDuration: $('custom-duration'),
   voiceSelect: $('voice-select'),
+  voiceElevenGroup: $('voice-eleven-group'),
+  btnElevenRefresh: $('btn-eleven-refresh'),
+  elevenVoiceHint: $('eleven-voice-hint'),
+  elevenEstimate: $('eleven-estimate'),
   sizeSelect: $('size-select'),
   themeSelect: $('theme-select'),
   charColor: $('char-color'),
@@ -112,6 +116,12 @@ const els = {
   cfgWhisperModel: $('cfg-whisper-model'),
   btnSaveCfg: $('btn-save-cfg'),
   btnTestAi: $('btn-test-ai'),
+  cfgElevenKey: $('cfg-eleven-key'),
+  cfgElevenKeyStatus: $('cfg-eleven-key-status'),
+  btnClearElevenKey: $('btn-clear-eleven-key'),
+  cfgElevenModel: $('cfg-eleven-model'),
+  cfgElevenVoice: $('cfg-eleven-voice'),
+  btnTestEleven: $('btn-test-eleven'),
 
   // Paste modal
   pasteModal: $('paste-modal'),
@@ -149,6 +159,8 @@ function setBusy(on, labelEl = null, busyText = 'Working...') {
     els.btnAiPolish,
     els.btnCreate,
     els.btnTestAi,
+    els.btnTestEleven,
+    els.btnElevenRefresh,
   ];
   btns.forEach((b) => {
     if (b) b.disabled = on;
@@ -238,11 +250,13 @@ els.btnBrowseAudio.addEventListener('click', async () => {
   if (filePath) {
     els.audioPath.value = filePath;
     log(`Audio selected: ${filePath}`, 'info');
+    updateElevenEstimate();
   }
 });
 
 els.btnClearAudio.addEventListener('click', () => {
   els.audioPath.value = '';
+  updateElevenEstimate();
 });
 
 els.btnBrowseMusic.addEventListener('click', async () => {
@@ -304,6 +318,7 @@ function renderScenes(keepIndex = state.selectedIndex) {
   } else {
     state.selectedIndex = state.scenes.length ? 0 : null;
   }
+  updateElevenEstimate();
 }
 
 function selectScene(idx) {
@@ -698,7 +713,129 @@ function applyConfigView(cfg) {
   els.cfgOllamaUrl.value = cfg.ollama_url || 'http://localhost:11434';
   els.cfgWhisperModel.value = cfg.whisper_model || 'small';
   els.whisperModelScenes.value = cfg.whisper_model || 'small';
+  els.cfgElevenKey.value = '';
+  els.cfgElevenKey.placeholder = cfg.has_eleven_api_key ? `Saved (${cfg.eleven_api_key_masked})` : 'sk_...';
+  els.cfgElevenKeyStatus.textContent = cfg.has_eleven_api_key ? '(Key saved)' : '(Not set)';
+  setElevenModel(cfg.eleven_model);
+  els.cfgElevenVoice.value = cfg.eleven_voice_id || '';
 }
+
+// ===== ElevenLabs =====
+function ensureVoiceOption(value, label) {
+  if (!value || [...els.voiceSelect.options].some((o) => o.value === value)) return;
+  const opt = document.createElement('option');
+  opt.value = value;
+  opt.textContent = label; // textContent only: the value can come from a .stk file
+  els.voiceElevenGroup.appendChild(opt);
+  els.voiceElevenGroup.hidden = false;
+}
+
+function setElevenModel(model) {
+  const id = model || 'eleven_multilingual_v2';
+  if (![...els.cfgElevenModel.options].some((o) => o.value === id)) {
+    const opt = document.createElement('option');
+    opt.value = id;
+    opt.textContent = id;
+    els.cfgElevenModel.appendChild(opt);
+  }
+  els.cfgElevenModel.value = id;
+}
+
+function showElevenModels(models) {
+  const keep = els.cfgElevenModel.value;
+  els.cfgElevenModel.replaceChildren();
+  models.forEach((m) => {
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = `${m.name}${m.urdu ? ' - Urdu supported' : ''}`;
+    els.cfgElevenModel.appendChild(opt);
+  });
+  setElevenModel(keep);
+}
+
+function updateElevenEstimate() {
+  const eleven = String(els.voiceSelect.value || '').startsWith('eleven:');
+  if (!eleven || els.audioPath.value.trim()) {
+    els.elevenEstimate.style.display = 'none';
+    return;
+  }
+  const chars = state.scenes.reduce((a, s) => a + String(s.text || '').trim().length, 0);
+  els.elevenEstimate.textContent = chars
+    ? `ElevenLabs will read about ${chars} characters. Sentences you already rendered are reused from the cache for free.`
+    : 'Add scenes first, then ElevenLabs can read them.';
+  els.elevenEstimate.style.display = 'block';
+}
+
+async function loadElevenVoices(showErrors) {
+  const keep = els.voiceSelect.value;
+  els.elevenVoiceHint.textContent = 'Loading...';
+  let voices = [];
+  let defaultId = '';
+  let error = '';
+  try {
+    const res = await api.getElevenVoices();
+    const data = res.data || {};
+    defaultId = data.default_voice_id || '';
+    if (res.status === 200) voices = data.voices || [];
+    else error = data.error || 'Could not load voices';
+  } catch (err) {
+    error = err.message;
+  }
+  els.voiceElevenGroup.replaceChildren();
+  voices.forEach((v) => {
+    const opt = document.createElement('option');
+    opt.value = `eleven:${v.id}`;
+    opt.textContent = `${v.name} (${v.category || 'voice'})`;
+    els.voiceElevenGroup.appendChild(opt);
+  });
+  if (defaultId && !voices.some((v) => v.id === defaultId)) ensureVoiceOption(`eleven:${defaultId}`, `Default voice (${defaultId.slice(0, 6)}...)`);
+  els.voiceElevenGroup.hidden = !els.voiceElevenGroup.children.length;
+  if (String(keep).startsWith('eleven:')) ensureVoiceOption(keep, `ElevenLabs voice (${keep.slice(7, 13)}...)`);
+  if (keep && [...els.voiceSelect.options].some((o) => o.value === keep)) els.voiceSelect.value = keep;
+  els.elevenVoiceHint.textContent = error ? '' : `${voices.length} voices loaded`;
+  if (error) {
+    log(`ElevenLabs voices: ${error}`, 'warning');
+    if (showErrors) alert(`ElevenLabs: ${error}`);
+  }
+  updateElevenEstimate();
+}
+
+els.voiceSelect.addEventListener('change', updateElevenEstimate);
+els.btnElevenRefresh.addEventListener('click', () => loadElevenVoices(true));
+
+els.btnClearElevenKey.addEventListener('click', async () => {
+  const res = await api.saveConfig({ clear_eleven_api_key: true, eleven_api_key: '' });
+  if (res.status === 200) {
+    applyConfigView(res.data);
+    loadElevenVoices(false);
+    log('Cleared saved ElevenLabs API key.', 'info');
+  }
+});
+
+els.btnTestEleven.addEventListener('click', async () => {
+  setBusy(true, els.btnTestEleven, 'Testing...');
+  try {
+    const body = { eleven_model: els.cfgElevenModel.value };
+    if (els.cfgElevenKey.value.trim()) body.eleven_api_key = els.cfgElevenKey.value.trim();
+    const res = await api.testEleven(body);
+    if (res.status !== 200) throw new Error(res.data.error || 'Test failed');
+    const d = res.data;
+    let msg = d.limit
+      ? `ElevenLabs works. Plan: ${d.tier || 'unknown'}. Credits left: ${d.remaining.toLocaleString()} of ${d.limit.toLocaleString()}.`
+      : `ElevenLabs works. ${d.note || ''}`;
+    if (Array.isArray(d.models) && d.models.length) {
+      showElevenModels(d.models);
+      const chosen = d.models.find((m) => m.id === els.cfgElevenModel.value);
+      const urdu = d.models.filter((m) => m.urdu).map((m) => m.name);
+      if (urdu.length && chosen && !chosen.urdu) msg += `\n\nThe selected model does not list Urdu. Models that do: ${urdu.join(', ')}.`;
+    }
+    alert(msg);
+  } catch (err) {
+    alert(`ElevenLabs test failed: ${err.message}`);
+  } finally {
+    setBusy(false, els.btnTestEleven);
+  }
+});
 
 els.btnClearKey.addEventListener('click', async () => {
   const res = await api.saveConfig({ clear_api_key: true, api_key: '' });
@@ -724,7 +861,10 @@ els.btnSaveCfg.addEventListener('click', async () => {
     ollama_model: els.cfgOllamaModel.value.trim(),
     ollama_url: els.cfgOllamaUrl.value.trim(),
     whisper_model: els.cfgWhisperModel.value,
+    eleven_model: els.cfgElevenModel.value,
+    eleven_voice_id: els.cfgElevenVoice.value.trim(),
   };
+  if (els.cfgElevenKey.value.trim()) body.eleven_api_key = els.cfgElevenKey.value.trim();
   if (els.cfgApiKey.value.trim()) {
     body.api_key = els.cfgApiKey.value.trim();
   }
@@ -733,7 +873,10 @@ els.btnSaveCfg.addEventListener('click', async () => {
   if (res.status === 200) {
     applyConfigView(res.data);
     log('Settings saved.', 'success');
+    loadElevenVoices(false);
     alert('Settings saved.');
+  } else {
+    alert(`Could not save settings: ${(res.data && res.data.error) || 'unknown error'}`);
   }
 });
 
@@ -803,7 +946,10 @@ function loadProject(d = {}) {
   if (o.style) els.aiStyle.value = o.style;
   if (o.dur !== undefined) els.durationSelect.value = o.dur;
   if (o.custom) els.customDuration.value = o.custom;
-  if (o.voice) els.voiceSelect.value = o.voice;
+  if (o.voice) {
+    if (String(o.voice).startsWith('eleven:')) ensureVoiceOption(o.voice, `ElevenLabs voice (${String(o.voice).slice(7, 13)}...)`);
+    els.voiceSelect.value = o.voice;
+  }
   if (o.size) els.sizeSelect.value = o.size;
   if (o.theme) els.themeSelect.value = o.theme;
   if (o.color) els.charColor.value = o.color;
@@ -900,7 +1046,10 @@ async function init() {
 
   try {
     const cfgRes = await api.getConfig();
-    if (cfgRes.status === 200) applyConfigView(cfgRes.data);
+    if (cfgRes.status === 200) {
+      applyConfigView(cfgRes.data);
+      if (cfgRes.data.has_eleven_api_key || cfgRes.data.eleven_voice_id) loadElevenVoices(false);
+    }
   } catch (err) {
     log(`Could not load settings: ${err.message}`, 'warning');
   }

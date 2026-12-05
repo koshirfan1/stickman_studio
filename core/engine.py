@@ -81,6 +81,34 @@ def tts_build(sents, voice, speed, tmp):
     parts.append(np.zeros(int(SR * 0.35), dtype=np.float32))
     return np.concatenate(parts), timings
 
+def tts_eleven_build(sents, voice_id, duration, tmp, cfg, progress=None):
+    """ElevenLabs voice: each sentence is billed once (cached afterwards). The video length is
+    matched by speeding up / slowing down the audio locally with ffmpeg, never by speaking again."""
+    from core import tts_eleven
+    P = progress or (lambda f, m: None)
+    lead, gap_s, tail = 0.4, 0.25, 0.35
+    natural, chars = [], {"new": 0, "cached": 0}
+    for i, s in enumerate(sents):
+        P(.03 + .15 * i / max(1, len(sents)), f"ElevenLabs voice {i + 1}/{len(sents)}...")
+        path, cached = tts_eleven.synth_cached(cfg, voice_id, s)
+        chars["cached" if cached else "new"] += len(s)
+        w = os.path.join(tmp, f"e{i}.wav"); to_wav(path, w)
+        natural.append(read_wav(w)[1])
+    speech = sum(len(x) for x in natural) / SR
+    room = duration - (lead + tail + gap_s * len(natural))
+    f = clamp(speech / room, .75, 1.35) if room > 0.5 else 1.35  # >1 = faster
+    if abs(f - 1) < .03: f = 1.0
+    gap = np.zeros(int(SR * gap_s), dtype=np.float32)
+    parts, timings, t = [np.zeros(int(SR * lead), dtype=np.float32)], [], lead
+    for i, x in enumerate(natural):
+        if f != 1.0:
+            a, b = os.path.join(tmp, f"n{i}.wav"), os.path.join(tmp, f"t{i}.wav")
+            write_wav(a, SR, x); run([ffmpeg_exe(), "-y", "-loglevel", "error", "-i", a, "-filter:a", f"atempo={f:.4f}", b])
+            x = read_wav(b)[1]
+        d = len(x) / SR; timings.append((t, t + d)); parts += [x, gap]; t += d + gap_s
+    parts.append(np.zeros(int(SR * tail), dtype=np.float32))
+    return np.concatenate(parts), timings, f, chars
+
 # ------------------------------------------------------------------ envelope
 def envelope(x, sr, fps, n):
     hop = sr / fps
@@ -342,7 +370,7 @@ class Renderer:
 def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", theme="auto",
              size=(1080, 1920), fps=30, title="", sub="", captions=True, progress=None,
              scenes=None, style=None, music=None, music_vol=0.15, cap_scale=1.0,
-             use_whisper=False, whisper_model="small", whisper_lang=None):
+             use_whisper=False, whisper_model="small", whisper_lang=None, tts_cfg=None):
     P = progress or (lambda f, m: None)
     W, H = (int(v) // 2 * 2 for v in size)  # libx264 needs even dimensions
     if not (64 <= W <= 4096 and 64 <= H <= 4096): raise RuntimeError("Video size must be between 64 and 4096 pixels.")
@@ -411,15 +439,22 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                 for f in range(int(a * fps), min(n, int(b * fps))): env[f] = .45 + .45 * abs(math.sin(f * .55 + rng.rand()))
             sr0 = SR
         else:
-            words = len(script.split()); speed = clamp(words / (duration / 60.0) / 155.0, .7, 1.4)
-            for attempt in range(2):
-                P(.03 + attempt * .1, f"Generating voice (try {attempt + 1})...")
-                x, timings = tts_build(sents, voice, speed, tmp); total = len(x) / SR
-                if abs(total - duration) / duration < .06: break
-                speed = clamp(speed * total / duration, .7, 1.4)
+            extra = ""
+            if str(voice).startswith("eleven:"):
+                x, timings, f_, chars = tts_eleven_build(sents, voice.split(":", 1)[1], duration, tmp, tts_cfg or {}, P)
+                total = len(x) / SR
+                extra = f" ElevenLabs: {chars['new']} new characters billed, {chars['cached']} reused from cache."
+                if f_ != 1.0: extra += f" Voice {'sped up' if f_ > 1 else 'slowed down'} by {abs(f_ - 1) * 100:.0f}% to fit the length."
+            else:
+                words = len(script.split()); speed = clamp(words / (duration / 60.0) / 155.0, .7, 1.4)
+                for attempt in range(2):
+                    P(.03 + attempt * .1, f"Generating voice (try {attempt + 1})...")
+                    x, timings = tts_build(sents, voice, speed, tmp); total = len(x) / SR
+                    if abs(total - duration) / duration < .06: break
+                    speed = clamp(speed * total / duration, .7, 1.4)
             audio_path = os.path.join(tmp, "voice.wav"); write_wav(audio_path, SR, x)
             n = max(1, int(math.ceil(total * fps))); env = envelope(x, SR, fps, n); sr0 = SR
-            msg = f"Video length {total:.0f}s (target {duration:.0f}s)."
+            msg = f"Video length {total:.0f}s (target {duration:.0f}s)." + extra
             if abs(total - duration) / duration > .12:
                 msg += " Script is too " + ("short" if total < duration else "long") + " for that duration; add/remove text to match."
         # ---- 2. scene plan

@@ -33,6 +33,8 @@ Goal: turn a user's audio file, script, or topic into one finished MP4 using thi
 3. **Generate video from Topic (AI Director + Edge TTS):**
    ```bash
    python -m core.cli --topic "Your video topic" --duration 60 --voice en-GB-RyanNeural --out "output.mp4"
+   (Voice can also be `eleven:<voice_id>` when an ElevenLabs key is saved in the config. It costs credits; every sentence
+   is cached, so a repeat render is free. Free ElevenLabs plans only allow premade voices. Urdu needs a model that lists Urdu.)
    ```
 
 4. **Check Output Quality:**

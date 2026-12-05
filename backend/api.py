@@ -16,7 +16,7 @@ from flask import Flask, request, jsonify
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT_DIR)
 
-from core import ai
+from core import ai, tts_eleven
 from core.engine import (
     WHISPER_MODELS,
     cached_whisper_models,
@@ -40,6 +40,9 @@ DEFAULT_CFG = {
     "ollama_model": "llama3.1",
     "ollama_url": "http://localhost:11434",
     "whisper_model": "small",
+    "eleven_api_key": "",
+    "eleven_model": tts_eleven.DEFAULT_MODEL,
+    "eleven_voice_id": "",
 }
 
 JOBS = {}
@@ -59,10 +62,14 @@ def load_cfg():
 
 def save_cfg(data):
     cur = load_cfg()
-    for k in ("provider", "model", "groq_model", "ollama_model", "ollama_url", "whisper_model"):
+    for k in ("provider", "model", "groq_model", "ollama_model", "ollama_url", "whisper_model", "eleven_model", "eleven_voice_id"):
         if k in data and data[k] is not None:
             cur[k] = str(data[k]).strip()
-    for field in ("api_key", "groq_api_key"):
+    if cur.get("eleven_model") and not tts_eleven.MODEL_RE.fullmatch(cur["eleven_model"]):
+        raise ValueError("ElevenLabs model id contains invalid characters")
+    if cur.get("eleven_voice_id") and not tts_eleven.ID_RE.fullmatch(cur["eleven_voice_id"]):
+        raise ValueError("ElevenLabs voice id contains invalid characters")
+    for field in ("api_key", "groq_api_key", "eleven_api_key"):
         if field in data:
             key = str(data[field] or "").strip()
             # Preserve stored key when UI sends blank or masked placeholder
@@ -73,6 +80,8 @@ def save_cfg(data):
                 cur[field] = ""
     if not cur.get("model"):
         cur["model"] = ai.DEFAULT_CLAUDE_MODEL
+    if not cur.get("eleven_model"):
+        cur["eleven_model"] = tts_eleven.DEFAULT_MODEL
     if not cur.get("whisper_model"):
         cur["whisper_model"] = "small"
     os.makedirs(CFG_DIR, exist_ok=True)
@@ -101,6 +110,10 @@ def safe_cfg_view(cfg):
         "ollama_model": cfg.get("ollama_model", "llama3.1"),
         "ollama_url": cfg.get("ollama_url", "http://localhost:11434"),
         "whisper_model": cfg.get("whisper_model", "small"),
+        "has_eleven_api_key": bool((cfg.get("eleven_api_key") or "").strip()),
+        "eleven_api_key_masked": _mask(cfg.get("eleven_api_key")),
+        "eleven_model": cfg.get("eleven_model") or tts_eleven.DEFAULT_MODEL,
+        "eleven_voice_id": cfg.get("eleven_voice_id", ""),
     }
 
 
@@ -240,6 +253,59 @@ def config_route():
     data = request.get_json() or {}
     cfg = save_cfg(data)
     return jsonify(safe_cfg_view(cfg)), 200
+
+
+def _eleven_cfg(cfg, override=None):
+    """Settings for tts_eleven: the saved key/model, optionally replaced by values typed in the UI."""
+    out = {"api_key": cfg.get("eleven_api_key", ""), "model": cfg.get("eleven_model", "")}
+    for src, dst in (("eleven_api_key", "api_key"), ("eleven_model", "model")):
+        val = str((override or {}).get(src) or "").strip()
+        if val and not val.startswith("\u2022\u2022"):
+            out[dst] = val
+    return out
+
+
+@app.route("/eleven/voices", methods=["GET"])
+def eleven_voices():
+    cfg = load_cfg()
+    try:
+        voices = tts_eleven.list_voices(_eleven_cfg(cfg))
+        return jsonify({"voices": voices, "default_voice_id": cfg.get("eleven_voice_id", "")}), 200
+    except Exception as e:
+        return jsonify({"error": str(e), "default_voice_id": cfg.get("eleven_voice_id", "")}), 400
+
+
+@app.route("/eleven/models", methods=["GET"])
+def eleven_models():
+    try:
+        return jsonify({"models": tts_eleven.list_models(_eleven_cfg(load_cfg())), "live": True}), 200
+    except Exception as e:
+        return jsonify({"models": tts_eleven.STATIC_MODELS, "live": False, "error": str(e)}), 200
+
+
+@app.route("/eleven/test", methods=["POST"])
+def eleven_test():
+    data = request.get_json() or {}
+    cfg = _eleven_cfg(load_cfg(), data)
+    try:
+        result = {"ok": True, **tts_eleven.subscription(cfg)}
+        try:
+            result["models"] = tts_eleven.list_models(cfg)  # lets the UI show which models speak Urdu
+        except Exception:
+            pass
+        return jsonify(result), 200
+    except tts_eleven.ElevenError as e:
+        # a key limited to text-to-speech cannot read the balance, but it may still work for voices
+        if e.status_code == 401 and "quota" not in str(e).lower():
+            try:
+                n = len(tts_eleven.list_voices(cfg))
+                return jsonify({"ok": True, "tier": "", "used": 0, "limit": 0, "remaining": 0, "voices": n,
+                                "note": "The key works, but it cannot read the credit balance."}), 200
+            except Exception:
+                pass
+        return jsonify({"error": str(e)}), 400
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
 
 
 @app.route("/ai/test", methods=["POST"])
@@ -410,6 +476,17 @@ def generate_video():
     if music and not os.path.exists(music):
         return jsonify({"error": "Selected background music file was not found."}), 400
 
+    tts_cfg = None
+    if str(voice).startswith("eleven:") and not audio:
+        c = load_cfg()
+        if not (c.get("eleven_api_key") or "").strip():
+            return jsonify({"error": "No ElevenLabs API key. Open Settings and paste your key, or choose another voice."}), 400
+        try:
+            tts_eleven.check_voice_id(voice.split(":", 1)[1])
+        except tts_eleven.ElevenError as e:
+            return jsonify({"error": str(e)}), 400
+        tts_cfg = _eleven_cfg(c)
+
     job_id = str(uuid.uuid4())
 
     kwargs = dict(
@@ -432,6 +509,7 @@ def generate_video():
         use_whisper=use_whisper,
         whisper_model=whisper_model,
         whisper_lang=whisper_lang,
+        tts_cfg=tts_cfg,
     )
 
     # register before the thread starts so an immediate /status never returns 404

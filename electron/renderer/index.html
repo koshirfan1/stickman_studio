@@ -256,7 +256,13 @@
                 <option value="hi-IN-MadhurNeural">Hindi - Male (Madhur)</option>
                 <option value="offline">Offline Voice (Windows, no internet)</option>
                 <option value="silent">No Voice (Silent Video)</option>
+                <optgroup id="voice-eleven-group" label="ElevenLabs (your account)" hidden></optgroup>
               </select>
+              <div class="input-group" style="margin:6px 0 0;">
+                <button type="button" id="btn-eleven-refresh" class="btn btn-secondary btn-sm">Load ElevenLabs voices</button>
+                <span id="eleven-voice-hint" class="hint-inline" style="color:var(--text-muted);"></span>
+              </div>
+              <p id="eleven-estimate" class="hint" style="display:none;margin:6px 0 0;"></p>
             </div>
 
             <div class="grid-2">
@@ -456,6 +462,33 @@
             </div>
 
             <div class="subcard">
+              <h3 class="subcard-title">ElevenLabs (premium voices)</h3>
+              <div class="form-row">
+                <label class="form-label">API Key <span id="cfg-eleven-key-status" class="hint-inline"></span></label>
+                <div class="input-group" style="margin-bottom:0;">
+                  <input type="password" id="cfg-eleven-key" class="input-field" placeholder="sk_..." />
+                  <button type="button" id="btn-clear-eleven-key" class="btn btn-secondary btn-sm">Clear Key</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label class="form-label">Voice model</label>
+                <select id="cfg-eleven-model" class="input-field select-field">
+                  <option value="eleven_multilingual_v2">Multilingual v2 (29 languages, natural)</option>
+                  <option value="eleven_flash_v2_5">Flash v2.5 (32 languages, fast, cheaper)</option>
+                  <option value="eleven_v3">Eleven v3 (70+ languages incl. Urdu, most expressive)</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label class="form-label">Default voice ID (optional)</label>
+                <input type="text" id="cfg-eleven-voice" class="input-field" placeholder="Paste a voice ID if the voice list cannot load" />
+              </div>
+              <div class="btn-row">
+                <button type="button" id="btn-test-eleven" class="btn btn-secondary">Test ElevenLabs &amp; Show Credits</button>
+              </div>
+              <p class="hint" style="margin-top:10px;">Create a key on elevenlabs.io (profile, API keys), save it here, then pick a voice in "Make Video". Free plans can only use <b>premade</b> voices through the API. For Urdu choose a model that lists Urdu (Eleven v3 or newer): the test shows which of your models do. Every sentence is billed once and cached on this PC, so rendering the same text again is free.</p>
+            </div>
+
+            <div class="subcard">
               <h3 class="subcard-title">Whisper (Audio Transcription)</h3>
               <div class="form-row">
                 <label class="form-label">Default Whisper Model</label>
@@ -494,7 +527,7 @@
     </div>
 
     <footer class="footer">
-      <div>Stickman Studio AI &bull; Electron + Python + Faster-Whisper + Claude / Ollama</div>
+      <div>Stickman Studio AI &bull; Electron + Python + Faster-Whisper + Claude / Groq / Ollama + ElevenLabs</div>
     </footer>
   </div>
 

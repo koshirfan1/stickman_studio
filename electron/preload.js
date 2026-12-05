@@ -49,6 +49,15 @@ contextBridge.exposeInMainWorld('api', {
   generateVideo: (payload) =>
     ipcRenderer.invoke('python-request', { endpoint: '/generate', method: 'POST', body: payload }),
 
+  getElevenVoices: () =>
+    ipcRenderer.invoke('python-request', { endpoint: '/eleven/voices', method: 'GET' }),
+
+  getElevenModels: () =>
+    ipcRenderer.invoke('python-request', { endpoint: '/eleven/models', method: 'GET' }),
+
+  testEleven: (payload) =>
+    ipcRenderer.invoke('python-request', { endpoint: '/eleven/test', method: 'POST', body: payload }),
+
   getStatus: (jobId) =>
     ipcRenderer.invoke('python-request', { endpoint: `/status/${jobId}`, method: 'GET' }),
 
