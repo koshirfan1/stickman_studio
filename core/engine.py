@@ -408,7 +408,10 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                 if idx > 0 and th_list[idx] != th_list[idx - 1] and now - s0 < .3: fade = 1 - (now - s0) / .3
             ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]), theme_now, text, kind, fade).tobytes())
             if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")
-        ff.stdin.close(); err = ff.stderr.read().decode(errors="ignore"); ff.wait()
+        ff.stdin.close()
+        err = ff.stderr.read().decode(errors="ignore")
+        ff.stderr.close()
+        ff.wait()
         if ff.returncode != 0: raise RuntimeError("Video encoding failed: " + err[-500:])
         P(1.0, "Done! " + msg)
         return outp, msg
