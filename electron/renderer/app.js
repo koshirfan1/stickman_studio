@@ -2,7 +2,7 @@
    Stickman Studio AI - Electron Renderer Logic
    ============================================================================ */
 
-const api = window.api;
+// `api` is the global defined by preload.js; declaring it again is a SyntaxError that kills this script
 
 const state = {
   scenes: [],
@@ -13,6 +13,7 @@ const state = {
   pollTimer: null,
   pollErrors: 0,
   busy: false,
+  cachedModels: [],
 };
 
 const $ = (id) => document.getElementById(id);
@@ -102,6 +103,10 @@ const els = {
   cfgKeyStatus: $('cfg-key-status'),
   btnClearKey: $('btn-clear-key'),
   cfgClaudeModel: $('cfg-claude-model'),
+  cfgGroqKey: $('cfg-groq-key'),
+  cfgGroqKeyStatus: $('cfg-groq-key-status'),
+  btnClearGroqKey: $('btn-clear-groq-key'),
+  cfgGroqModel: $('cfg-groq-model'),
   cfgOllamaModel: $('cfg-ollama-model'),
   cfgOllamaUrl: $('cfg-ollama-url'),
   cfgWhisperModel: $('cfg-whisper-model'),
@@ -171,8 +176,15 @@ function hideProgress() {
 function showVideoPreview(videoPath) {
   els.previewPlaceholder.style.display = 'none';
   els.previewVideo.style.display = 'block';
-  const normalized = videoPath.replace(/\\/g, '/');
-  els.previewVideo.src = `file:///${normalized}?t=${Date.now()}`;
+  // Encode each segment so '#', '?' and '%' in folder or file names don't break the URL
+  const encoded = videoPath
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
+    .split('/')
+    .map((part) => (/^[A-Za-z]:$/.test(part) ? part : encodeURIComponent(part)))
+    .join('/');
+  const prefix = /^(\\\\|\/\/)/.test(videoPath) ? 'file://' : 'file:///';
+  els.previewVideo.src = `${prefix}${encoded}?t=${Date.now()}`;
 }
 
 function getAiMinutes() {
@@ -269,14 +281,16 @@ function renderScenes(keepIndex = state.selectedIndex) {
   state.scenes.forEach((sc, idx) => {
     const tr = document.createElement('tr');
     if (idx === keepIndex) tr.classList.add('selected');
-    tr.innerHTML = `
-      <td>${idx + 1}</td>
-      <td><span class="badge">${formatTimeRange(sc)}</span></td>
-      <td>${sc.theme || 'auto'}</td>
-      <td>${sc.pose || 'normal'}</td>
-      <td></td>
-    `;
-    tr.children[4].textContent = (sc.text || '').replace(/\n+/g, ' ');
+    // textContent only: scene values can come from an untrusted .stk file or AI reply
+    const badge = document.createElement('span');
+    badge.className = 'badge';
+    badge.textContent = formatTimeRange(sc);
+    [idx + 1, badge, sc.theme || 'auto', sc.pose || 'normal', String(sc.text || '').replace(/\n+/g, ' ')]
+      .forEach((value) => {
+        const td = document.createElement('td');
+        td.append(value instanceof Node ? value : String(value));
+        tr.appendChild(td);
+      });
     tr.addEventListener('click', () => selectScene(idx));
     els.scenesTbody.appendChild(tr);
   });
@@ -415,6 +429,9 @@ els.btnWhisperTranscribe.addEventListener('click', async () => {
 
   setBusy(true, els.btnWhisperTranscribe, 'Transcribing...');
   log(`Running Whisper (${els.whisperModelScenes.value}) on ${audio}...`, 'info');
+  if (!(state.cachedModels || []).includes(els.whisperModelScenes.value)) {
+    log('This model is not downloaded yet: the first run downloads it and can take several minutes.', 'warning');
+  }
   try {
     const res = await api.transcribeAudio({
       audio,
@@ -587,7 +604,7 @@ els.btnCreate.addEventListener('click', async () => {
     cap_scale: parseFloat(els.capScale.value) || 1.0,
     style: getCharacterStyle(),
     music: els.musicPath.value.trim() || undefined,
-    music_vol: (parseInt(els.musicVol.value, 10) || 15) / 100,
+    music_vol: Number(els.musicVol.value) / 100,
     use_whisper: els.useWhisperCheckbox.checked,
     whisper_model: els.whisperModelScenes.value || els.cfgWhisperModel.value || 'small',
     whisper_lang: els.whisperLangScenes.value.trim() || undefined,
@@ -672,7 +689,11 @@ function applyConfigView(cfg) {
   els.cfgApiKey.value = '';
   els.cfgApiKey.placeholder = cfg.has_api_key ? `Saved (${cfg.api_key_masked})` : 'sk-ant-...';
   els.cfgKeyStatus.textContent = cfg.has_api_key ? '(Key saved)' : '(Not set)';
-  els.cfgClaudeModel.value = cfg.model || 'claude-sonnet-4-20250514';
+  els.cfgClaudeModel.value = cfg.model || 'claude-sonnet-5-5';
+  els.cfgGroqKey.value = '';
+  els.cfgGroqKey.placeholder = cfg.has_groq_api_key ? `Saved (${cfg.groq_api_key_masked})` : 'gsk_...';
+  els.cfgGroqKeyStatus.textContent = cfg.has_groq_api_key ? '(Key saved)' : '(Not set)';
+  els.cfgGroqModel.value = cfg.groq_model || 'openai/gpt-oss-120b';
   els.cfgOllamaModel.value = cfg.ollama_model || 'llama3.1';
   els.cfgOllamaUrl.value = cfg.ollama_url || 'http://localhost:11434';
   els.cfgWhisperModel.value = cfg.whisper_model || 'small';
@@ -687,10 +708,19 @@ els.btnClearKey.addEventListener('click', async () => {
   }
 });
 
+els.btnClearGroqKey.addEventListener('click', async () => {
+  const res = await api.saveConfig({ clear_groq_api_key: true, groq_api_key: '' });
+  if (res.status === 200) {
+    applyConfigView(res.data);
+    log('Cleared saved Groq API key.', 'info');
+  }
+});
+
 els.btnSaveCfg.addEventListener('click', async () => {
   const body = {
     provider: getSelectedProvider(),
     model: els.cfgClaudeModel.value.trim(),
+    groq_model: els.cfgGroqModel.value.trim(),
     ollama_model: els.cfgOllamaModel.value.trim(),
     ollama_url: els.cfgOllamaUrl.value.trim(),
     whisper_model: els.cfgWhisperModel.value,
@@ -698,6 +728,7 @@ els.btnSaveCfg.addEventListener('click', async () => {
   if (els.cfgApiKey.value.trim()) {
     body.api_key = els.cfgApiKey.value.trim();
   }
+  if (els.cfgGroqKey.value.trim()) body.groq_api_key = els.cfgGroqKey.value.trim();
   const res = await api.saveConfig(body);
   if (res.status === 200) {
     applyConfigView(res.data);
@@ -712,10 +743,12 @@ els.btnTestAi.addEventListener('click', async () => {
     const body = {
       provider: getSelectedProvider(),
       model: els.cfgClaudeModel.value.trim(),
+      groq_model: els.cfgGroqModel.value.trim(),
       ollama_model: els.cfgOllamaModel.value.trim(),
       ollama_url: els.cfgOllamaUrl.value.trim(),
     };
     if (els.cfgApiKey.value.trim()) body.api_key = els.cfgApiKey.value.trim();
+    if (els.cfgGroqKey.value.trim()) body.groq_api_key = els.cfgGroqKey.value.trim();
     const res = await api.testAi(body);
     if (res.status !== 200) throw new Error(res.data.error || 'Connection failed');
     alert(`AI connection OK! Reply: ${res.data.reply}`);
@@ -754,7 +787,7 @@ function collectProject() {
     glasses: els.charGlasses.checked,
     captions: els.captionsCheckbox.checked,
     use_whisper: els.useWhisperCheckbox.checked,
-    mvol: parseInt(els.musicVol.value, 10) || 15,
+    mvol: Number(els.musicVol.value),
   };
 }
 
@@ -821,6 +854,17 @@ els.btnOpenProj.addEventListener('click', async () => {
   }
 });
 
+// ===== Whisper model availability =====
+function markCachedModels(cached) {
+  state.cachedModels = cached;
+  [els.whisperModelScenes, els.cfgWhisperModel].forEach((select) => {
+    Array.from(select.options).forEach((opt) => {
+      opt.dataset.label = opt.dataset.label || opt.textContent;
+      opt.textContent = `${opt.dataset.label} — ${cached.includes(opt.value) ? 'downloaded' : 'needs download'}`;
+    });
+  });
+}
+
 // ===== Boot =====
 async function init() {
   setStatus('Starting backend...');
@@ -832,6 +876,7 @@ async function init() {
         connected = true;
         setStatus('Backend connected', 'connected');
         log('Connected to Python backend', 'success');
+        if (res.data.ffmpeg === false) log('FFmpeg not found. Install FFmpeg, or run: pip install imageio-ffmpeg', 'error');
         break;
       }
     } catch {
@@ -844,6 +889,13 @@ async function init() {
     setStatus('Backend offline', 'offline');
     log('Cannot connect to Python backend. Check Python/Flask installation.', 'error');
     return;
+  }
+
+  try {
+    const optRes = await api.getOptions();
+    if (optRes.status === 200) markCachedModels(optRes.data.cached_models || []);
+  } catch (err) {
+    log(`Could not load options: ${err.message}`, 'warning');
   }
 
   try {

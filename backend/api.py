@@ -12,7 +12,6 @@ import sys
 import threading
 import uuid
 from flask import Flask, request, jsonify
-from flask_cors import CORS
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT_DIR)
@@ -20,6 +19,8 @@ sys.path.insert(0, ROOT_DIR)
 from core import ai
 from core.engine import (
     WHISPER_MODELS,
+    cached_whisper_models,
+    ffmpeg_exe,
     generate,
     preview as render_preview,
     split_script,
@@ -27,7 +28,6 @@ from core.engine import (
 )
 
 app = Flask(__name__)
-CORS(app)
 
 CFG_DIR = os.path.join(os.path.expanduser("~"), ".stickman_studio")
 CFG_FILE = os.path.join(CFG_DIR, "config.json")
@@ -35,6 +35,8 @@ DEFAULT_CFG = {
     "provider": "claude",
     "api_key": "",
     "model": ai.DEFAULT_CLAUDE_MODEL,
+    "groq_api_key": "",
+    "groq_model": ai.DEFAULT_GROQ_MODEL,
     "ollama_model": "llama3.1",
     "ollama_url": "http://localhost:11434",
     "whisper_model": "small",
@@ -57,16 +59,17 @@ def load_cfg():
 
 def save_cfg(data):
     cur = load_cfg()
-    for k in ("provider", "model", "ollama_model", "ollama_url", "whisper_model"):
+    for k in ("provider", "model", "groq_model", "ollama_model", "ollama_url", "whisper_model"):
         if k in data and data[k] is not None:
             cur[k] = str(data[k]).strip()
-    if "api_key" in data:
-        key = str(data["api_key"] or "").strip()
-        # Preserve stored key when UI sends blank or masked placeholder
-        if key and not key.startswith("••"):
-            cur["api_key"] = key
-        elif data.get("clear_api_key"):
-            cur["api_key"] = ""
+    for field in ("api_key", "groq_api_key"):
+        if field in data:
+            key = str(data[field] or "").strip()
+            # Preserve stored key when UI sends blank or masked placeholder
+            if key and not key.startswith("••"):
+                cur[field] = key
+            elif data.get("clear_" + field):
+                cur[field] = ""
     if not cur.get("model"):
         cur["model"] = ai.DEFAULT_CLAUDE_MODEL
     if not cur.get("whisper_model"):
@@ -77,14 +80,22 @@ def save_cfg(data):
     return cur
 
 
+def _mask(key):
+    key = (key or "").strip()
+    return ("••••" + key[-4:]) if len(key) >= 4 else ("••••" if key else "")
+
+
 def safe_cfg_view(cfg):
     key = (cfg.get("api_key") or "").strip()
-    masked = ("••••" + key[-4:]) if len(key) >= 4 else ("••••" if key else "")
+    groq_key = (cfg.get("groq_api_key") or "").strip()
     return {
         "provider": cfg.get("provider", "claude"),
         "has_api_key": bool(key),
-        "api_key_masked": masked,
-        "model": cfg.get("model") or ai.DEFAULT_CLAUDE_MODEL,
+        "api_key_masked": _mask(key),
+        "has_groq_api_key": bool(groq_key),
+        "groq_api_key_masked": _mask(groq_key),
+        "groq_model": cfg.get("groq_model") or ai.DEFAULT_GROQ_MODEL,
+        "model": ai.resolve_model(cfg.get("model")),
         "ollama_model": cfg.get("ollama_model", "llama3.1"),
         "ollama_url": cfg.get("ollama_url", "http://localhost:11434"),
         "whisper_model": cfg.get("whisper_model", "small"),
@@ -102,15 +113,6 @@ def _prune_jobs():
 def run_generation(job_id, kwargs):
     """Run generate() in background thread and update JOBS."""
     try:
-        with JOBS_LOCK:
-            JOBS[job_id] = {
-                "status": "processing",
-                "progress": 0,
-                "message": "Starting...",
-                "error": None,
-                "output": None,
-            }
-
         def progress(f, msg):
             with JOBS_LOCK:
                 if job_id in JOBS:
@@ -140,9 +142,34 @@ def run_generation(job_id, kwargs):
             _prune_jobs()
 
 
+@app.before_request
+def local_only():
+    """Only the desktop app may talk to this server, never a web page.
+
+    Browsers send Origin on cross-site requests, and a DNS-rebinding page shows
+    up with its own Host name. The Electron main process does neither.
+    """
+    host = request.host.rsplit(":", 1)[0].lower()
+    if host not in ("127.0.0.1", "localhost") or request.headers.get("Origin"):
+        return jsonify({"error": "Forbidden"}), 403
+    if request.method == "POST" and not request.is_json:
+        return jsonify({"error": "Content-Type must be application/json"}), 415
+
+
+@app.errorhandler(ValueError)
+@app.errorhandler(TypeError)
+def bad_value(e):
+    return jsonify({"error": f"Invalid value: {e}"}), 400
+
+
 @app.route("/health", methods=["GET"])
 def health():
-    return jsonify({"status": "ok"}), 200
+    try:
+        ffmpeg_exe()
+        has_ffmpeg = True
+    except Exception:
+        has_ffmpeg = False
+    return jsonify({"status": "ok", "ffmpeg": has_ffmpeg}), 200
 
 
 @app.route("/voices", methods=["GET"])
@@ -182,6 +209,7 @@ def options():
         "poses": list(ai.POSES),
         "themes": list(ai.THEMES),
         "whisper_models": list(WHISPER_MODELS),
+        "cached_models": cached_whisper_models(),
         "colors": [
             {"id": "#0f0f0f", "name": "Black"},
             {"id": "#1a237e", "name": "Navy blue"},
@@ -207,23 +235,24 @@ def options():
 def config_route():
     if request.method == "GET":
         return jsonify(safe_cfg_view(load_cfg())), 200
-    data = request.get_json(force=True) or {}
+    data = request.get_json() or {}
     cfg = save_cfg(data)
     return jsonify(safe_cfg_view(cfg)), 200
 
 
 @app.route("/ai/test", methods=["POST"])
 def ai_test():
-    data = request.get_json(force=True) or {}
+    data = request.get_json() or {}
     cfg = load_cfg()
     if data:
-        for k in ("provider", "model", "ollama_model", "ollama_url"):
+        for k in ("provider", "model", "groq_model", "ollama_model", "ollama_url"):
             if data.get(k):
                 cfg[k] = str(data[k]).strip()
-        if data.get("api_key") and not str(data["api_key"]).startswith("••"):
-            cfg["api_key"] = str(data["api_key"]).strip()
+        for k in ("api_key", "groq_api_key"):
+            if data.get(k) and not str(data[k]).startswith("••"):
+                cfg[k] = str(data[k]).strip()
     try:
-        reply = ai.ask(cfg, "Reply with the single word OK.", "Test", 20)
+        reply = ai.ask(cfg, "Reply with the single word OK.", "Test", 200)
         return jsonify({"ok": True, "reply": reply.strip()[:120]}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 400
@@ -231,7 +260,7 @@ def ai_test():
 
 @app.route("/ai/direct", methods=["POST"])
 def ai_direct():
-    data = request.get_json(force=True) or {}
+    data = request.get_json() or {}
     topic = (data.get("topic") or "").strip()
     if not topic:
         return jsonify({"error": "Please enter a topic or idea first."}), 400
@@ -248,7 +277,7 @@ def ai_direct():
 
 @app.route("/ai/edit", methods=["POST"])
 def ai_edit():
-    data = request.get_json(force=True) or {}
+    data = request.get_json() or {}
     plan = data.get("plan") or {}
     instruction = (data.get("instruction") or "").strip()
     language = data.get("language")
@@ -265,7 +294,7 @@ def ai_edit():
 
 @app.route("/ai/ideas", methods=["POST"])
 def ai_ideas():
-    data = request.get_json(force=True) or {}
+    data = request.get_json() or {}
     niche = (data.get("niche") or "").strip()
     if not niche:
         return jsonify({"error": "Enter a niche first."}), 400
@@ -280,7 +309,7 @@ def ai_ideas():
 
 @app.route("/ai/from_transcript", methods=["POST"])
 def ai_from_transcript():
-    data = request.get_json(force=True) or {}
+    data = request.get_json() or {}
     scenes = data.get("scenes") or []
     style = data.get("style") or ai.STYLES[0]
     if not scenes:
@@ -294,7 +323,7 @@ def ai_from_transcript():
 
 @app.route("/split_script", methods=["POST"])
 def split_script_route():
-    data = request.get_json(force=True) or {}
+    data = request.get_json() or {}
     text = (data.get("script") or "").strip()
     if not text:
         return jsonify({"error": "Script text is empty."}), 400
@@ -312,7 +341,7 @@ def split_script_route():
 
 @app.route("/transcribe", methods=["POST"])
 def transcribe_route():
-    data = request.get_json(force=True) or {}
+    data = request.get_json() or {}
     audio = (data.get("audio") or "").strip()
     if not audio or not os.path.exists(audio):
         return jsonify({"error": "Audio file not found."}), 400
@@ -328,7 +357,7 @@ def transcribe_route():
 
 @app.route("/preview", methods=["POST"])
 def preview_route():
-    data = request.get_json(force=True) or {}
+    data = request.get_json() or {}
     text = data.get("text") or "Preview text"
     theme = data.get("theme") or "auto"
     pose = data.get("pose") or "normal"
@@ -350,7 +379,7 @@ def preview_route():
 
 @app.route("/generate", methods=["POST"])
 def generate_video():
-    data = request.get_json(force=True) or {}
+    data = request.get_json() or {}
 
     script = data.get("script", "") or ""
     scenes = data.get("scenes") or None
@@ -367,7 +396,7 @@ def generate_video():
     style = data.get("style") or None
     music = data.get("music") or None
     music_vol = float(data.get("music_vol", 0.15))
-    use_whisper = bool(data.get("use_whisper", False))
+    use_whisper = bool(data.get("use_whisper", not scenes and not script))
     whisper_model = data.get("whisper_model") or load_cfg().get("whisper_model", "small")
     whisper_lang = (data.get("whisper_lang") or "").strip() or None
     out = data.get("out") or None
@@ -402,6 +431,10 @@ def generate_video():
         whisper_model=whisper_model,
         whisper_lang=whisper_lang,
     )
+
+    # register before the thread starts so an immediate /status never returns 404
+    with JOBS_LOCK:
+        JOBS[job_id] = {"status": "processing", "progress": 0, "message": "Starting...", "error": None, "output": None}
 
     t = threading.Thread(target=run_generation, args=(job_id, kwargs), daemon=True)
     t.start()

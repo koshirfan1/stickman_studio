@@ -39,9 +39,41 @@ def _post(url, headers, body, timeout=180):
     except urllib.error.URLError as e:
         raise RuntimeError("Cannot reach the AI service (internet or Ollama not running): " + str(e.reason))
 
-DEFAULT_CLAUDE_MODEL = "claude-sonnet-4-20250514"
+DEFAULT_CLAUDE_MODEL = "claude-sonnet-5-5"
+# Retired by Anthropic: requests fail, so configs saved with these are moved to the default
+RETIRED_MODELS = {"claude-sonnet-4-20250514", "claude-sonnet-4-0", "claude-sonnet-4-5-20250929", "claude-sonnet-4-5",
+                  "claude-3-7-sonnet-20250219", "claude-3-5-sonnet-20241022", "claude-3-5-sonnet-20240620"}
+
+def resolve_model(model):
+    model = (model or "").strip()
+    return DEFAULT_CLAUDE_MODEL if not model or model in RETIRED_MODELS else model
+
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+GROQ_TOKEN_BUDGET = 7500  # free tier allows 8000 tokens/minute and counts the requested answer size too
+
+def _ask_groq(cfg, system, user, max_tokens):
+    key = (cfg.get("groq_api_key") or "").strip()
+    if not key: raise RuntimeError("No Groq API key. Open Settings and paste your free key from console.groq.com/keys.")
+    model = (cfg.get("groq_model") or "").strip() or DEFAULT_GROQ_MODEL
+    prompt_estimate = len((system + user).encode("utf-8")) // 3
+    room = GROQ_TOKEN_BUDGET - prompt_estimate
+    if room < 1000: raise RuntimeError("This is too long for Groq's free limit. Use a shorter video or fewer scenes.")
+    body = {"model": model, "temperature": .7, "max_completion_tokens": min(max_tokens + 2000, room),
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    if "gpt-oss" in model: body["reasoning_effort"] = "low"  # keep thinking from eating the token budget
+    if "JSON" in system: body["response_format"] = {"type": "json_object"}
+    # Groq sits behind Cloudflare, which rejects urllib's default User-Agent
+    r = _post(GROQ_URL, {"authorization": f"Bearer {key}", "content-type": "application/json",
+                         "user-agent": "StickmanStudio/1.0"}, body)
+    choice = (r.get("choices") or [{}])[0]
+    text = (choice.get("message") or {}).get("content") or ""
+    if not text.strip(): raise RuntimeError("AI returned an empty answer. Try again or shorten the video.")
+    return text
 
 def ask(cfg, system, user, max_tokens=4096):
+    if cfg.get("provider") == "groq":
+        return _ask_groq(cfg, system, user, max_tokens)
     if cfg.get("provider") == "ollama":
         base = cfg.get("ollama_url", "http://localhost:11434").rstrip("/")
         r = _post(base + "/api/chat", {"content-type": "application/json"},
@@ -52,9 +84,13 @@ def ask(cfg, system, user, max_tokens=4096):
     if not key: raise RuntimeError("No API key. Open the Settings tab and paste your Claude API key (or choose Ollama).")
     r = _post("https://api.anthropic.com/v1/messages",
               {"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-              {"model": cfg.get("model") or DEFAULT_CLAUDE_MODEL, "max_tokens": max_tokens, "system": system,
-               "messages": [{"role": "user", "content": user}]})
-    return "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text")
+              # newer models think before answering and that counts toward max_tokens, so leave room
+              {"model": resolve_model(cfg.get("model")), "max_tokens": max_tokens + 4000, "system": system,
+               "messages": [{"role": "user", "content": user}]}, timeout=600)
+    text = "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text")
+    if r.get("stop_reason") == "refusal": raise RuntimeError("The AI declined this request. Try a different topic.")
+    if not text.strip(): raise RuntimeError("AI returned an empty answer. Try again.")
+    return text
 
 def parse_json(text):
     t = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()

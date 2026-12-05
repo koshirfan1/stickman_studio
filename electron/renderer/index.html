@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' file:;" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Stickman Studio AI — Script &amp; Whisper to Stick Figure Video</title>
   <link rel="stylesheet" href="style.css" />
@@ -396,6 +397,10 @@
             <h2 class="panel-title">AI Provider Settings</h2>
             <div class="radio-group">
               <label class="checkbox-label">
+                <input type="radio" name="cfg-provider" value="groq" />
+                Groq (free API key)
+              </label>
+              <label class="checkbox-label">
                 <input type="radio" name="cfg-provider" value="claude" checked />
                 Claude API (Anthropic — requires API key)
               </label>
@@ -403,6 +408,22 @@
                 <input type="radio" name="cfg-provider" value="ollama" />
                 Ollama (Free, offline on this PC)
               </label>
+            </div>
+
+            <div class="subcard">
+              <h3 class="subcard-title">Groq (free)</h3>
+              <div class="form-row">
+                <label class="form-label">API Key <span id="cfg-groq-key-status" class="hint-inline"></span></label>
+                <div class="input-group" style="margin-bottom:0;">
+                  <input type="password" id="cfg-groq-key" class="input-field" placeholder="gsk_..." />
+                  <button type="button" id="btn-clear-groq-key" class="btn btn-secondary btn-sm">Clear Key</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <label class="form-label">Groq Model</label>
+                <input type="text" id="cfg-groq-model" class="input-field" value="openai/gpt-oss-120b" />
+              </div>
+              <p class="hint">Get a free key at console.groq.com/keys. The free plan has per-minute and daily limits.</p>
             </div>
 
             <div class="subcard">
@@ -416,7 +437,7 @@
               </div>
               <div class="form-row">
                 <label class="form-label">Claude Model</label>
-                <input type="text" id="cfg-claude-model" class="input-field" value="claude-sonnet-4-20250514" />
+                <input type="text" id="cfg-claude-model" class="input-field" value="claude-sonnet-5-5" />
               </div>
             </div>
 

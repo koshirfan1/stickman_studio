@@ -31,8 +31,15 @@ INSTALL & RUN (Windows)
        python -m core.cli --audio voice.mp3 --out video.mp4 --whisper-model small --ai-enrich
        python -m core.cli --topic "Why cats purr" --duration 60 --out video.mp4
 
+BUILD A WINDOWS INSTALLER
+-------------------------
+  cd electron && npm run dist      (output: electron/release/)
+  The installer bundles core/ and backend/ but NOT Python. The target PC needs
+  Python 3.10+ on PATH with:  pip install -r resources/backend/requirements.txt
+
 AI & WHISPER SETTINGS
 ---------------------
-  - Open Settings tab in Electron app and paste your Claude API key (console.anthropic.com) or select Ollama.
+  - Free option: Settings tab -> Groq -> paste a key from console.groq.com/keys -> Save Settings.
+  - Or paste a Claude API key (console.anthropic.com), or select Ollama.
   - Settings are stored locally in  C:\Users\<you>\.stickman_studio\config.json .
   - Whisper (`faster-whisper`) runs locally on GPU (CUDA) when available or CPU (`int8`).

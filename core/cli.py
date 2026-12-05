@@ -12,6 +12,8 @@ def _load_cfg():
         "provider": "claude",
         "api_key": "",
         "model": ai.DEFAULT_CLAUDE_MODEL,
+        "groq_api_key": "",
+        "groq_model": ai.DEFAULT_GROQ_MODEL,
         "ollama_model": "llama3.1",
         "ollama_url": "http://localhost:11434",
         "whisper_model": "small",

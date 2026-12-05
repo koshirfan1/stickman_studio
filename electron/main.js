@@ -13,11 +13,16 @@ function getPythonBaseUrl() {
   return `http://127.0.0.1:${pythonPort}`;
 }
 
+// core/ and backend/ sit next to electron/ in development, in resources/ when packaged
+function getRootDir() {
+  return app.isPackaged ? process.resourcesPath : path.join(__dirname, '..');
+}
+
 function findPythonExecutable() {
   if (process.env.PYTHON_EXECUTABLE && fs.existsSync(process.env.PYTHON_EXECUTABLE)) {
     return process.env.PYTHON_EXECUTABLE;
   }
-  const rootDir = path.join(__dirname, '..');
+  const rootDir = getRootDir();
   const candidates = process.platform === 'win32'
     ? [
         path.join(rootDir, 'venv', 'Scripts', 'python.exe'),
@@ -77,21 +82,23 @@ function createWindow() {
   }
 
   mainWindow = new BrowserWindow(opts);
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 
+  // The backend is stopped on quit, so reopening a window on macOS still works
   mainWindow.on('closed', () => {
     mainWindow = null;
-    stopPythonBackend();
   });
 }
 
 async function startPythonBackend() {
   pythonPort = await getFreePort(5000);
   const pythonPath = findPythonExecutable();
-  const apiPath = path.join(__dirname, '..', 'backend', 'api.py');
+  const apiPath = path.join(getRootDir(), 'backend', 'api.py');
 
   pythonProcess = spawn(pythonPath, [apiPath, '--port', String(pythonPort)], {
-    cwd: path.join(__dirname, '..'),
+    cwd: getRootDir(),
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
@@ -233,12 +240,21 @@ ipcMain.handle('shell:openFolder', async (event, filePath) => {
 });
 
 // IPC: Read / write .stk project JSON
+// The renderer may only touch Stickman project files
+function assertProjectPath(filePath) {
+  if (typeof filePath !== 'string' || path.extname(filePath).toLowerCase() !== '.stk') {
+    throw new Error('Only .stk project files can be opened or saved.');
+  }
+}
+
 ipcMain.handle('file:readJson', async (event, filePath) => {
+  assertProjectPath(filePath);
   const raw = fs.readFileSync(filePath, 'utf-8');
   return JSON.parse(raw);
 });
 
 ipcMain.handle('file:writeJson', async (event, { filePath, data }) => {
+  assertProjectPath(filePath);
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
   return true;
 });
@@ -248,6 +264,7 @@ app.whenReady().then(async () => {
     await startPythonBackend();
   } catch (err) {
     console.error('Failed to start Python backend:', err.message);
+    dialog.showErrorBox('Stickman Studio', `${err.message}\n\nInstall Python 3.10+ and run: pip install -r backend/requirements.txt`);
   }
   createWindow();
 });

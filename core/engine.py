@@ -1,5 +1,5 @@
 """Stickman Studio engine: script (+ optional audio) -> finished stick figure video."""
-import asyncio, math, os, random, re, shutil, subprocess, sys, tempfile, wave
+import asyncio, math, os, random, re, shutil, subprocess, sys, tempfile, uuid, wave
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -90,19 +90,36 @@ def envelope(x, sr, fps, n):
 
 WHISPER_MODELS = ("tiny", "base", "small", "medium", "large-v3-turbo")
 _WHISPER_CACHE = {}
+_WHISPER_DEVICE = {}
+WHISPER_REPOS = {m: f"Systran/faster-whisper-{m}" for m in WHISPER_MODELS}
+WHISPER_REPOS["large-v3-turbo"] = "mobiuslabsgmbh/faster-whisper-large-v3-turbo"
 
-def _load_whisper_model(model_size="small", log=None):
+def cached_whisper_models():
+    """Model sizes already in the Hugging Face cache (never downloads anything)."""
+    hub = os.environ.get("HF_HUB_CACHE") or os.path.join(
+        os.environ.get("HF_HOME") or os.path.join(os.path.expanduser("~"), ".cache", "huggingface"), "hub")
+    found = []
+    for size, repo in WHISPER_REPOS.items():
+        snaps = os.path.join(hub, "models--" + repo.replace("/", "--"), "snapshots")
+        if os.path.isdir(snaps) and any(os.path.isfile(os.path.join(snaps, d, "model.bin")) for d in os.listdir(snaps)):
+            found.append(size)
+    return found
+
+def _load_whisper_model(model_size="small", log=None, cpu_only=False):
     from faster_whisper import WhisperModel
     size = model_size if model_size in WHISPER_MODELS else "small"
-    if size in _WHISPER_CACHE:
+    if size in _WHISPER_CACHE and not cpu_only:
         return _WHISPER_CACHE[size]
     attempts = [("cuda", "int8_float16"), ("cuda", "float16"), ("cuda", "float32"), ("cpu", "int8")]
+    if cpu_only:
+        attempts = attempts[-1:]
     last_err = None
     for dev, ct in attempts:
         try:
             if log: log(f"Loading Whisper '{size}' on {dev} ({ct})...")
             m = WhisperModel(size, device=dev, compute_type=ct)
             _WHISPER_CACHE[size] = m
+            _WHISPER_DEVICE[size] = dev
             return m
         except Exception as e:
             last_err = e
@@ -125,12 +142,24 @@ def transcribe_audio(path, model_size="small", language=None, max_words=7, log=N
         raise RuntimeError("faster-whisper is not installed. Run: pip install faster-whisper")
     lang = (language or "").strip() or None
     if log: log("Transcribing audio with Whisper...")
+    def attempt(model):
+        # segments are lazy: list() is where decoding (and missing CUDA DLLs) actually fail
+        try:
+            segs, info = model.transcribe(path, language=lang, vad_filter=True, word_timestamps=True)
+            return list(segs), info
+        except Exception:
+            segs, info = model.transcribe(path, language=lang, word_timestamps=False)
+            return list(segs), info
+
     try:
-        segs, info = m.transcribe(path, language=lang, vad_filter=True, word_timestamps=True)
-        segs = list(segs)
-    except Exception:
-        segs, info = m.transcribe(path, language=lang, word_timestamps=False)
-        segs = list(segs)
+        segs, info = attempt(m)
+    except Exception as e:
+        size = model_size if model_size in WHISPER_MODELS else "small"
+        if _WHISPER_DEVICE.get(size) == "cpu":
+            raise
+        if log: log(f"Whisper failed on GPU ({e}). Retrying on CPU...")
+        _WHISPER_CACHE.pop(size, None)
+        segs, info = attempt(_load_whisper_model(size, log=log, cpu_only=True))
 
     scenes = []
     for s in segs:
@@ -167,12 +196,13 @@ def transcribe_audio(path, model_size="small", language=None, max_words=7, log=N
         "scenes": scenes,
     }
 
-def whisper_segments(path, log, model_size="small", language=None):
+def whisper_segments(path, log, model_size="small", language=None, errors=None):
     try:
         res = transcribe_audio(path, model_size=model_size, language=language, log=log)
         return [(sc["start"], sc["end"], sc["text"]) for sc in res["scenes"]]
     except Exception as e:
         if log: log(f"Auto captions skipped ({e}).")
+        if errors is not None: errors.append(str(e))
         return []
 
 # ------------------------------------------------------------------ look
@@ -314,12 +344,24 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
              scenes=None, style=None, music=None, music_vol=0.15, cap_scale=1.0,
              use_whisper=False, whisper_model="small", whisper_lang=None):
     P = progress or (lambda f, m: None)
+    W, H = (int(v) // 2 * 2 for v in size)  # libx264 needs even dimensions
+    if not (64 <= W <= 4096 and 64 <= H <= 4096): raise RuntimeError("Video size must be between 64 and 4096 pixels.")
+    fps, duration = int(fps), float(duration)
+    if not 1 <= fps <= 60: raise RuntimeError("FPS must be between 1 and 60.")
+    if not 1 <= duration <= 3600: raise RuntimeError("Duration must be between 1 and 3600 seconds.")
+    outp = os.path.abspath(out)
+    if os.path.splitext(outp)[1].lower() not in (".mp4", ".mov", ".mkv"): outp += ".mp4"
+    for src in (audio, music):
+        if src and os.path.exists(src) and os.path.exists(outp) and os.path.samefile(src, outp):
+            raise RuntimeError("Output file must be different from the input audio and music files.")
     tmp = tempfile.mkdtemp(prefix="stickman_")
     try:
         script = (script or "").strip()
         plan = None
         if scenes:
             plan = [sc for sc in scenes if (sc.get("text") or "").strip()]
+            if audio and plan and all(sc.get("start") is not None for sc in plan):
+                plan.sort(key=lambda sc: float(sc["start"]))  # the render loop needs time order
             sents = [sc["text"].strip() for sc in plan]; script = " ".join(sents)
         else:
             sents = split_script(script)
@@ -334,10 +376,16 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
             has_ts = bool(plan) and all(sc.get("start") is not None and sc.get("end") is not None for sc in plan)
             if has_ts:
                 timings = [(clamp(float(sc["start"]), 0.0, total), clamp(float(sc["end"]), 0.0, total)) for sc in plan]
+            elif not sents and not use_whisper:
+                timings = []
+                msg = " Whisper is off, so there are no captions."
             elif not sents:
                 P(.05, f"Transcribing audio with Whisper ({whisper_model})...")
-                segs = whisper_segments(audio, lambda m: P(.05, m), model_size=whisper_model, language=whisper_lang)
+                errors = []
+                segs = whisper_segments(audio, lambda m: P(.05, m), model_size=whisper_model, language=whisper_lang, errors=errors)
                 sents = [s[2] for s in segs]; timings = [(s[0], s[1]) for s in segs]; plan = None
+                if errors: msg = f" Captions skipped: {errors[0]}"
+                elif not segs: msg = " No speech found, so there are no captions."
             elif use_whisper:
                 P(.05, f"Syncing audio with Whisper ({whisper_model})...")
                 segs = whisper_segments(audio, lambda m: P(.05, m), model_size=whisper_model, language=whisper_lang)
@@ -352,7 +400,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                 act = np.where(env > .12)[0]; a0 = act[0] / fps if len(act) else .3; a1 = (act[-1] + 1) / fps if len(act) else total
                 wts = np.array([max(len(s), 1) for s in sents], dtype=float); cum = np.concatenate([[0], np.cumsum(wts)]) / wts.sum()
                 timings = [(a0 + (a1 - a0) * cum[i], a0 + (a1 - a0) * cum[i + 1] - .05) for i in range(len(sents))]
-            audio_path = audio; msg = f"Audio length used: {total:.0f}s."
+            audio_path = audio; msg = f"Audio length used: {total:.0f}s." + msg
         elif voice == "silent":
             total = float(duration); n = max(1, int(math.ceil(total * fps)))
             wts = np.array([max(len(s), 1) for s in sents], dtype=float); cum = np.concatenate([[0], np.cumsum(wts)]) / wts.sum()
@@ -378,8 +426,9 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         th_list, prev = [], (theme if theme in THEMES else "day")
         for k_, s in enumerate(sents):
             t_ = plan[k_].get("theme", "auto") if (plan and len(plan) == len(sents)) else theme
-            if t_ in (None, "", "auto"): prev = pick_theme(s, prev)
-            elif t_ in THEMES: prev = t_
+            if t_ in (None, "", "auto"): t_ = theme  # fall back to the video-wide theme
+            if t_ in THEMES: prev = t_
+            else: prev = pick_theme(s, prev)
             th_list.append(prev)
         if plan and len(plan) == len(sents):
             kinds = [POSES.get(sc.get("pose", "normal"), "n") for sc in plan]
@@ -387,32 +436,42 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
             kinds = ["q" if s.rstrip().endswith(("?", "\u061f")) else "ex" if s.rstrip().endswith("!") else "n" for s in sents]
         speaking = np.convolve((env > .12).astype(float), np.ones(6) / 6, mode="same") > .4
         # ---- 3. render
-        W, H = size; R = Renderer(W, H, title, sub, captions, style, cap_scale)
-        outp = os.path.abspath(out)
+        R = Renderer(W, H, title, sub, captions, style, cap_scale)
         os.makedirs(os.path.dirname(outp), exist_ok=True)
         cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-i", audio_path]
+        part = os.path.join(os.path.dirname(outp), f".part-{uuid.uuid4().hex}{os.path.splitext(outp)[1]}")
         if music and os.path.exists(music):
             cmd += ["-stream_loop", "-1", "-i", music, "-filter_complex",
-                    f"[2:a]volume={float(music_vol)}[m];[1:a][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]", "-map", "0:v", "-map", "[a]"]
-        cmd += ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", outp]
-        ff = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN)
-        idx = 0
-        for i in range(n):
-            now = i / fps
-            while idx + 1 < len(timings) and now >= timings[idx + 1][0] - .05: idx += 1
-            text = ""; kind = "n"; theme_now = th_list[0] if th_list else (theme if theme in THEMES else "day"); fade = 0
-            if sents and timings:
-                s0, s1 = timings[idx]
-                theme_now = th_list[idx]
-                if s0 - .05 <= now <= s1 + .25: text = sents[idx]; kind = kinds[idx]
-                if idx > 0 and th_list[idx] != th_list[idx - 1] and now - s0 < .3: fade = 1 - (now - s0) / .3
-            ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]), theme_now, text, kind, fade).tobytes())
-            if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")
-        ff.stdin.close()
-        err = ff.stderr.read().decode(errors="ignore")
-        ff.stderr.close()
-        ff.wait()
-        if ff.returncode != 0: raise RuntimeError("Video encoding failed: " + err[-500:])
+                    f"[2:a]volume={clamp(float(music_vol), 0.0, 1.0)}[m];[1:a][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]", "-map", "0:v", "-map", "[a]"]
+        cmd += ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", part]
+        errlog = open(os.path.join(tmp, "ffmpeg.log"), "w+b")
+        ff = None
+        try:
+            ff = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=errlog, creationflags=NOWIN)
+            idx = 0
+            try:
+                for i in range(n):
+                    now = i / fps
+                    while idx + 1 < len(timings) and now >= timings[idx + 1][0] - .05: idx += 1
+                    text = ""; kind = "n"; theme_now = th_list[0] if th_list else (theme if theme in THEMES else "day"); fade = 0
+                    if sents and timings:
+                        s0, s1 = timings[idx]
+                        theme_now = th_list[idx]
+                        if s0 - .05 <= now <= s1 + .25: text = sents[idx]; kind = kinds[idx]
+                        if idx > 0 and th_list[idx] != th_list[idx - 1] and 0 <= now - s0 < .3: fade = 1 - (now - s0) / .3
+                    ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]), theme_now, text, kind, fade).tobytes())
+                    if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")
+                ff.stdin.close()
+            except (BrokenPipeError, OSError):
+                pass  # ffmpeg exited early; its own message is reported below
+            if ff.wait() != 0:
+                errlog.seek(0)
+                raise RuntimeError("Video encoding failed: " + errlog.read().decode(errors="ignore")[-500:])
+            os.replace(part, outp)
+        finally:
+            if ff and ff.poll() is None: ff.kill(); ff.wait()
+            errlog.close()
+            if os.path.exists(part): os.remove(part)
         P(1.0, "Done! " + msg)
         return outp, msg
     finally:
