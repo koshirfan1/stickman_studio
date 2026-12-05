@@ -1,0 +1,298 @@
+"""Stickman Studio engine: script (+ optional audio) -> finished stick figure video."""
+import asyncio, math, os, random, re, shutil, subprocess, sys, tempfile, wave
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+SR = 24000
+
+# ------------------------------------------------------------------ helpers
+def ffmpeg_exe():
+    p = shutil.which("ffmpeg")
+    if p: return p
+    import imageio_ffmpeg
+    return imageio_ffmpeg.get_ffmpeg_exe()
+
+def run(cmd):
+    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN)
+    if r.returncode != 0:
+        raise RuntimeError("ffmpeg error: " + r.stderr.decode(errors="ignore")[-600:])
+
+def to_wav(src, dst, sr=SR):
+    run([ffmpeg_exe(), "-y", "-loglevel", "error", "-i", src, "-ac", "1", "-ar", str(sr), dst])
+
+def read_wav(path):
+    with wave.open(path) as w:
+        sr = w.getframerate()
+        x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768
+    return sr, x
+
+def write_wav(path, sr, x):
+    with wave.open(path, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+        w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
+
+def clamp(v, a, b): return max(a, min(b, v))
+
+def split_script(text):
+    text = re.sub(r"[ \t]+", " ", text.strip())
+    out = []
+    for p in re.split(r"(?<=[.!?\u06d4\u061f])\s+|\n+", text):
+        p = p.strip()
+        while len(p) > 130:
+            c = max(p.rfind(",", 0, 130), p.rfind("\u060c", 0, 130), p.rfind(" ", 0, 130))
+            if c < 40: c = 130
+            out.append(p[:c].strip(" ,\u060c")); p = p[c:].strip(" ,\u060c")
+        if p: out.append(p)
+    return out
+
+# ------------------------------------------------------------------ voices
+def synth_edge(sents, voice, speed, files):
+    import edge_tts
+    pct = int(round((speed - 1) * 100))
+    async def go():
+        for s, f in zip(sents, files):
+            await edge_tts.Communicate(s, voice, rate=f"{pct:+d}%").save(f)
+    asyncio.run(go())
+
+def synth_pyttsx3(sents, voice, speed, files):
+    import pyttsx3
+    eng = pyttsx3.init(); eng.setProperty("rate", int(175 * speed))
+    for s, f in zip(sents, files): eng.save_to_file(s, f)
+    eng.runAndWait()
+
+def tts_build(sents, voice, speed, tmp):
+    """Synthesize sentence by sentence, return audio array + exact (start,end) per sentence."""
+    files = [os.path.join(tmp, f"s{i}.mp3" if voice != "offline" else f"s{i}.wav") for i in range(len(sents))]
+    (synth_pyttsx3 if voice == "offline" else synth_edge)(sents, voice, speed, files)
+    parts, timings, t = [np.zeros(int(SR * 0.4), dtype=np.float32)], [], 0.4
+    gap = np.zeros(int(SR * 0.25), dtype=np.float32)
+    for i, f in enumerate(files):
+        if not os.path.exists(f) or os.path.getsize(f) == 0:
+            raise RuntimeError("Voice generation failed (no audio created). Check internet for online voices.")
+        w = os.path.join(tmp, f"w{i}.wav"); to_wav(f, w)
+        _, x = read_wav(w); d = len(x) / SR
+        timings.append((t, t + d)); parts += [x, gap]; t += d + 0.25
+    parts.append(np.zeros(int(SR * 0.35), dtype=np.float32))
+    return np.concatenate(parts), timings
+
+# ------------------------------------------------------------------ envelope
+def envelope(x, sr, fps, n):
+    hop = sr / fps
+    e = np.array([np.sqrt(np.mean(x[int(i * hop):max(int((i + 1) * hop), int(i * hop) + 1)] ** 2) + 1e-12) for i in range(n)])
+    e = np.clip(e / (np.percentile(e, 95) + 1e-9), 0, 1)
+    return np.convolve(e, [.25, .5, .25], mode="same")
+
+def whisper_segments(path, log):
+    try:
+        from faster_whisper import WhisperModel
+    except Exception:
+        log("Auto captions skipped (faster-whisper not installed)."); return []
+    m = None
+    for dev, ct in [("cuda", "int8_float16"), ("cuda", "float32"), ("cpu", "int8")]:
+        try: m = WhisperModel("large-v3-turbo" if dev == "cuda" else "small", device=dev, compute_type=ct); break
+        except Exception: continue
+    if not m: return []
+    segs, _ = m.transcribe(path)
+    return [(s.start, s.end, s.text.strip()) for s in segs if s.text.strip()]
+
+# ------------------------------------------------------------------ look
+THEMES = {"rain": dict(top=(90, 105, 125), bot=(150, 165, 180), win=(230, 215, 150), bld=(95, 100, 110)),
+          "day": dict(top=(110, 180, 235), bot=(200, 230, 250), win=(190, 220, 240), bld=(130, 140, 155)),
+          "night": dict(top=(15, 18, 45), bot=(50, 55, 95), win=(250, 220, 120), bld=(30, 32, 50))}
+KEYS = {"rain": r"rain|london|uk\b|britain|british|england|sad|alone|cold|storm|grey|gray|baarish|barish|udaas",
+        "night": r"night|dark|sleep|ghost|horror|mystery|scary|moon|dream|raat|andhera",
+        "day": r"sun|happy|morning|summer|success|money|win|bright|day\b|subah|khush"}
+
+def pick_theme(sentence, prev):
+    s = sentence.lower()
+    for th, pat in KEYS.items():
+        if re.search(pat, s): return th
+    return prev
+
+def load_font(sz):
+    for p in ["C:/Windows/Fonts/arialbd.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+              "/System/Library/Fonts/Supplemental/Arial Bold.ttf", "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"]:
+        try: return ImageFont.truetype(p, max(8, int(sz)))
+        except Exception: pass
+    return ImageFont.load_default()
+
+class Renderer:
+    def __init__(self, W, H, title, sub, captions):
+        self.W, self.H, self.title, self.sub, self.captions = W, H, title, sub, captions
+        self.S = W / 1080.0 if H >= W else H / 1080.0 * 0.9
+        self.vertical = H >= W
+        S = self.S
+        self.Ft, self.Fs, self.Fc, self.Fq = load_font(90 * S), load_font(46 * S), load_font(58 * S), load_font(110 * S)
+        random.seed(7)
+        self.stars = [(random.randint(0, W), random.randint(0, int(H * .5)), random.randint(2, 4)) for _ in range(70)]
+        self.drops = [[random.randint(0, W), random.randint(0, H), random.randint(25, 45)] for _ in range(150)]
+        self.sky = {}
+        for k, th in THEMES.items():
+            im = Image.new("RGB", (W, H)); d = ImageDraw.Draw(im)
+            for y in range(H):
+                t = y / H; d.line([0, y, W, y], fill=tuple(int(th["top"][i] + (th["bot"][i] - th["top"][i]) * t) for i in range(3)))
+            self.sky[k] = im
+
+    def r(self, v): return int(v * self.S)
+
+    def man(self, d, cx, gy, t, e, talk, i, kind):
+        r = self.r; col = (15, 15, 15); lw = max(4, r(9))
+        jump = abs(math.sin(t * .3)) * r(45) if (kind == "ex" and talk) else 0
+        gy -= jump
+        sw = 0 if talk else math.sin(t * .45) * r(50)
+        bob = 0 if talk else abs(math.sin(t * .45)) * r(8)
+        hy = gy - r(300) - bob; sh = hy + r(80)
+        d.line([cx, hy + r(38), cx, hy + r(170)], fill=col, width=lw)
+        d.line([cx, hy + r(170), cx - sw - r(20), gy - bob], fill=col, width=lw)
+        d.line([cx, hy + r(170), cx + sw + r(20), gy - bob], fill=col, width=lw)
+        if talk and kind == "ex":
+            d.line([cx, sh, cx - r(85), sh - r(90) - e * r(30)], fill=col, width=lw)
+            d.line([cx, sh, cx + r(85), sh - r(90) - e * r(30)], fill=col, width=lw)
+        elif talk and kind == "q":
+            d.line([cx, sh, cx + r(45), sh + r(40)], fill=col, width=lw); d.line([cx + r(45), sh + r(40), cx + r(22), hy + r(48)], fill=col, width=lw)
+            d.line([cx, sh, cx - r(60), sh + r(70)], fill=col, width=lw)
+            d.text((cx + r(70), hy - r(120)), "?", font=self.Fq, fill=(255, 220, 60), stroke_width=r(5), stroke_fill=col)
+        elif talk:
+            g = math.sin(t * .9) * r(30) * (.4 + e)
+            d.line([cx, sh, cx - r(70) - g, sh + r(40) - e * r(60)], fill=col, width=lw)
+            d.line([cx, sh, cx + r(70) + g, sh + r(30) - e * r(80)], fill=col, width=lw)
+        else:
+            d.line([cx, sh, cx + sw * .8, sh + r(65)], fill=col, width=lw); d.line([cx, sh, cx - sw * .8, sh + r(65)], fill=col, width=lw)
+        d.ellipse([cx - r(42), hy - r(42), cx + r(42), hy + r(42)], fill="white", outline=col, width=lw)
+        for ex in (-r(15), r(15)):
+            if (i % 90) < 3: d.line([cx + ex - r(6), hy - r(8), cx + ex + r(6), hy - r(8)], fill=col, width=r(4))
+            else: d.ellipse([cx + ex - r(5), hy - r(13), cx + ex + r(5), hy - r(3)], fill=col)
+        mo = r(4) + e * r(20) if talk else r(3)
+        d.ellipse([cx - r(13), hy + r(14), cx + r(13), hy + r(14) + mo], fill=(150, 30, 30) if talk else col)
+
+    def wrap(self, d, text, f, maxw):
+        lines, cur = [], ""
+        for w in text.split():
+            tst = (cur + " " + w).strip()
+            if d.textlength(tst, font=f) <= maxw: cur = tst
+            else: lines.append(cur); cur = w
+        lines.append(cur); return lines
+
+    def frame(self, i, now, e, talk, theme, text, kind, fade):
+        W, H, r = self.W, self.H, self.r
+        th = THEMES[theme]; img = self.sky[theme].copy(); d = ImageDraw.Draw(img)
+        if theme == "night":
+            for sx, sy, ss in self.stars: d.ellipse([sx, sy, sx + ss, sy + ss], fill="white")
+            d.ellipse([W - r(260), int(H * .2), W - r(160), int(H * .2) + r(100)], fill=(240, 240, 215))
+        if theme == "day": d.ellipse([r(120), int(H * .22), r(260), int(H * .22) + r(140)], fill=(255, 225, 90))
+        sp = .6 if talk else 1.0
+        off = int(i * 2 * sp) % r(400); top = int(H * .60)
+        for k in range(-1, int(W / r(400)) + 3):
+            bx = k * r(400) - off
+            d.rectangle([bx, top, bx + r(300), int(H * .78)], fill=th["bld"])
+            for rr in range(6):
+                for cc in range(3):
+                    lit = (rr + cc + k) % 3
+                    d.rectangle([bx + r(30 + cc * 90), top + r(30 + rr * 50), bx + r(70 + cc * 90), top + r(60 + rr * 50)],
+                                fill=th["win"] if lit else tuple(max(0, v - 30) for v in th["bld"]))
+        off2 = int(i * 5 * sp) % r(520)
+        for k in range(-1, int(W / r(520)) + 3):
+            bx = k * r(520) - off2; d.rectangle([bx, int(H * .69), bx + r(420), int(H * .81)], fill=(120, 85, 70))
+        d.rectangle([0, int(H * .78), W, H], fill=(55, 55, 60)); d.rectangle([0, int(H * .78), W, int(H * .78) + r(70)], fill=(150, 150, 150))
+        ld = int(i * 10 * sp) % r(200)
+        for k in range(-1, int(W / r(200)) + 3): d.rectangle([k * r(200) - ld, int(H * .91), k * r(200) + r(110) - ld, int(H * .91) + r(14)], fill=(230, 230, 230))
+        self.man(d, int(W * .42), int(H * .78) + r(25), i, e, talk, i, kind)
+        if theme == "rain":
+            for dr in self.drops:
+                dr[1] = (dr[1] + r(38)) % H; dr[0] = (dr[0] - r(8)) % W
+                d.line([dr[0], dr[1], dr[0] - r(8), dr[1] + r(dr[2])], fill=(200, 215, 235), width=2)
+        if self.title: d.text((W // 2, int(H * .12)), self.title, font=self.Ft, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(20, 20, 30))
+        if self.sub: d.text((W // 2, int(H * .12) + r(100)), self.sub, font=self.Fs, fill=(255, 230, 120), anchor="mm", stroke_width=r(4), stroke_fill=(20, 20, 30))
+        if self.captions and text:
+            y = int(H * (.40 if self.vertical else .84))
+            for ln in self.wrap(d, text, self.Fc, W - r(160)):
+                d.text((W // 2, y), ln, font=self.Fc, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(0, 0, 0)); y += r(75)
+        if fade > 0: img = Image.blend(img, Image.new("RGB", (W, H), (0, 0, 0)), min(1, fade))
+        return img
+
+# ------------------------------------------------------------------ main
+def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", theme="auto",
+             size=(1080, 1920), fps=30, title="", sub="", captions=True, progress=None):
+    P = progress or (lambda f, m: None)
+    tmp = tempfile.mkdtemp(prefix="stickman_")
+    try:
+        script = (script or "").strip()
+        sents = split_script(script)
+        if not sents and not audio: raise RuntimeError("Please enter a script or choose an audio file.")
+        msg = ""
+        # ---- 1. audio + timings
+        if audio:
+            P(.02, "Reading audio...")
+            w = os.path.join(tmp, "in.wav"); to_wav(audio, w); sr0, x = read_wav(w)
+            total = len(x) / sr0
+            n = int(math.ceil(total * fps)); env = envelope(x, sr0, fps, n)
+            if sents:
+                act = np.where(env > .12)[0]; a0 = act[0] / fps if len(act) else .3; a1 = (act[-1] + 1) / fps if len(act) else total
+                wts = np.array([max(len(s), 1) for s in sents], dtype=float); cum = np.concatenate([[0], np.cumsum(wts)]) / wts.sum()
+                timings = [(a0 + (a1 - a0) * cum[i], a0 + (a1 - a0) * cum[i + 1] - .05) for i in range(len(sents))]
+            else:
+                P(.05, "Transcribing audio for captions..."); segs = whisper_segments(audio, lambda m: P(.05, m))
+                sents = [s[2] for s in segs]; timings = [(s[0], s[1]) for s in segs]
+            audio_path = audio; msg = f"Audio length used: {total:.0f}s."
+        elif voice == "silent":
+            total = float(duration); n = int(math.ceil(total * fps))
+            wts = np.array([max(len(s), 1) for s in sents], dtype=float); cum = np.concatenate([[0], np.cumsum(wts)]) / wts.sum()
+            timings = [(.5 + (total - 1.0) * cum[i], .5 + (total - 1.0) * cum[i + 1] - .15) for i in range(len(sents))]
+            x = np.zeros(int(SR * total), dtype=np.float32); audio_path = os.path.join(tmp, "silent.wav"); write_wav(audio_path, SR, x)
+            env = np.zeros(n); rng = np.random.RandomState(1)
+            for (a, b) in timings:
+                for f in range(int(a * fps), min(n, int(b * fps))): env[f] = .45 + .45 * abs(math.sin(f * .55 + rng.rand()))
+            sr0 = SR
+        else:
+            words = len(script.split()); speed = clamp(words / (duration / 60.0) / 155.0, .7, 1.4)
+            for attempt in range(2):
+                P(.03 + attempt * .1, f"Generating voice (try {attempt + 1})...")
+                x, timings = tts_build(sents, voice, speed, tmp); total = len(x) / SR
+                if abs(total - duration) / duration < .06: break
+                speed = clamp(speed * total / duration, .7, 1.4)
+            audio_path = os.path.join(tmp, "voice.wav"); write_wav(audio_path, SR, x)
+            n = int(math.ceil(total * fps)); env = envelope(x, SR, fps, n); sr0 = SR
+            msg = f"Video length {total:.0f}s (target {duration:.0f}s)."
+            if abs(total - duration) / duration > .12:
+                msg += " Script is too " + ("short" if total < duration else "long") + " for that duration; add/remove text to match."
+        # ---- 2. scene plan
+        th_list, prev = [], (theme if theme != "auto" else "day")
+        for s in sents:
+            prev = theme if theme != "auto" else pick_theme(s, prev); th_list.append(prev)
+        kinds = ["q" if s.rstrip().endswith(("?", "\u061f")) else "ex" if s.rstrip().endswith("!") else "n" for s in sents]
+        speaking = np.convolve((env > .12).astype(float), np.ones(6) / 6, mode="same") > .4
+        # ---- 3. render
+        W, H = size; R = Renderer(W, H, title, sub, captions)
+        outp = os.path.abspath(out)
+        ff = subprocess.Popen([ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps),
+                               "-i", "-", "-i", audio_path, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac",
+                               "-shortest", outp], stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN)
+        idx = 0
+        for i in range(n):
+            now = i / fps
+            while idx + 1 < len(timings) and now >= timings[idx + 1][0] - .05: idx += 1
+            cur = None; text = ""; kind = "n"; theme_now = th_list[0] if th_list else (theme if theme != "auto" else "day"); fade = 0
+            if sents and timings:
+                s0, s1 = timings[idx]
+                theme_now = th_list[idx]
+                if s0 - .05 <= now <= s1 + .25: text = sents[idx]; kind = kinds[idx]
+                if idx > 0 and th_list[idx] != th_list[idx - 1] and now - s0 < .3: fade = 1 - (now - s0) / .3
+            ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]), theme_now, text, kind, fade).tobytes())
+            if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")
+        ff.stdin.close(); err = ff.stderr.read().decode(errors="ignore"); ff.wait()
+        if ff.returncode != 0: raise RuntimeError("Video encoding failed: " + err[-500:])
+        P(1.0, "Done! " + msg)
+        return outp, msg
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(); ap.add_argument("script_file"); ap.add_argument("out")
+    ap.add_argument("--audio"); ap.add_argument("--duration", type=float, default=60); ap.add_argument("--voice", default="silent")
+    ap.add_argument("--size", default="720x1280"); ap.add_argument("--theme", default="auto"); ap.add_argument("--title", default="")
+    a = ap.parse_args()
+    o, m = generate(open(a.script_file, encoding="utf-8").read(), a.out, a.duration, a.audio, a.voice, a.theme,
+                    tuple(map(int, a.size.split("x"))), 30, a.title, "", True, lambda f, s: print(f"{int(f*100):3d}% {s}", end="\r"))
+    print("\n", o, m)

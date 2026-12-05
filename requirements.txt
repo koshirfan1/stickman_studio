@@ -1,0 +1,7 @@
+numpy
+pillow
+imageio-ffmpeg
+edge-tts
+pyttsx3
+# optional (auto captions when you give audio without script):
+# faster-whisper
