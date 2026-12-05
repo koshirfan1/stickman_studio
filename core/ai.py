@@ -131,7 +131,13 @@ def normalize(d):
         text = str(s.get("text", "")).strip()
         if not text: continue
         th = s.get("theme", "auto"); po = s.get("pose", "normal")
-        scenes.append({"text": text, "theme": th if th in THEMES else "auto", "pose": po if po in POSES else "normal"})
+        sc = {"text": text, "theme": th if th in THEMES else "auto", "pose": po if po in POSES else "normal"}
+        try:
+            spk = int(s.get("speaker", 0) or 0)
+        except (TypeError, ValueError):
+            spk = 0
+        if 0 < spk <= 2: sc["speaker"] = spk   # storybook look only; 0 (the narrator) is the default
+        scenes.append(sc)
     if not scenes: raise RuntimeError("AI returned no scenes. Try again with a clearer topic.")
     tags = [("#" + str(t).lstrip("# ").replace(" ", "")) for t in d.get("hashtags", []) if str(t).strip()]
     return {"title": str(d.get("title", "")).strip(), "subtitle": str(d.get("subtitle", "")).strip(), "scenes": scenes,

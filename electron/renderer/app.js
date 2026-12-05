@@ -56,6 +56,8 @@ const els = {
   sceneEditText: $('scene-edit-text'),
   sceneEditTheme: $('scene-edit-theme'),
   sceneEditPose: $('scene-edit-pose'),
+  sceneEditSpeaker: $('scene-edit-speaker'),
+  charLook: $('char-look'),
   btnScSave: $('btn-sc-save'),
   btnScAdd: $('btn-sc-add'),
   btnScDel: $('btn-sc-del'),
@@ -211,6 +213,7 @@ function getAiMinutes() {
 
 function getCharacterStyle() {
   return {
+    look: els.charLook.value,
     color: els.charColor.value,
     hat: els.charHat.value,
     glasses: els.charGlasses.checked,
@@ -329,6 +332,7 @@ function selectScene(idx) {
   els.sceneEditText.value = sc.text || '';
   els.sceneEditTheme.value = sc.theme || 'auto';
   els.sceneEditPose.value = sc.pose || 'normal';
+  els.sceneEditSpeaker.value = String(sc.speaker || 0);
 
   Array.from(els.scenesTbody.children).forEach((tr, i) => {
     tr.classList.toggle('selected', i === idx);
@@ -345,6 +349,7 @@ async function refreshFramePreview() {
       text,
       theme: els.sceneEditTheme.value || 'auto',
       pose: els.sceneEditPose.value || 'normal',
+      speaker: Number(els.sceneEditSpeaker.value) || 0,
       size: previewSize,
       style: getCharacterStyle(),
       title: els.titleInput.value.trim(),
@@ -372,6 +377,7 @@ els.btnScSave.addEventListener('click', () => {
   cur.text = tx;
   cur.theme = els.sceneEditTheme.value;
   cur.pose = els.sceneEditPose.value;
+  cur.speaker = Number(els.sceneEditSpeaker.value) || 0;
   state.scenes[state.selectedIndex] = cur;
   renderScenes(state.selectedIndex);
   refreshFramePreview();
@@ -379,7 +385,7 @@ els.btnScSave.addEventListener('click', () => {
 
 els.btnScAdd.addEventListener('click', () => {
   const at = state.selectedIndex !== null ? state.selectedIndex + 1 : state.scenes.length;
-  state.scenes.splice(at, 0, { text: 'New scene text.', theme: 'auto', pose: 'normal' });
+  state.scenes.splice(at, 0, { text: 'New scene text.', theme: 'auto', pose: 'normal', speaker: 0 });
   renderScenes(at);
   selectScene(at);
 });
@@ -958,6 +964,7 @@ function collectProject() {
       voice: els.voiceSelect.value,
       size: els.sizeSelect.value,
       theme: els.themeSelect.value,
+      look: els.charLook.value,
       color: els.charColor.value,
       hat: els.charHat.value,
       cap: els.capScale.value,
@@ -991,6 +998,7 @@ function loadProject(d = {}) {
   }
   if (o.size) els.sizeSelect.value = o.size;
   if (o.theme) els.themeSelect.value = o.theme;
+  if (o.look) els.charLook.value = o.look;
   if (o.color) els.charColor.value = o.color;
   if (o.hat) els.charHat.value = o.hat;
   if (o.cap) els.capScale.value = o.cap;

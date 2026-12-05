@@ -7,6 +7,7 @@ PROJECT STRUCTURE
     ai.py        AI Director (Claude API & local Ollama)
     engine.py    Stickman animation renderer, Edge/Offline/ElevenLabs TTS, Faster-Whisper & FFmpeg
     tts_eleven.py  ElevenLabs voices (speech, voice list, models, credits) with a local cache
+    storybook.py Storybook look: painted market square, 3 original characters, long cast shadows
     cli.py       Command-line runner (`python -m core.cli ...`) used by SKILL.md
   backend/
     api.py       Flask HTTP backend for the Electron app
@@ -69,3 +70,12 @@ ELEVENLABS VOICES (optional, paid or free plan)
     text again costs no credits, even for a different video length. The video length is matched afterwards by
     speeding up or slowing down the voice (about -25% to +35%); if the script is too short or long the app says so.
   - The key is stored in config.json like the other keys (plain text, this PC only). Never share that file.
+
+STORYBOOK LOOK (painted scene, several characters)
+--------------------------------------------------
+  Pick "Storybook" under Look in the app, or use the CLI:
+       python -m core.cli --look storybook --scenes-file scenes.json --voice silent --duration 14 --out demo.mp4
+  scenes.json is a list like [{"text": "...", "theme": "day|rain|night", "pose": "normal|question|excited", "speaker": 0}]
+  speaker: 0 = Chacha Bilal (narrator, front), 1 = Gulu, 2 = Khala Rukhsana. The speaker steps forward and talks.
+  Everything is drawn in code (core/storybook.py): the cast is the CAST list, the scene is paint_background().
+  To use hand-made artwork later, replace draw_char() / paint_background() with PNG layers.

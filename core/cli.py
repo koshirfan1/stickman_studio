@@ -46,6 +46,8 @@ def main():
     ap.add_argument("--sub", default="")
     ap.add_argument("--no-captions", action="store_true")
     ap.add_argument("--cap-scale", type=float, default=1.0)
+    ap.add_argument("--look", default="stickman", choices=["stickman", "storybook"], help="Visual look: classic stickman or the painted storybook cast")
+    ap.add_argument("--scenes-file", default=None, help="JSON file with a list of scenes: [{\"text\":..., \"theme\":..., \"pose\":..., \"speaker\":0}]")
     ap.add_argument("--color", default="#0f0f0f", help="Character hex color")
     ap.add_argument("--hat", default="none", choices=["none", "top", "cap", "party"])
     ap.add_argument("--glasses", action="store_true")
@@ -64,16 +66,19 @@ def main():
             script_text = f.read()
 
     scenes = None
+    if a.scenes_file:
+        with open(a.scenes_file, encoding="utf-8") as f:
+            scenes = json.load(f)
     title = a.title
     sub = a.sub
 
-    if a.topic and not a.audio and not script_text.strip():
+    if a.topic and not a.audio and not script_text.strip() and not scenes:
         print("[AI] Generating video plan from topic...")
         plan = ai.direct(cfg, a.topic, max(0.25, a.duration / 60.0), a.lang, a.style_prompt)
         scenes = plan["scenes"]
         title = title or plan.get("title", "")
         sub = sub or plan.get("subtitle", "")
-    elif a.audio and not script_text.strip() and not a.no_whisper:
+    elif a.audio and not script_text.strip() and not a.no_whisper and not scenes:
         print(f"[Whisper] Transcribing '{a.audio}' using '{a.whisper_model}'...")
         tr = engine.transcribe_audio(a.audio, model_size=a.whisper_model, language=a.whisper_lang, log=print)
         scenes = tr["scenes"]
@@ -103,7 +108,7 @@ def main():
         captions=not a.no_captions,
         progress=lambda f, s: print(f"[{int(f * 100):3d}%] {s}", flush=True),
         scenes=scenes,
-        style={"color": a.color, "hat": a.hat, "glasses": a.glasses},
+        style={"look": a.look, "color": a.color, "hat": a.hat, "glasses": a.glasses},
         music=a.music,
         music_vol=a.music_vol,
         cap_scale=a.cap_scale,

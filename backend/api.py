@@ -441,6 +441,7 @@ def preview_route():
     text = data.get("text") or "Preview text"
     theme = data.get("theme") or "auto"
     pose = data.get("pose") or "normal"
+    speaker = max(0, min(2, int(data.get("speaker") or 0)))
     size = tuple(data.get("size") or [270, 480])
     style = data.get("style") or {}
     title = data.get("title") or ""
@@ -448,7 +449,7 @@ def preview_route():
     captions = bool(data.get("captions", True))
     cap_scale = float(data.get("cap_scale", 1.0))
     try:
-        img = render_preview(text, theme, pose, size, style, title, sub, captions, cap_scale)
+        img = render_preview(text, theme, pose, size, style, title, sub, captions, cap_scale, speaker=speaker)
         buf = io.BytesIO()
         img.save(buf, format="PNG")
         b64 = base64.b64encode(buf.getvalue()).decode("ascii")

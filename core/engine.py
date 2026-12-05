@@ -331,7 +331,7 @@ class Renderer:
         if cur: lines.append(cur)
         return lines
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade):
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0):
         W, H, r = self.W, self.H, self.r
         th = THEMES[theme]; img = self.sky[theme].copy(); d = ImageDraw.Draw(img)
         if theme == "night":
@@ -367,6 +367,13 @@ class Renderer:
                 d.text((W // 2, y), ln, font=self.Fc, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(0, 0, 0)); y += r(75)
         if fade > 0: img = Image.blend(img, Image.new("RGB", (W, H), (0, 0, 0)), min(1, fade))
         return img
+
+def make_renderer(W, H, title, sub, captions, style=None, cap_scale=1.0):
+    """Classic stickman, or the storybook look when style = {"look": "storybook"}."""
+    if (style or {}).get("look") == "storybook":
+        from core.storybook import StorybookRenderer
+        return StorybookRenderer(W, H, title, sub, captions, style, cap_scale)
+    return Renderer(W, H, title, sub, captions, style, cap_scale)
 
 # ------------------------------------------------------------------ main
 def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", theme="auto",
@@ -474,7 +481,8 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
             kinds = ["q" if s.rstrip().endswith(("?", "\u061f")) else "ex" if s.rstrip().endswith("!") else "n" for s in sents]
         speaking = np.convolve((env > .12).astype(float), np.ones(6) / 6, mode="same") > .4
         # ---- 3. render
-        R = Renderer(W, H, title, sub, captions, style, cap_scale)
+        speakers = [int(sc.get("speaker") or 0) for sc in plan] if (plan and len(plan) == len(sents)) else [0] * len(sents)
+        R = make_renderer(W, H, title, sub, captions, style, cap_scale)
         os.makedirs(os.path.dirname(outp), exist_ok=True)
         cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-i", audio_path]
         part = os.path.join(os.path.dirname(outp), f".part-{uuid.uuid4().hex}{os.path.splitext(outp)[1]}")
@@ -491,13 +499,14 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                 for i in range(n):
                     now = i / fps
                     while idx + 1 < len(timings) and now >= timings[idx + 1][0] - .05: idx += 1
-                    text = ""; kind = "n"; theme_now = th_list[0] if th_list else (theme if theme in THEMES else "day"); fade = 0
+                    text = ""; kind = "n"; spk = 0; theme_now = th_list[0] if th_list else (theme if theme in THEMES else "day"); fade = 0
                     if sents and timings:
                         s0, s1 = timings[idx]
                         theme_now = th_list[idx]
                         if s0 - .05 <= now <= s1 + .25: text = sents[idx]; kind = kinds[idx]
+                        spk = speakers[idx]
                         if idx > 0 and th_list[idx] != th_list[idx - 1] and 0 <= now - s0 < .3: fade = 1 - (now - s0) / .3
-                    ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]), theme_now, text, kind, fade).tobytes())
+                    ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]), theme_now, text, kind, fade, spk).tobytes())
                     if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")
                 ff.stdin.close()
             except (BrokenPipeError, OSError):
@@ -515,11 +524,11 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-def preview(text, theme="auto", pose="normal", size=(360, 640), style=None, title="", sub="", captions=True, cap_scale=1.0):
+def preview(text, theme="auto", pose="normal", size=(360, 640), style=None, title="", sub="", captions=True, cap_scale=1.0, speaker=0):
     """One still frame to check how a scene looks (fast)."""
     th = theme if theme in THEMES else pick_theme(text or "", "day")
-    R = Renderer(size[0], size[1], title, sub, captions, style, cap_scale)
-    return R.frame(40, 1.3, .7, True, th, text or "", POSES.get(pose, "n"), 0)
+    R = make_renderer(size[0], size[1], title, sub, captions, style, cap_scale)
+    return R.frame(40, 1.3, .7, True, th, text or "", POSES.get(pose, "n"), 0, speaker)
 
 if __name__ == "__main__":
     import argparse

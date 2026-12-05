@@ -183,6 +183,14 @@
                     <option value="excited">excited</option>
                   </select>
                 </div>
+                <div class="inline-field">
+                  <label class="form-label" style="margin:0;">Speaker</label>
+                  <select id="scene-edit-speaker" class="input-field select-field compact-select">
+                    <option value="0">Chacha Bilal</option>
+                    <option value="1">Gulu</option>
+                    <option value="2">Khala Rukhsana</option>
+                  </select>
+                </div>
                 <div class="scene-btns">
                   <button type="button" id="btn-sc-save" class="btn btn-primary btn-sm" style="width:auto;">Save</button>
                   <button type="button" id="btn-sc-add" class="btn btn-secondary btn-sm">+ Add</button>
@@ -286,6 +294,14 @@
             </div>
 
             <h2 class="panel-title">2. Character &amp; Look</h2>
+            <div class="form-row">
+              <label class="form-label">Look</label>
+              <select id="char-look" class="input-field select-field">
+                <option value="stickman">Stickman (classic)</option>
+                <option value="storybook">Storybook (painted market, 3 characters)</option>
+              </select>
+              <p class="hint">Storybook uses its own cartoon cast, so Color, Hat and Glasses only apply to the classic stickman.</p>
+            </div>
             <div class="grid-2">
               <div class="form-row">
                 <label class="form-label">Character Color</label>
