@@ -88,6 +88,7 @@ def tts_eleven_build(sents, voice_id, duration, tmp, cfg, progress=None):
     P = progress or (lambda f, m: None)
     lead, gap_s, tail = 0.4, 0.25, 0.35
     natural, chars = [], {"new": 0, "cached": 0}
+    tts_eleven.pop_notes()  # forget messages of earlier renders
     for i, s in enumerate(sents):
         P(.03 + .15 * i / max(1, len(sents)), f"ElevenLabs voice {i + 1}/{len(sents)}...")
         path, cached = tts_eleven.synth_cached(cfg, voice_id, s)
@@ -107,6 +108,7 @@ def tts_eleven_build(sents, voice_id, duration, tmp, cfg, progress=None):
             x = read_wav(b)[1]
         d = len(x) / SR; timings.append((t, t + d)); parts += [x, gap]; t += d + gap_s
     parts.append(np.zeros(int(SR * tail), dtype=np.float32))
+    chars["notes"] = tts_eleven.pop_notes()
     return np.concatenate(parts), timings, f, chars
 
 # ------------------------------------------------------------------ envelope
@@ -444,6 +446,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                 x, timings, f_, chars = tts_eleven_build(sents, voice.split(":", 1)[1], duration, tmp, tts_cfg or {}, P)
                 total = len(x) / SR
                 extra = f" ElevenLabs: {chars['new']} new characters billed, {chars['cached']} reused from cache."
+                if chars.get("notes"): extra += " " + " ".join(chars["notes"])
                 if f_ != 1.0: extra += f" Voice {'sped up' if f_ > 1 else 'slowed down'} by {abs(f_ - 1) * 100:.0f}% to fit the length."
             else:
                 words = len(script.split()); speed = clamp(words / (duration / 60.0) / 155.0, .7, 1.4)

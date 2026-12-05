@@ -562,6 +562,20 @@ body {
   padding: 12px 14px;
   margin-bottom: 12px;
 }
+.key-list { margin-top: 8px; }
+.key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.key-row code { color: var(--text); }
 .subcard-title {
   font-size: 13px;
   font-weight: 700;

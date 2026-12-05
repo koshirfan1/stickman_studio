@@ -75,9 +75,17 @@ def save_cfg(data):
             # Preserve stored key when UI sends blank or masked placeholder
             if key and not key.startswith("••"):
                 # Groq keys accumulate (add one at a time); the Claude key is replaced
-                cur[field] = "\n".join(ai.split_keys(f"{cur.get(field, '')} {key}")) if field == "groq_api_key" else key
+                cur[field] = "\n".join(ai.split_keys(f"{cur.get(field, '')} {key}")) if field in ("groq_api_key", "eleven_api_key") else key
             elif data.get("clear_" + field):
                 cur[field] = ""
+    if data.get("remove_eleven_key_index") is not None:
+        keys = ai.split_keys(cur.get("eleven_api_key"))
+        idx = int(data["remove_eleven_key_index"])
+        if 0 <= idx < len(keys):
+            del keys[idx]
+        cur["eleven_api_key"] = "\n".join(keys)
+    if len(ai.split_keys(cur.get("eleven_api_key"))) > tts_eleven.MAX_KEYS:
+        raise ValueError(f"Too many ElevenLabs keys (maximum {tts_eleven.MAX_KEYS}). Remove one first.")
     if not cur.get("model"):
         cur["model"] = ai.DEFAULT_CLAUDE_MODEL
     if not cur.get("eleven_model"):
@@ -98,6 +106,7 @@ def _mask(key):
 def safe_cfg_view(cfg):
     key = (cfg.get("api_key") or "").strip()
     groq_keys = ai.split_keys(cfg.get("groq_api_key"))
+    eleven_keys = ai.split_keys(cfg.get("eleven_api_key"))
     return {
         "provider": cfg.get("provider", "claude"),
         "has_api_key": bool(key),
@@ -110,8 +119,10 @@ def safe_cfg_view(cfg):
         "ollama_model": cfg.get("ollama_model", "llama3.1"),
         "ollama_url": cfg.get("ollama_url", "http://localhost:11434"),
         "whisper_model": cfg.get("whisper_model", "small"),
-        "has_eleven_api_key": bool((cfg.get("eleven_api_key") or "").strip()),
-        "eleven_api_key_masked": _mask(cfg.get("eleven_api_key")),
+        "has_eleven_api_key": bool(eleven_keys),
+        "eleven_key_count": len(eleven_keys),
+        "eleven_keys_masked": [_mask(k) for k in eleven_keys],
+        "eleven_api_key_masked": ", ".join(_mask(k) for k in eleven_keys),
         "eleven_model": cfg.get("eleven_model") or tts_eleven.DEFAULT_MODEL,
         "eleven_voice_id": cfg.get("eleven_voice_id", ""),
     }
@@ -269,8 +280,9 @@ def _eleven_cfg(cfg, override=None):
 def eleven_voices():
     cfg = load_cfg()
     try:
-        voices = tts_eleven.list_voices(_eleven_cfg(cfg))
-        return jsonify({"voices": voices, "default_voice_id": cfg.get("eleven_voice_id", "")}), 200
+        warnings = []
+        voices = tts_eleven.list_voices(_eleven_cfg(cfg), warnings)
+        return jsonify({"voices": voices, "warnings": warnings, "default_voice_id": cfg.get("eleven_voice_id", "")}), 200
     except Exception as e:
         return jsonify({"error": str(e), "default_voice_id": cfg.get("eleven_voice_id", "")}), 400
 
@@ -286,24 +298,24 @@ def eleven_models():
 @app.route("/eleven/test", methods=["POST"])
 def eleven_test():
     data = request.get_json() or {}
-    cfg = _eleven_cfg(load_cfg(), data)
+    cfg = _eleven_cfg(load_cfg(), data)  # keys typed in the UI are tested instead of the saved ones
     try:
-        result = {"ok": True, **tts_eleven.subscription(cfg)}
+        rows = tts_eleven.subscriptions(cfg)
+        good = [r for r in rows if r["ok"]]
+        if not good:
+            if len(rows) == 1:
+                return jsonify({"error": rows[0]["error"]}), 400
+            return jsonify({"error": f"None of the {len(rows)} keys worked:\n" + "\n".join(f"- key {r['key']}: {r['error']}" for r in rows)}), 400
+        result = {"ok": True, "keys": rows, "tier": good[0]["tier"] if len(good) == 1 else f"{len(good)} keys",
+                  "used": sum(r["used"] for r in good), "limit": sum(r["limit"] for r in good),
+                  "remaining": sum(r["remaining"] for r in good)}
+        if len(rows) == 1 and good[0].get("note"):
+            result["note"] = "The key " + good[0]["note"] + "."
         try:
             result["models"] = tts_eleven.list_models(cfg)  # lets the UI show which models speak Urdu
         except Exception:
             pass
         return jsonify(result), 200
-    except tts_eleven.ElevenError as e:
-        # a key limited to text-to-speech cannot read the balance, but it may still work for voices
-        if e.status_code == 401 and "quota" not in str(e).lower():
-            try:
-                n = len(tts_eleven.list_voices(cfg))
-                return jsonify({"ok": True, "tier": "", "used": 0, "limit": 0, "remaining": 0, "voices": n,
-                                "note": "The key works, but it cannot read the credit balance."}), 200
-            except Exception:
-                pass
-        return jsonify({"error": str(e)}), 400
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 

@@ -119,6 +119,7 @@ const els = {
   cfgElevenKey: $('cfg-eleven-key'),
   cfgElevenKeyStatus: $('cfg-eleven-key-status'),
   btnClearElevenKey: $('btn-clear-eleven-key'),
+  cfgElevenKeys: $('cfg-eleven-keys'),
   cfgElevenModel: $('cfg-eleven-model'),
   cfgElevenVoice: $('cfg-eleven-voice'),
   btnTestEleven: $('btn-test-eleven'),
@@ -714,13 +715,41 @@ function applyConfigView(cfg) {
   els.cfgWhisperModel.value = cfg.whisper_model || 'small';
   els.whisperModelScenes.value = cfg.whisper_model || 'small';
   els.cfgElevenKey.value = '';
-  els.cfgElevenKey.placeholder = cfg.has_eleven_api_key ? `Saved (${cfg.eleven_api_key_masked})` : 'sk_...';
-  els.cfgElevenKeyStatus.textContent = cfg.has_eleven_api_key ? '(Key saved)' : '(Not set)';
+  const elevenCount = cfg.eleven_key_count || 0;
+  els.cfgElevenKey.placeholder = elevenCount ? `${elevenCount} saved - paste another key to add it` : 'sk_... (one or more, comma separated)';
+  els.cfgElevenKeyStatus.textContent = elevenCount ? `(${elevenCount} saved)` : '(Not set)';
+  renderElevenKeys(cfg.eleven_keys_masked || []);
   setElevenModel(cfg.eleven_model);
   els.cfgElevenVoice.value = cfg.eleven_voice_id || '';
 }
 
 // ===== ElevenLabs =====
+function renderElevenKeys(masked) {
+  els.cfgElevenKeys.replaceChildren();
+  masked.forEach((label, idx) => {
+    const row = document.createElement('div');
+    row.className = 'key-row';
+    const code = document.createElement('code');
+    code.textContent = `Key ${idx + 1}: ${label}`; // textContent only
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.textContent = 'Remove';
+    btn.addEventListener('click', async () => {
+      const res = await api.saveConfig({ remove_eleven_key_index: idx });
+      if (res.status === 200) {
+        applyConfigView(res.data);
+        loadElevenVoices(false);
+        log(`Removed ElevenLabs key ${idx + 1}.`, 'info');
+      } else {
+        alert(`Could not remove the key: ${(res.data && res.data.error) || 'unknown error'}`);
+      }
+    });
+    row.append(code, btn);
+    els.cfgElevenKeys.appendChild(row);
+  });
+}
+
 function ensureVoiceOption(value, label) {
   if (!value || [...els.voiceSelect.options].some((o) => o.value === value)) return;
   const opt = document.createElement('option');
@@ -776,8 +805,10 @@ async function loadElevenVoices(showErrors) {
     const res = await api.getElevenVoices();
     const data = res.data || {};
     defaultId = data.default_voice_id || '';
-    if (res.status === 200) voices = data.voices || [];
-    else error = data.error || 'Could not load voices';
+    if (res.status === 200) {
+      voices = data.voices || [];
+      (data.warnings || []).forEach((w) => log(`ElevenLabs voices skipped: ${w}`, 'warning'));
+    } else error = data.error || 'Could not load voices';
   } catch (err) {
     error = err.message;
   }
@@ -808,7 +839,7 @@ els.btnClearElevenKey.addEventListener('click', async () => {
   if (res.status === 200) {
     applyConfigView(res.data);
     loadElevenVoices(false);
-    log('Cleared saved ElevenLabs API key.', 'info');
+    log('Cleared all saved ElevenLabs API keys.', 'info');
   }
 });
 
@@ -820,9 +851,17 @@ els.btnTestEleven.addEventListener('click', async () => {
     const res = await api.testEleven(body);
     if (res.status !== 200) throw new Error(res.data.error || 'Test failed');
     const d = res.data;
-    let msg = d.limit
-      ? `ElevenLabs works. Plan: ${d.tier || 'unknown'}. Credits left: ${d.remaining.toLocaleString()} of ${d.limit.toLocaleString()}.`
-      : `ElevenLabs works. ${d.note || ''}`;
+    const keys = d.keys || [];
+    let msg;
+    if (keys.length > 1) {
+      const good = keys.filter((k) => k.ok).length;
+      msg = `${good} of ${keys.length} ElevenLabs keys work.\nCredits left in total: ${d.remaining.toLocaleString()} of ${d.limit.toLocaleString()}.\n\n`
+        + keys.map((k) => `${k.key}: ${!k.ok ? `NOT WORKING - ${String(k.error).split('. ')[0]}` : k.limit ? `${k.tier}, ${k.remaining.toLocaleString()} credits left` : (k.note || 'works')}`).join('\n');
+    } else {
+      msg = d.limit
+        ? `ElevenLabs works. Plan: ${d.tier || 'unknown'}. Credits left: ${d.remaining.toLocaleString()} of ${d.limit.toLocaleString()}.`
+        : `ElevenLabs works. ${d.note || ''}`;
+    }
     if (Array.isArray(d.models) && d.models.length) {
       showElevenModels(d.models);
       const chosen = d.models.find((m) => m.id === els.cfgElevenModel.value);

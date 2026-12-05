@@ -464,11 +464,12 @@
             <div class="subcard">
               <h3 class="subcard-title">ElevenLabs (premium voices)</h3>
               <div class="form-row">
-                <label class="form-label">API Key <span id="cfg-eleven-key-status" class="hint-inline"></span></label>
+                <label class="form-label">API Keys <span id="cfg-eleven-key-status" class="hint-inline"></span></label>
                 <div class="input-group" style="margin-bottom:0;">
-                  <input type="password" id="cfg-eleven-key" class="input-field" placeholder="sk_..." />
-                  <button type="button" id="btn-clear-eleven-key" class="btn btn-secondary btn-sm">Clear Key</button>
+                  <input type="password" id="cfg-eleven-key" class="input-field" placeholder="sk_... (one or more, comma separated)" />
+                  <button type="button" id="btn-clear-eleven-key" class="btn btn-secondary btn-sm">Clear All</button>
                 </div>
+                <div id="cfg-eleven-keys" class="key-list"></div>
               </div>
               <div class="form-row">
                 <label class="form-label">Voice model</label>
@@ -485,7 +486,7 @@
               <div class="btn-row">
                 <button type="button" id="btn-test-eleven" class="btn btn-secondary">Test ElevenLabs &amp; Show Credits</button>
               </div>
-              <p class="hint" style="margin-top:10px;">Create a key on elevenlabs.io (profile, API keys), save it here, then pick a voice in "Make Video". Free plans can only use <b>premade</b> voices through the API. For Urdu choose a model that lists Urdu (Eleven v3 or newer): the test shows which of your models do. Every sentence is billed once and cached on this PC, so rendering the same text again is free.</p>
+              <p class="hint" style="margin-top:10px;">Create a key on elevenlabs.io (profile, API keys), save it here, then pick a voice in "Make Video". You can save several keys: each Save adds the new key(s). When one key runs out of credits, is rejected or does not own the chosen voice, the next key is used automatically. Premade voices work with every key; your own cloned voices only exist in their own account. Free plans can only use <b>premade</b> voices through the API. For Urdu choose a model that lists Urdu (Eleven v3 or newer): the test shows which of your models do. Every sentence is billed once and cached on this PC, so rendering the same text again is free.</p>
             </div>
 
             <div class="subcard">

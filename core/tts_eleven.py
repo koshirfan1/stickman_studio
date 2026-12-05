@@ -5,6 +5,8 @@ Design notes
   text never spends credits again. The video length is matched afterwards with ffmpeg
   (see engine.tts_eleven_build), not by asking ElevenLabs to speak again.
 - Voice ids are placed in a URL path, so they are validated before use.
+- Several API keys may be stored (like the Groq keys). When one key runs out of credits, is rejected,
+  rate-limited, or does not own the voice, the next key is used automatically.
 - Network access goes through `_request`, which tests replace with a fake.
 """
 import hashlib
@@ -12,10 +14,13 @@ import json
 import os
 import re
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+from core.ai import split_keys
 
 BASE = "https://api.elevenlabs.io"
 UA = "StickmanStudio/1.0"
@@ -26,6 +31,11 @@ MODEL_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 CACHE_DIR = os.path.join(os.path.expanduser("~"), ".stickman_studio", "tts_cache")
 CACHE_LIMIT_BYTES = 400 * 1024 * 1024
 _sleep = time.sleep  # replaced in tests
+MAX_KEYS = 10
+
+_last_ok = 0          # index of the key that worked last, so an empty key is not tried first every time
+NOTES = []            # messages such as "key X ran out, used key Y", shown to the user after a render
+_lock = threading.Lock()
 
 # Used when the models list cannot be loaded (no key yet, or the key cannot read models)
 STATIC_MODELS = [
@@ -98,11 +108,58 @@ def _request(method, url, headers, body=None, timeout=120):
         raise ElevenError("Cannot reach ElevenLabs. Check your internet connection. " + str(e.reason))
 
 
-def _key(cfg):
-    key = (cfg.get("api_key") or "").strip()
-    if not key:
+def tag(key):
+    """Safe label for a key in messages: only the last 4 characters."""
+    key = (key or "").strip()
+    return "\u2022\u2022\u2022\u2022" + key[-4:] if len(key) >= 4 else "\u2022\u2022\u2022\u2022"
+
+
+def get_keys(cfg):
+    keys = split_keys(cfg.get("api_key"))
+    if not keys:
         raise ElevenError("No ElevenLabs API key. Open Settings and paste your key.")
-    return key
+    return keys
+
+
+def _switchable(e):
+    """Errors another key could fix: bad key, no credits, paid-only voice, voice not in this account, rate limit."""
+    return e.status_code in (401, 402, 404, 429)
+
+
+def _short(e):
+    return str(e).split(". ")[0].rstrip(".")[:100]
+
+
+def pop_notes():
+    with _lock:
+        notes, NOTES[:] = list(NOTES), []
+    return notes
+
+
+def _with_keys(cfg, fn):
+    """Run fn(key, patient) with the stored keys, starting at the one that worked last."""
+    global _last_ok
+    keys = get_keys(cfg)
+    n, fails = len(keys), []
+    start = _last_ok % n
+    for step in range(n):
+        i = (start + step) % n
+        try:
+            result = fn(keys[i], n == 1)
+        except ElevenError as e:
+            if n == 1 or not _switchable(e):
+                raise
+            fails.append((keys[i], e))
+            continue
+        _last_ok = i
+        if fails:
+            with _lock:
+                NOTES.append("ElevenLabs: " + "; ".join(f"key {tag(k)}: {_short(e)}" for k, e in fails)
+                             + f". Used key {tag(keys[i])} instead.")
+        return result
+    last = fails[-1][1]
+    raise ElevenError(f"All {n} ElevenLabs keys failed:\n" + "\n".join(f"- key {tag(k)}: {e}" for k, e in fails),
+                      last.status_code, last.status)
 
 
 def check_voice_id(voice_id):
@@ -119,26 +176,28 @@ def resolve_model(cfg):
 
 # ------------------------------------------------------------------ speech
 def synth(cfg, voice_id, text, model=None):
-    """Return mp3 bytes for `text`. One billed request per call."""
-    key = _key(cfg)
+    """Return mp3 bytes for `text`. One billed request per call (the next key is used if one is exhausted)."""
     voice_id = check_voice_id(voice_id)
     if not str(text or "").strip():
         raise ElevenError("Nothing to speak: the text is empty.")
     url = f"{BASE}/v1/text-to-speech/{voice_id}?output_format={OUTPUT_FORMAT}"
     body = {"text": text, "model_id": model or resolve_model(cfg)}
-    last = None
-    for attempt in range(3):
-        try:
-            _, audio = _request("POST", url, _headers(key, True, "audio/mpeg"), body, timeout=180)
-            if not audio:
-                raise ElevenError("ElevenLabs returned empty audio. Try again.")
-            return audio
-        except ElevenError as e:
-            last = e
-            if e.status_code not in (429, 500, 502, 503, 504) or attempt == 2:
-                raise
-            _sleep(1.5 * (attempt + 1))
-    raise last
+
+    def one(key, patient):
+        for attempt in range(3):
+            try:
+                _, audio = _request("POST", url, _headers(key, True, "audio/mpeg"), body, timeout=180)
+                if not audio:
+                    raise ElevenError("ElevenLabs returned empty audio. Try again.")
+                return audio
+            except ElevenError as e:
+                # server trouble is the same for every key; a rate limit is only waited out when there is no other key
+                retry = e.status_code in (500, 502, 503, 504) or (patient and e.status_code == 429)
+                if not retry or attempt == 2:
+                    raise
+                _sleep(1.5 * (attempt + 1))
+
+    return _with_keys(cfg, one)
 
 
 def _prune_cache():
@@ -183,9 +242,7 @@ def synth_cached(cfg, voice_id, text, model=None):
 
 
 # ------------------------------------------------------------------ account info
-def list_voices(cfg):
-    """Voices available to this account: [{id, name, category}], premade first."""
-    key = _key(cfg)
+def _list_voices_one(key):
     out, token = [], None
     for _ in range(6):  # at most 600 voices
         url = f"{BASE}/v2/voices?page_size=100"
@@ -200,31 +257,76 @@ def list_voices(cfg):
         token = d.get("next_page_token")
         if not d.get("has_more") or not token:
             break
-    out.sort(key=lambda v: (v["category"] != "premade", v["name"].lower()))
     return out
 
 
+def list_voices(cfg, errors=None):
+    """Voices of all stored keys, merged: [{id, name, category}], premade first.
+    Keys that fail are skipped (reasons are appended to `errors`); it only raises when no key works."""
+    keys = get_keys(cfg)
+    merged, failed = {}, []
+    for k in keys:
+        try:
+            for v in _list_voices_one(k):
+                merged.setdefault(v["id"], v)
+        except ElevenError as e:
+            failed.append((k, e))
+    if failed and len(failed) == len(keys):
+        if len(keys) == 1:
+            raise failed[0][1]
+        raise ElevenError(f"All {len(keys)} ElevenLabs keys failed:\n" + "\n".join(f"- key {tag(k)}: {e}" for k, e in failed))
+    if errors is not None:
+        errors.extend(f"key {tag(k)}: {e}" for k, e in failed)
+    return sorted(merged.values(), key=lambda v: (v["category"] != "premade", v["name"].lower()))
+
+
 def list_models(cfg):
-    """Text-to-speech models of this account with their languages."""
-    key = _key(cfg)
-    _, raw = _request("GET", f"{BASE}/v1/models", _headers(key))
-    arr = json.loads(raw.decode("utf-8"))
-    res = []
-    for m in arr if isinstance(arr, list) else []:
-        mid = str(m.get("model_id") or "")
-        if not MODEL_RE.fullmatch(mid) or m.get("can_do_text_to_speech") is False:
-            continue
-        langs = [str(x.get("name") or "") for x in (m.get("languages") or []) if isinstance(x, dict)]
-        res.append({"id": mid, "name": str(m.get("name") or mid), "languages": langs,
-                    "urdu": any("urdu" in x.lower() for x in langs)})
-    return res
+    """Text-to-speech models with their languages (taken from the first key that works)."""
+    def one(key, patient):
+        _, raw = _request("GET", f"{BASE}/v1/models", _headers(key))
+        arr = json.loads(raw.decode("utf-8"))
+        res = []
+        for m in arr if isinstance(arr, list) else []:
+            mid = str(m.get("model_id") or "")
+            if not MODEL_RE.fullmatch(mid) or m.get("can_do_text_to_speech") is False:
+                continue
+            langs = [str(x.get("name") or "") for x in (m.get("languages") or []) if isinstance(x, dict)]
+            res.append({"id": mid, "name": str(m.get("name") or mid), "languages": langs,
+                        "urdu": any("urdu" in x.lower() for x in langs)})
+        return res
+    return _with_keys(cfg, one)
 
 
-def subscription(cfg):
-    """Credits information: {tier, used, limit, remaining, reset_unix}."""
-    key = _key(cfg)
+def _subscription_one(key):
     _, raw = _request("GET", f"{BASE}/v1/user/subscription", _headers(key))
     d = json.loads(raw.decode("utf-8"))
     used, limit = int(d.get("character_count") or 0), int(d.get("character_limit") or 0)
     return {"tier": str(d.get("tier") or ""), "used": used, "limit": limit,
             "remaining": max(0, limit - used), "reset_unix": d.get("next_character_count_reset_unix")}
+
+
+def subscription(cfg):
+    """Credits of the first key that works: {tier, used, limit, remaining, reset_unix}."""
+    return _with_keys(cfg, lambda key, patient: _subscription_one(key))
+
+
+def subscriptions(cfg):
+    """One row per stored key: {key, ok, tier, used, limit, remaining} or {key, ok: False, error}."""
+    rows = []
+    for k in get_keys(cfg):
+        row = {"key": tag(k)}
+        try:
+            row.update(_subscription_one(k), ok=True)
+        except ElevenError as e:
+            if e.status_code == 401 and "quota" not in (e.status or "").lower():
+                # a key limited to text-to-speech cannot read the balance but may still work
+                try:
+                    row.update(ok=True, tier="", used=0, limit=0, remaining=0, voices=len(_list_voices_one(k)),
+                               note="works, but cannot read the credit balance")
+                    rows.append(row)
+                    continue
+                except ElevenError:
+                    pass
+            row.update(ok=False, error=str(e))
+        rows.append(row)
+    return rows

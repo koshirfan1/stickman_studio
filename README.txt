@@ -52,12 +52,19 @@ ELEVENLABS VOICES (optional, paid or free plan)
   1. elevenlabs.io -> profile -> API keys -> create a key (allow text-to-speech; add "voices read" and
      "user read" if you want the voice list and the credit display).
   2. Settings tab -> ElevenLabs -> paste the key -> pick the voice model -> Save Settings.
+     Several keys are allowed (max 10): paste one at a time or separated by commas; each Save adds to the list,
+     and every saved key has its own Remove button.
      "Test ElevenLabs" shows your plan and credits left, and which models list Urdu.
   3. Make Video tab -> Voice -> choose one under "ElevenLabs (your account)". Use "Load ElevenLabs voices" to refresh.
      CLI:  python -m core.cli --topic "..." --voice eleven:<voice_id> --out video.mp4
   - Free plans can only use "premade" voices through the API (library voices answer "paid plan required").
   - Urdu needs a model whose language list contains Urdu (Eleven v3 or newer). Multilingual v2 and
     Flash v2.5 do not list Urdu; Hindi works there.
+  - With several keys: when a key runs out of credits, is rejected, is rate-limited, or its account does not own the
+    chosen voice, the next key is used automatically (the key that worked last is tried first). The log tells you
+    which key was skipped and why (only the last 4 characters of a key are ever shown). Server errors or invalid text
+    are NOT passed to other keys. Premade voices exist in every account; cloned voices only in their own account.
+    "Test ElevenLabs" lists the credits of every key and the total.
   - Each sentence is sent once and cached in  ~/.stickman_studio/tts_cache  (max 400 MB), so rendering the same
     text again costs no credits, even for a different video length. The video length is matched afterwards by
     speeding up or slowing down the voice (about -25% to +35%); if the script is too short or long the app says so.

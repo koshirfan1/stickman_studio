@@ -11,13 +11,15 @@
   "Use Whisper" off is respected, video-wide theme applies to `auto` scenes, timed scenes sorted.
 - **Whisper:** CPU fallback when GPU transcription fails, `cached_models` in `/options` and in the UI.
 - **Packaging:** `core/` and `backend/` bundled through `extraResources` (Python itself is not bundled).
-- **Checks:** `python -m unittest discover -s tests` = 43/43 (24 studio + 19 ElevenLabs). Electron run on a virtual display (script split,
+- **Checks:** `python -m unittest discover -s tests` = 66/66 (24 studio + 19 ElevenLabs + 23 multi-key). Electron run on a virtual display (script split,
   preview, render, playback, save/open) and an unpacked Linux package connecting to its backend.
 
-- **ElevenLabs voices (`core/tts_eleven.py`):** speech, voice list, model list (Urdu flag), credit check, 402/401/429
+- **ElevenLabs voices (`core/tts_eleven.py`), several keys supported:** speech, voice list, model list (Urdu flag), credit check, 402/401/429
   explained, sentence cache, length matched with ffmpeg `atempo` (one billed request per sentence). Settings card,
   voice list in Make Video, character estimate. Verified with a fake network and in the real Electron UI on a
   virtual display (voices load, test shows credits, a video rendered with an `eleven:` voice).
+  Keys: saved one by one (max 10), removable one by one, switched automatically on 401/402/404/429 only,
+  voices of all keys merged, per-key credit test. Tests: `tests/test_eleven_keys.py`.
 
 ## Still needs a person (Windows PC / real accounts)
 1. `run.bat` on Windows: native file dialogs, Open Folder, offline voice, `npm run dist` installer.
@@ -26,6 +28,7 @@
 4. Online voices (edge-tts).
 5. **ElevenLabs with a real key:** Test button, voice list, one render, then the same render again (log must say
    "0 new characters billed"). Check which of your models list Urdu and listen to a Urdu sentence.
+   With 2+ real keys: empty one key (or use a free key with a library voice) and confirm the next key takes over.
    Request/response shapes follow the ElevenLabs docs but were never run against the live service.
 
 ## Known limitations
