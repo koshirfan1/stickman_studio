@@ -1,0 +1,33 @@
+{
+  "name": "stickman-studio",
+  "productName": "Stickman Studio",
+  "version": "1.0.0",
+  "description": "Script to Stick Figure Video App (Electron + Python)",
+  "main": "main.js",
+  "author": "Stickman Studio",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.0.0"
+  },
+  "dependencies": {
+    "python-shell": "^3.0.1"
+  },
+  "build": {
+    "appId": "com.stickmanstudio.app",
+    "productName": "Stickman Studio",
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    }
+  }
+}

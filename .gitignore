@@ -184,6 +184,13 @@ ffmpeg.log
 settings.json
 *.db
 
+# --- Electron ---
+node_modules/
+electron-builder/
+release/
+*.nsis
+*.blockmap
+
 # =============================================================================
 # End of .gitignore
 # =============================================================================

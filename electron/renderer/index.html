@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stickman Studio - Script to Video</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body class="bg-gray-50 text-gray-900">
+  <div class="app-container">
+    <header class="header">
+      <div class="logo">
+        <div class="logo-icon">🎬</div>
+        <div class="logo-text">
+          <div class="logo-title">Stickman Studio</div>
+          <div class="logo-sub">Script → Stick Figure Video</div>
+        </div>
+      </div>
+      <div class="status-indicator" id="status-indicator">
+        <span class="dot" id="status-dot"></span>
+        <span id="status-text">Starting backend...</span>
+      </div>
+    </header>
+    <div class="main-content">
+      <section class="panel controls-panel">
+        <h2 class="panel-title">1. Your Script</h2>
+        <textarea id="script-input" placeholder="Type your story/script here..." class="script-textarea"></textarea>
+        <div class="word-count" id="word-count">0 words</div>
+
+        <h2 class="panel-title">2. Audio (Optional)</h2>
+        <div class="input-group">
+          <input type="text" id="audio-path" placeholder="No audio file selected" readonly class="input-field" />
+          <button type="button" id="btn-browse-audio" class="btn btn-secondary">Browse</button>
+        </div>
+        <p class="hint">If audio is selected, video length = audio length. Voice option ignored.</p>
+
+        <h2 class="panel-title">3. Settings</h2>
+        <div class="form-row">
+          <label class="form-label">Video Length</label>
+          <select id="duration-select" class="input-field select-field">
+            <option value="30">30 seconds</option>
+            <option value="60" selected>1 minute</option>
+            <option value="90">1.5 minutes</option>
+            <option value="120">2 minutes</option>
+            <option value="180">3 minutes</option>
+            <option value="300">5 minutes</option>
+            <option value="0">Custom...</option>
+          </select>
+          <input type="number" id="custom-duration" placeholder="Seconds" class="input-field" disabled />
+        </div>
+
+        <div class="form-row">
+          <label class="form-label">Voice</label>
+          <select id="voice-select" class="input-field select-field">
+            <option value="en-GB-RyanNeural">English UK - Male (Ryan)</option>
+            <option value="en-GB-SoniaNeural">English UK - Female (Sonia)</option>
+            <option value="en-US-GuyNeural">English US - Male (Guy)</option>
+            <option value="en-US-JennyNeural">English US - Female (Jenny)</option>
+            <option value="ur-PK-AsadNeural">Urdu - Male (Asad)</option>
+            <option value="ur-PK-UzmaNeural">Urdu - Female (Uzma)</option>
+            <option value="hi-IN-MadhurNeural">Hindi - Male (Madhur)</option>
+            <option value="offline">Offline Voice (Windows, no internet)</option>
+            <option value="silent">No Voice (Silent Video)</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label class="form-label">Format / Size</label>
+          <select id="size-select" class="input-field select-field">
+            <option value="1080x1920">Vertical 1080x1920 (TikTok/Shorts)</option>
+            <option value="720x1280" selected>Vertical 720x1280 (Faster)</option>
+            <option value="1920x1080">Horizontal 1920x1080 (YouTube)</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label class="form-label">Scene Style</label>
+          <select id="theme-select" class="input-field select-field">
+            <option value="auto">Auto (from script)</option>
+            <option value="rain">Rainy London</option>
+            <option value="day">Day</option>
+            <option value="night">Night</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label class="form-label">Title (Optional)</label>
+          <input type="text" id="title-input" placeholder="Video title" class="input-field" />
+        </div>
+
+        <div class="form-row">
+          <label class="form-label">Subtitle (Optional)</label>
+          <input type="text" id="sub-input" placeholder="Video subtitle" class="input-field" />
+        </div>
+
+        <div class="form-row checkbox-row">
+          <label class="checkbox-label">
+            <input type="checkbox" id="captions-checkbox" checked />
+            Show Captions
+          </label>
+        </div>
+
+        <h2 class="panel-title">4. Save As</h2>
+        <div class="input-group">
+          <input type="text" id="output-path" placeholder="Choose output video path..." readonly class="input-field" />
+          <button type="button" id="btn-browse-out" class="btn btn-secondary">Choose</button>
+        </div>
+
+        <button type="button" id="btn-create" class="btn btn-primary btn-create">
+          Create Video
+        </button>
+        <div class="progress-container" style="display:none;">
+          <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+          <div id="progress-text" class="progress-text">Rendering video...</div>
+        </div>
+      </section>
+
+      <section class="panel preview-panel">
+        <div class="preview-header">
+          <h2 class="panel-title">Preview</h2>
+          <div class="preview-actions">
+            <button type="button" id="btn-open-folder" class="btn btn-secondary btn-sm">Open Folder</button>
+          </div>
+        </div>
+        <div class="preview-area" id="preview-area">
+          <div class="preview-placeholder">
+            <div class="placeholder-icon">📹</div>
+            <div class="placeholder-text">No video yet</div>
+            <div class="placeholder-sub">Create a video to see preview here</div>
+          </div>
+        </div>
+        <video id="preview-video" class="preview-video" controls style="display:none;"></video>
+
+        <h2 class="panel-title">Logs</h2>
+        <div class="logs-container" id="logs-container">
+          <div class="log-entry log-info">System ready. Waiting for input...</div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <div>Stickman Studio v1.0.0 &bull; Electron + Python</div>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
