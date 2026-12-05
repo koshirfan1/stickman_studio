@@ -157,3 +157,33 @@ def to_engine_scenes(script, shots_doc):
         scenes.append({"text": ln["text"], "theme": vocab.to_engine_theme(sh["time"], sh["weather"]),
                        "pose": vocab.to_engine_pose(sh["emotion"]), "speaker": order.index(ln["speaker"])})
     return scenes
+
+
+# ---------------------------------------------------------------- render (the expensive step, run on request)
+def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280), fps=30, look="storybook",
+           captions=True, music=None, progress=None, tts_cfg=None, force=False):
+    """script.json + shots.json -> MP4 through the existing engine. Cached: nothing is re-rendered if nothing changed.
+
+    Returns {"status": "done"|"cached", "output": path, "message": str}. `duration` defaults to ~2.5 words/second.
+    """
+    script, shots = read(project_dir, "script.json"), read(project_dir, "shots.json")
+    if script is None or shots is None:
+        raise RuntimeError("Nothing to render yet: run the script and shots steps first.")
+    scenes = to_engine_scenes(script, shots)
+    if not duration:
+        duration = max(6.0, round(sum(len(sc["text"].split()) for sc in scenes) / 2.5, 1))
+    out = os.path.abspath(out or os.path.join(project_dir, "out", "video.mp4"))
+    size = (int(size[0]), int(size[1]))
+    h = _hash(scenes, script.get("title"), script.get("subtitle"), [voice, float(duration), size, int(fps), look, bool(captions), music])
+    state = read(project_dir, "project.json", {"schema_version": SCHEMA_VERSION, "steps": {}})
+    last = state.get("render", {})
+    if not force and last.get("hash") == h and last.get("out") == out and os.path.exists(out):
+        return {"status": "cached", "output": out, "message": last.get("message", "")}
+    from core import engine   # imported here: numpy/Pillow/ffmpeg are only needed for rendering, not for planning
+    path, msg = engine.generate(
+        script="", out=out, duration=float(duration), audio=None, voice=voice, theme="auto", size=size, fps=int(fps),
+        title=script.get("title", ""), sub=script.get("subtitle", ""), captions=bool(captions), progress=progress,
+        scenes=scenes, style={"look": look}, music=music, tts_cfg=tts_cfg, use_whisper=False)
+    state["render"] = {"hash": h, "out": path, "message": msg, "at": int(time.time())}
+    _write(project_dir, "project.json", state)
+    return {"status": "done", "output": path, "message": msg}

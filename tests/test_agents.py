@@ -322,5 +322,51 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(pipeline.read(self.dir, "shots.json")["shots"][0]["location"], "school")
 
 
+class RenderTests(unittest.TestCase):
+    OPTS = dict(size=(128, 226), fps=6, duration=4)
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = os.path.join(self.tmp.name, "proj")
+        pipeline.init_project(self.dir, script="Raat ko baarish thi.\nGulu: Ye kya hai?\nKhala: Wah!", use_ai=False)
+        pipeline.run_all(self.dir)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_render_cache_and_rerender_on_change(self):
+        seen = []
+        r = pipeline.render(self.dir, progress=lambda f, m: seen.append(f), **self.OPTS)
+        self.assertEqual(r["status"], "done")
+        self.assertEqual(r["output"], os.path.join(os.path.abspath(self.dir), "out", "video.mp4"))
+        with open(r["output"], "rb") as f:
+            self.assertEqual(f.read(12)[4:8], b"ftyp")   # a real MP4
+        self.assertTrue(seen and seen[-1] == 1.0)
+        mtime = os.path.getmtime(r["output"])
+        self.assertEqual(pipeline.render(self.dir, **self.OPTS)["status"], "cached")
+        self.assertEqual(os.path.getmtime(r["output"]), mtime)
+        # a different option or an edited plan renders again
+        self.assertEqual(pipeline.render(self.dir, look="stickman", **self.OPTS)["status"], "done")
+        shots = pipeline.read(self.dir, "shots.json")
+        shots["shots"][0]["emotion"] = "happy"
+        pipeline._write(self.dir, "shots.json", shots)
+        self.assertEqual(pipeline.render(self.dir, look="stickman", **self.OPTS)["status"], "done")
+        self.assertEqual(pipeline.render(self.dir, look="stickman", force=True, **self.OPTS)["status"], "done")
+
+    def test_render_needs_a_plan_and_custom_output_path(self):
+        empty = os.path.join(self.tmp.name, "empty")
+        pipeline.init_project(empty, script="Hi.", use_ai=False)
+        with self.assertRaises(RuntimeError):
+            pipeline.render(empty, **self.OPTS)
+        out = os.path.join(self.tmp.name, "x", "mine.mp4")
+        self.assertEqual(pipeline.render(self.dir, out=out, **self.OPTS)["output"], out)
+        self.assertTrue(os.path.getsize(out) > 0)
+
+    def test_cli_render(self):
+        out = os.path.join(self.tmp.name, "cli.mp4")
+        self.assertEqual(agents_cli.main([self.dir, "--render", out, "--size", "128x226", "--fps", "6", "--duration", "4"]), 0)
+        self.assertTrue(os.path.getsize(out) > 0)
+
+
 if __name__ == "__main__":
     unittest.main()

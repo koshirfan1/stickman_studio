@@ -1,5 +1,6 @@
 """python -m core.agents my_video --topic "Why cats purr" [--step shots] [--offline]
-   python -m core.agents my_video --script-file script.txt      (own script, no AI needed)"""
+   python -m core.agents my_video --script-file script.txt      (own script, no AI needed)
+   python -m core.agents my_video --render out.mp4 --voice silent --size 720x1280   (plan, then render)"""
 import argparse
 import json
 import os
@@ -28,6 +29,12 @@ def main(argv=None):
     p.add_argument("--step", default="all", choices=("all",) + pipeline.STEPS)
     p.add_argument("--force", action="store_true", help="re-run even if nothing changed")
     p.add_argument("--offline", action="store_true", help="never call an AI")
+    p.add_argument("--render", metavar="OUT.mp4", help="after the steps, render the video through the engine")
+    p.add_argument("--voice", default="silent", help="silent | offline | an Edge voice id | eleven:<voice_id>")
+    p.add_argument("--duration", type=float, default=0, help="video seconds (default: from the word count)")
+    p.add_argument("--size", default="720x1280")
+    p.add_argument("--fps", type=int, default=30)
+    p.add_argument("--look", default="storybook", choices=("storybook", "stickman"))
     a = p.parse_args(argv)
     script = ""
     if a.script_file:
@@ -44,6 +51,13 @@ def main(argv=None):
         print(f"{r['step']:7} {r['status']:7} {r['source']}")
         for w in r["warnings"]:
             print("   -", w)
+    if a.render:
+        w, h = map(int, a.size.lower().split("x"))
+        tts = {"api_key": cfg.get("eleven_api_key", ""), "model": cfg.get("eleven_model", "")}
+        r = pipeline.render(a.dir, out=a.render, voice=a.voice, duration=a.duration or None, size=(w, h), fps=a.fps,
+                            look=a.look, tts_cfg=tts, force=a.force,
+                            progress=lambda f, m: print(f"[{int(f * 100):3d}%] {m}", flush=True))
+        print(f"render  {r['status']:7} {r['output']}  {r['message']}")
     return 0
 
 
