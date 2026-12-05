@@ -67,7 +67,8 @@ def save_cfg(data):
             key = str(data[field] or "").strip()
             # Preserve stored key when UI sends blank or masked placeholder
             if key and not key.startswith("••"):
-                cur[field] = key
+                # Groq keys accumulate (add one at a time); the Claude key is replaced
+                cur[field] = "\n".join(ai.split_keys(f"{cur.get(field, '')} {key}")) if field == "groq_api_key" else key
             elif data.get("clear_" + field):
                 cur[field] = ""
     if not cur.get("model"):
@@ -87,13 +88,14 @@ def _mask(key):
 
 def safe_cfg_view(cfg):
     key = (cfg.get("api_key") or "").strip()
-    groq_key = (cfg.get("groq_api_key") or "").strip()
+    groq_keys = ai.split_keys(cfg.get("groq_api_key"))
     return {
         "provider": cfg.get("provider", "claude"),
         "has_api_key": bool(key),
         "api_key_masked": _mask(key),
-        "has_groq_api_key": bool(groq_key),
-        "groq_api_key_masked": _mask(groq_key),
+        "has_groq_api_key": bool(groq_keys),
+        "groq_key_count": len(groq_keys),
+        "groq_api_key_masked": ", ".join(_mask(k) for k in groq_keys),
         "groq_model": cfg.get("groq_model") or ai.DEFAULT_GROQ_MODEL,
         "model": ai.resolve_model(cfg.get("model")),
         "ollama_model": cfg.get("ollama_model", "llama3.1"),

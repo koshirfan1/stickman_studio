@@ -40,6 +40,7 @@ BUILD A WINDOWS INSTALLER
 AI & WHISPER SETTINGS
 ---------------------
   - Free option: Settings tab -> Groq -> paste a key from console.groq.com/keys -> Save Settings.
+    Save again with another key to add it; the app switches keys when one is limited or rejected.
   - Or paste a Claude API key (console.anthropic.com), or select Ollama.
   - Settings are stored locally in  C:\Users\<you>\.stickman_studio\config.json .
   - Whisper (`faster-whisper`) runs locally on GPU (CUDA) when available or CPU (`int8`).

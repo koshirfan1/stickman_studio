@@ -197,6 +197,49 @@ class AiTests(unittest.TestCase):
             view = client.post("/config", json={"groq_api_key": "", "clear_groq_api_key": True}).get_json()
             self.assertFalse(view["has_groq_api_key"])
 
+    def test_groq_moves_to_next_key_only_for_key_or_limit_errors(self):
+        used = []
+
+        def post(url, headers, body, timeout=0):
+            used.append(headers["authorization"].split()[1])
+            if used[-1] == "k1":
+                raise ai.AIError("limit", 429)
+            if used[-1] == "bad-request":
+                raise ai.AIError("bad model", 400)
+            return {"choices": [{"message": {"content": "OK"}}]}
+
+        with patch.object(ai, "_post", post), patch.object(ai, "_groq_next", 0):
+            cfg = {"provider": "groq", "groq_api_key": "k1, k2"}
+            self.assertEqual(ai.ask(cfg, "s", "u"), "OK")
+            self.assertEqual(used, ["k1", "k2"])
+            used.clear()
+            ai.ask(cfg, "s", "u")
+            self.assertEqual(used, ["k2"])  # the working key is remembered
+        used.clear()
+        with patch.object(ai, "_post", post), patch.object(ai, "_groq_next", 0):
+            with self.assertRaisesRegex(ai.AIError, "All 2 Groq keys failed"):
+                self._all_limited()
+            used.clear()
+            with self.assertRaisesRegex(ai.AIError, "bad model"):
+                ai.ask({"provider": "groq", "groq_api_key": "bad-request k2"}, "s", "u")
+            self.assertEqual(used, ["bad-request"])
+
+    def _all_limited(self):
+        def post(*a, **k):
+            raise ai.AIError("limit", 429)
+
+        with patch.object(ai, "_post", post):
+            ai.ask({"provider": "groq", "groq_api_key": "a b"}, "s", "u")
+
+    def test_groq_keys_are_added_one_at_a_time(self):
+        client = api.app.test_client()
+        with tempfile.TemporaryDirectory() as tmp, patch.object(api, "CFG_DIR", tmp), \
+                patch.object(api, "CFG_FILE", os.path.join(tmp, "config.json")):
+            client.post("/config", json={"groq_api_key": "gsk_one_1111"})
+            view = client.post("/config", json={"groq_api_key": "gsk_two_2222, gsk_one_1111"}).get_json()
+            self.assertEqual(view["groq_key_count"], 2)
+            self.assertEqual(view["groq_api_key_masked"], "••••1111, ••••2222")
+
 
 if __name__ == "__main__":
     unittest.main()

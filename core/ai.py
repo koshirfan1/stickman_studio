@@ -26,6 +26,11 @@ SCHEMA = """JSON schema:
 Use pose "question" for questions, "excited" for surprising or energetic lines, otherwise "normal".
 Use theme "auto" unless the mood clearly needs rain (sad, UK, cold), night (mystery, sleep, danger) or day (happy, success)."""
 
+class AIError(RuntimeError):
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
+
 def _post(url, headers, body, timeout=180):
     req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
     try:
@@ -33,9 +38,9 @@ def _post(url, headers, body, timeout=180):
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         msg = e.read().decode("utf-8", "ignore")[:300]
-        if e.code in (401, 403): raise RuntimeError("API key rejected. Check your key in Settings.\n" + msg)
-        if e.code == 429: raise RuntimeError("Too many requests / limit reached. Wait a bit and try again.\n" + msg)
-        raise RuntimeError(f"AI error {e.code}: {msg}")
+        if e.code in (401, 403): raise AIError("API key rejected. Check your key in Settings.\n" + msg, e.code)
+        if e.code == 429: raise AIError("Too many requests / limit reached. Wait a bit and try again.\n" + msg, e.code)
+        raise AIError(f"AI error {e.code}: {msg}", e.code)
     except urllib.error.URLError as e:
         raise RuntimeError("Cannot reach the AI service (internet or Ollama not running): " + str(e.reason))
 
@@ -52,9 +57,32 @@ GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
 GROQ_TOKEN_BUDGET = 7500  # free tier allows 8000 tokens/minute and counts the requested answer size too
 
+_groq_next = 0  # index of the key that worked last, so a limited key is not retried first every time
+
+def split_keys(text):
+    """Several keys may be stored in one setting, separated by commas, spaces or new lines."""
+    return list(dict.fromkeys(k for k in re.split(r"[\s,;]+", str(text or "")) if k))
+
+def _post_with_keys(keys, body):
+    global _groq_next
+    start, last = _groq_next % len(keys), None
+    for step in range(len(keys)):
+        i = (start + step) % len(keys)
+        try:
+            # Groq sits behind Cloudflare, which rejects urllib's default User-Agent
+            r = _post(GROQ_URL, {"authorization": f"Bearer {keys[i]}", "content-type": "application/json",
+                                 "user-agent": "StickmanStudio/1.0"}, body)
+            _groq_next = i
+            return r
+        except AIError as e:
+            if e.status not in (401, 403, 429): raise  # another key would fail the same way
+            last = e
+    if len(keys) == 1: raise last
+    raise AIError(f"All {len(keys)} Groq keys failed. Last error: {last}", last.status)
+
 def _ask_groq(cfg, system, user, max_tokens):
-    key = (cfg.get("groq_api_key") or "").strip()
-    if not key: raise RuntimeError("No Groq API key. Open Settings and paste your free key from console.groq.com/keys.")
+    keys = split_keys(cfg.get("groq_api_key"))
+    if not keys: raise RuntimeError("No Groq API key. Open Settings and paste your free key from console.groq.com/keys.")
     model = (cfg.get("groq_model") or "").strip() or DEFAULT_GROQ_MODEL
     prompt_estimate = len((system + user).encode("utf-8")) // 3
     room = GROQ_TOKEN_BUDGET - prompt_estimate
@@ -63,9 +91,7 @@ def _ask_groq(cfg, system, user, max_tokens):
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
     if "gpt-oss" in model: body["reasoning_effort"] = "low"  # keep thinking from eating the token budget
     if "JSON" in system: body["response_format"] = {"type": "json_object"}
-    # Groq sits behind Cloudflare, which rejects urllib's default User-Agent
-    r = _post(GROQ_URL, {"authorization": f"Bearer {key}", "content-type": "application/json",
-                         "user-agent": "StickmanStudio/1.0"}, body)
+    r = _post_with_keys(keys, body)
     choice = (r.get("choices") or [{}])[0]
     text = (choice.get("message") or {}).get("content") or ""
     if not text.strip(): raise RuntimeError("AI returned an empty answer. Try again or shorten the video.")

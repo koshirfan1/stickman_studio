@@ -691,8 +691,8 @@ function applyConfigView(cfg) {
   els.cfgKeyStatus.textContent = cfg.has_api_key ? '(Key saved)' : '(Not set)';
   els.cfgClaudeModel.value = cfg.model || 'claude-sonnet-5-5';
   els.cfgGroqKey.value = '';
-  els.cfgGroqKey.placeholder = cfg.has_groq_api_key ? `Saved (${cfg.groq_api_key_masked})` : 'gsk_...';
-  els.cfgGroqKeyStatus.textContent = cfg.has_groq_api_key ? '(Key saved)' : '(Not set)';
+  els.cfgGroqKey.placeholder = cfg.has_groq_api_key ? `Saved (${cfg.groq_api_key_masked}) - paste to add another` : 'gsk_... (one or more, comma separated)';
+  els.cfgGroqKeyStatus.textContent = cfg.has_groq_api_key ? `(${cfg.groq_key_count} saved)` : '(Not set)';
   els.cfgGroqModel.value = cfg.groq_model || 'openai/gpt-oss-120b';
   els.cfgOllamaModel.value = cfg.ollama_model || 'llama3.1';
   els.cfgOllamaUrl.value = cfg.ollama_url || 'http://localhost:11434';
@@ -712,7 +712,7 @@ els.btnClearGroqKey.addEventListener('click', async () => {
   const res = await api.saveConfig({ clear_groq_api_key: true, groq_api_key: '' });
   if (res.status === 200) {
     applyConfigView(res.data);
-    log('Cleared saved Groq API key.', 'info');
+    log('Cleared all saved Groq API keys.', 'info');
   }
 });
 
