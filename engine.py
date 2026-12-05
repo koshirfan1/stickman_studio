@@ -34,6 +34,11 @@ def write_wav(path, sr, x):
 
 def clamp(v, a, b): return max(a, min(b, v))
 
+def hex_rgb(h):
+    h = h.lstrip("#"); return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+POSES = {"normal": "n", "question": "q", "excited": "ex"}
+
 def split_script(text):
     text = re.sub(r"[ \t]+", " ", text.strip())
     out = []
@@ -118,12 +123,14 @@ def load_font(sz):
     return ImageFont.load_default()
 
 class Renderer:
-    def __init__(self, W, H, title, sub, captions):
+    def __init__(self, W, H, title, sub, captions, style=None, cap_scale=1.0):
         self.W, self.H, self.title, self.sub, self.captions = W, H, title, sub, captions
+        st = style or {}
+        self.col = hex_rgb(st.get("color", "#0f0f0f")); self.hat = st.get("hat", "none"); self.glasses = bool(st.get("glasses", False))
         self.S = W / 1080.0 if H >= W else H / 1080.0 * 0.9
         self.vertical = H >= W
         S = self.S
-        self.Ft, self.Fs, self.Fc, self.Fq = load_font(90 * S), load_font(46 * S), load_font(58 * S), load_font(110 * S)
+        self.Ft, self.Fs, self.Fc, self.Fq = load_font(90 * S), load_font(46 * S), load_font(58 * S * cap_scale), load_font(110 * S)
         random.seed(7)
         self.stars = [(random.randint(0, W), random.randint(0, int(H * .5)), random.randint(2, 4)) for _ in range(70)]
         self.drops = [[random.randint(0, W), random.randint(0, H), random.randint(25, 45)] for _ in range(150)]
@@ -137,7 +144,7 @@ class Renderer:
     def r(self, v): return int(v * self.S)
 
     def man(self, d, cx, gy, t, e, talk, i, kind):
-        r = self.r; col = (15, 15, 15); lw = max(4, r(9))
+        r = self.r; col = self.col; lw = max(4, r(9))
         jump = abs(math.sin(t * .3)) * r(45) if (kind == "ex" and talk) else 0
         gy -= jump
         sw = 0 if talk else math.sin(t * .45) * r(50)
@@ -165,6 +172,17 @@ class Renderer:
             else: d.ellipse([cx + ex - r(5), hy - r(13), cx + ex + r(5), hy - r(3)], fill=col)
         mo = r(4) + e * r(20) if talk else r(3)
         d.ellipse([cx - r(13), hy + r(14), cx + r(13), hy + r(14) + mo], fill=(150, 30, 30) if talk else col)
+        if self.glasses:
+            for ex in (-r(15), r(15)): d.ellipse([cx + ex - r(14), hy - r(22), cx + ex + r(14), hy + r(6)], outline=col, width=r(4))
+            d.line([cx - r(1), hy - r(10), cx + r(1), hy - r(10)], fill=col, width=r(4))
+        if self.hat == "top":
+            d.rectangle([cx - r(58), hy - r(46), cx + r(58), hy - r(36)], fill=col); d.rectangle([cx - r(36), hy - r(105), cx + r(36), hy - r(40)], fill=col)
+            d.rectangle([cx - r(36), hy - r(62), cx + r(36), hy - r(52)], fill=(190, 40, 40))
+        elif self.hat == "cap":
+            d.pieslice([cx - r(44), hy - r(48), cx + r(44), hy + r(20)], 180, 360, fill=(200, 35, 35)); d.rectangle([cx, hy - r(10), cx + r(60), hy - r(2)], fill=(150, 20, 20))
+        elif self.hat == "party":
+            d.polygon([(cx - r(30), hy - r(38)), (cx + r(30), hy - r(38)), (cx, hy - r(110))], fill=(240, 190, 40), outline=col)
+            d.ellipse([cx - r(8), hy - r(122), cx + r(8), hy - r(106)], fill=(220, 50, 120))
 
     def wrap(self, d, text, f, maxw):
         lines, cur = [], ""
@@ -213,12 +231,18 @@ class Renderer:
 
 # ------------------------------------------------------------------ main
 def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", theme="auto",
-             size=(1080, 1920), fps=30, title="", sub="", captions=True, progress=None):
+             size=(1080, 1920), fps=30, title="", sub="", captions=True, progress=None,
+             scenes=None, style=None, music=None, music_vol=0.15, cap_scale=1.0):
     P = progress or (lambda f, m: None)
     tmp = tempfile.mkdtemp(prefix="stickman_")
     try:
         script = (script or "").strip()
-        sents = split_script(script)
+        plan = None
+        if scenes:
+            plan = [sc for sc in scenes if (sc.get("text") or "").strip()]
+            sents = [sc["text"].strip() for sc in plan]; script = " ".join(sents)
+        else:
+            sents = split_script(script)
         if not sents and not audio: raise RuntimeError("Please enter a script or choose an audio file.")
         msg = ""
         # ---- 1. audio + timings
@@ -233,7 +257,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                 timings = [(a0 + (a1 - a0) * cum[i], a0 + (a1 - a0) * cum[i + 1] - .05) for i in range(len(sents))]
             else:
                 P(.05, "Transcribing audio for captions..."); segs = whisper_segments(audio, lambda m: P(.05, m))
-                sents = [s[2] for s in segs]; timings = [(s[0], s[1]) for s in segs]
+                sents = [s[2] for s in segs]; timings = [(s[0], s[1]) for s in segs]; plan = None
             audio_path = audio; msg = f"Audio length used: {total:.0f}s."
         elif voice == "silent":
             total = float(duration); n = int(math.ceil(total * fps))
@@ -258,16 +282,23 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                 msg += " Script is too " + ("short" if total < duration else "long") + " for that duration; add/remove text to match."
         # ---- 2. scene plan
         th_list, prev = [], (theme if theme != "auto" else "day")
-        for s in sents:
-            prev = theme if theme != "auto" else pick_theme(s, prev); th_list.append(prev)
-        kinds = ["q" if s.rstrip().endswith(("?", "\u061f")) else "ex" if s.rstrip().endswith("!") else "n" for s in sents]
+        for k_, s in enumerate(sents):
+            t_ = plan[k_].get("theme", "auto") if (plan and len(plan) == len(sents)) else theme
+            prev = pick_theme(s, prev) if t_ in (None, "", "auto") else t_; th_list.append(prev)
+        if plan and len(plan) == len(sents):
+            kinds = [POSES.get(sc.get("pose", "normal"), "n") for sc in plan]
+        else:
+            kinds = ["q" if s.rstrip().endswith(("?", "\u061f")) else "ex" if s.rstrip().endswith("!") else "n" for s in sents]
         speaking = np.convolve((env > .12).astype(float), np.ones(6) / 6, mode="same") > .4
         # ---- 3. render
-        W, H = size; R = Renderer(W, H, title, sub, captions)
+        W, H = size; R = Renderer(W, H, title, sub, captions, style, cap_scale)
         outp = os.path.abspath(out)
-        ff = subprocess.Popen([ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps),
-                               "-i", "-", "-i", audio_path, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac",
-                               "-shortest", outp], stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN)
+        cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-i", audio_path]
+        if music and os.path.exists(music):
+            cmd += ["-stream_loop", "-1", "-i", music, "-filter_complex",
+                    f"[2:a]volume={float(music_vol)}[m];[1:a][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]", "-map", "0:v", "-map", "[a]"]
+        cmd += ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", outp]
+        ff = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN)
         idx = 0
         for i in range(n):
             now = i / fps
@@ -286,6 +317,12 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         return outp, msg
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+def preview(text, theme="auto", pose="normal", size=(360, 640), style=None, title="", sub="", captions=True, cap_scale=1.0):
+    """One still frame to check how a scene looks (fast)."""
+    th = theme if theme in THEMES else pick_theme(text or "", "day")
+    R = Renderer(size[0], size[1], title, sub, captions, style, cap_scale)
+    return R.frame(40, 1.3, .7, True, th, text or "", POSES.get(pose, "n"), 0)
 
 if __name__ == "__main__":
     import argparse

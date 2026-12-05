@@ -1,23 +1,33 @@
-STICKMAN STUDIO  -  script (+ optional audio) -> stick figure video
-=====================================================================
+STICKMAN STUDIO AI  -  topic -> script -> scenes -> finished stick figure video
+===============================================================================
 INSTALL (Windows)
  1. Install Python 3.10+ from python.org (tick "Add Python to PATH").
- 2. Double-click run.bat  (first time it installs everything, ~2 minutes).
- 3. The app window opens. Write script, choose length, press "Create Video".
+ 2. Double-click run.bat (first time installs everything, about 2 minutes).
+ 3. Open the "Settings" tab, paste your Claude API key (console.anthropic.com), press Save.
+    Free alternative: install Ollama (ollama.com), run "ollama pull llama3.1", choose Ollama in Settings.
 
-HOW IT WORKS
- - Script only  : an AI voice (Microsoft Edge voices, needs internet) reads it.
-                  Speed is adjusted so the video matches the length you chose.
-                  If your script is too short/long for that length, the app tells you.
-                  (Rule of thumb: 150 words = 1 minute.)
- - Script+audio : your audio is used as is. Video length = audio length.
- - Audio only   : needs optional faster-whisper (pip install faster-whisper) for captions.
- - "No voice"   : silent video of exactly the chosen length (add music later).
- - Scenes change by keywords in each sentence (rain/london = rainy, night/dark = night,
-   sun/happy = day). "?" sentences: thinking pose, "!" sentences: jumps and raised arms.
+HOW TO USE
+ Tab 1  AI Director : write a topic, choose length / language / style, press Generate.
+                      AI writes the script, splits it into scenes, picks title, description, hashtags.
+                      "Get ideas" gives 10 video ideas for a niche. "Apply change" lets you tell the AI
+                      things like "make it funnier", "shorten to 1 minute", "translate to Roman Urdu".
+ Tab 2  Scenes      : full control. Edit every scene text, theme (rain/day/night/auto), pose
+                      (normal/question/excited), add, delete, reorder, and preview each scene.
+                      You can also paste your own script and split it into scenes.
+ Tab 3  Make video  : your own audio (optional), length, voice, format (Shorts/TikTok or YouTube),
+                      character colour / hat / glasses, captions, title, background music, save path.
+ File menu          : save and open projects (.stk) so you can continue later.
 
-TIPS
- - 1080x1920 takes longer. Use 720x1280 for tests. Roughly 1 min of video = 1-3 min render.
- - Write short sentences. Each sentence = one caption on screen.
- - Urdu/Hindi script captions may look broken on some PCs (font shaping). Roman Urdu or English captions are safest.
- - Make a single .exe:  pip install pyinstaller  then  pyinstaller --onefile --windowed app.py
+AUDIO RULES
+ - Your own audio given  -> video length = audio length.
+ - No audio              -> an AI voice (Microsoft Edge voices, needs internet) reads the scenes and its
+                            speed is fitted to the length you chose (limits +-40%). If the script is too
+                            short/long the app tells you. 150 words = about 1 minute.
+ - "No voice"            -> silent video of exactly the chosen length.
+
+NOTES
+ - 1080x1920 is slower than 720x1280. About 1-3 minutes of rendering per minute of video.
+ - Urdu/Hindi in their own script may look broken in captions on some PCs; Roman Urdu or English is safest.
+ - The API key is stored as plain text in  C:\Users\<you>\.stickman_studio\config.json . Do not share that file.
+ - Use only music that you own or that is royalty-free.
+ - Make an .exe:  pip install pyinstaller  then  pyinstaller --onefile --windowed app.py

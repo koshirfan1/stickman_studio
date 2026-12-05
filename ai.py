@@ -1,0 +1,97 @@
+"""AI director: topic -> full video plan (script split into scenes + title + description + hashtags)."""
+import json, re, urllib.request, urllib.error
+
+THEMES = ("auto", "rain", "day", "night")
+POSES = ("normal", "question", "excited")
+LANGS = {
+    "English (UK)": "British English",
+    "English (US)": "American English",
+    "Roman Urdu (Urdu in English letters)": "Roman Urdu: Urdu written in English/Latin letters, simple spoken style",
+    "Urdu (Urdu script)": "Urdu in Urdu script",
+    "Roman Hindi": "Hindi written in English/Latin letters, simple spoken style",
+}
+STYLES = ["Educational / facts", "Funny", "Storytelling", "Motivational", "Mystery / scary", "News explainer", "Life lessons"]
+
+SYSTEM = """You are the director and scriptwriter of short stick-figure videos for TikTok and YouTube Shorts.
+You always answer with ONE valid JSON object and nothing else (no markdown, no explanation).
+Writing rules: strong hook in the very first sentence, short spoken sentences (max 18 words each), no emojis, no stage directions,
+original content only (never copy songs, books or articles), factual claims must be accurate and not exaggerated, end with a short call to action."""
+
+SCHEMA = """JSON schema:
+{"title": "max 4 words, shown on screen",
+ "subtitle": "max 6 words",
+ "scenes": [{"text": "one or two spoken sentences", "theme": "auto|rain|day|night", "pose": "normal|question|excited"}],
+ "description": "YouTube/TikTok description, 2-3 sentences",
+ "hashtags": ["#tag1", "#tag2"]}
+Use pose "question" for questions, "excited" for surprising or energetic lines, otherwise "normal".
+Use theme "auto" unless the mood clearly needs rain (sad, UK, cold), night (mystery, sleep, danger) or day (happy, success)."""
+
+def _post(url, headers, body, timeout=180):
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        msg = e.read().decode("utf-8", "ignore")[:300]
+        if e.code in (401, 403): raise RuntimeError("API key rejected. Check your key in Settings.\n" + msg)
+        if e.code == 429: raise RuntimeError("Too many requests / limit reached. Wait a bit and try again.\n" + msg)
+        raise RuntimeError(f"AI error {e.code}: {msg}")
+    except urllib.error.URLError as e:
+        raise RuntimeError("Cannot reach the AI service (internet or Ollama not running): " + str(e.reason))
+
+def ask(cfg, system, user, max_tokens=4096):
+    if cfg.get("provider") == "ollama":
+        base = cfg.get("ollama_url", "http://localhost:11434").rstrip("/")
+        r = _post(base + "/api/chat", {"content-type": "application/json"},
+                  {"model": cfg.get("ollama_model", "llama3.1"), "stream": False, "format": "json", "options": {"temperature": .7},
+                   "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}, timeout=600)
+        return r["message"]["content"]
+    key = (cfg.get("api_key") or "").strip()
+    if not key: raise RuntimeError("No API key. Open the Settings tab and paste your Claude API key (or choose Ollama).")
+    r = _post("https://api.anthropic.com/v1/messages",
+              {"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+              {"model": cfg.get("model", "claude-sonnet-5-5"), "max_tokens": max_tokens, "system": system,
+               "messages": [{"role": "user", "content": user}]})
+    return "".join(b.get("text", "") for b in r.get("content", []) if b.get("type") == "text")
+
+def parse_json(text):
+    t = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
+    a, b = t.find("{"), t.rfind("}")
+    if a < 0 or b <= a: raise RuntimeError("AI did not return a plan. Try again.")
+    try: return json.loads(t[a:b + 1])
+    except Exception: raise RuntimeError("AI returned broken JSON. Press the button again.")
+
+def normalize(d):
+    scenes = []
+    for s in d.get("scenes", []):
+        text = str(s.get("text", "")).strip()
+        if not text: continue
+        th = s.get("theme", "auto"); po = s.get("pose", "normal")
+        scenes.append({"text": text, "theme": th if th in THEMES else "auto", "pose": po if po in POSES else "normal"})
+    if not scenes: raise RuntimeError("AI returned no scenes. Try again with a clearer topic.")
+    tags = [("#" + str(t).lstrip("# ").replace(" ", "")) for t in d.get("hashtags", []) if str(t).strip()]
+    return {"title": str(d.get("title", "")).strip(), "subtitle": str(d.get("subtitle", "")).strip(), "scenes": scenes,
+            "description": str(d.get("description", "")).strip(), "hashtags": tags}
+
+def direct(cfg, topic, minutes, language, style, notes=""):
+    words = int(minutes * 150); n_sc = max(4, round(words / 22))
+    user = (f"Create a stick figure video plan.\nTopic / idea: {topic}\nTarget length: {minutes} minutes = about {words} spoken words "
+            f"(stay within 10%), around {n_sc} scenes.\nLanguage: {LANGS.get(language, language)}.\nStyle: {style}.\n"
+            f"{('Extra instructions: ' + notes) if notes else ''}\n\n{SCHEMA}")
+    return normalize(parse_json(ask(cfg, SYSTEM, user, max_tokens=min(8000, 1500 + words * 4))))
+
+def edit(cfg, plan, instruction, language=None):
+    cur = json.dumps({"title": plan.get("title", ""), "subtitle": plan.get("subtitle", ""), "scenes": plan["scenes"],
+                      "description": plan.get("description", ""), "hashtags": plan.get("hashtags", [])}, ensure_ascii=False)
+    user = (f"Here is the current video plan:\n{cur}\n\nChange it as follows: {instruction}\n"
+            f"{('Keep the language: ' + LANGS.get(language, language)) if language else ''}\n"
+            f"Return the complete updated plan.\n\n{SCHEMA}")
+    return normalize(parse_json(ask(cfg, SYSTEM, user, max_tokens=8000)))
+
+def ideas(cfg, niche, n=10, language="English (UK)"):
+    user = (f"Give {n} viral-style short video ideas for the niche: {niche}. Language of titles: {LANGS.get(language, language)}.\n"
+            'Return JSON only: {"ideas": [{"title": "...", "hook": "first sentence of the video"}]}')
+    d = parse_json(ask(cfg, SYSTEM, user, max_tokens=2000))
+    out = [{"title": str(i.get("title", "")).strip(), "hook": str(i.get("hook", "")).strip()} for i in d.get("ideas", []) if i.get("title")]
+    if not out: raise RuntimeError("No ideas returned. Try again.")
+    return out
