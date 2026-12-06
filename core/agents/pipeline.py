@@ -196,7 +196,8 @@ def to_engine_scenes(script, shots_doc):
             raise RuntimeError("The shot plan does not match the script any more (a line has no shot). "
                                "Run the 'shots' step again.")
         scenes.append({"text": ln["text"], "theme": vocab.to_engine_theme(sh["time"], sh["weather"]),
-                       "pose": vocab.to_engine_pose(sh["emotion"]), "speaker": order.index(ln["speaker"])})
+                       "pose": vocab.to_engine_pose(sh["emotion"]), "speaker": order.index(ln["speaker"]),
+                       "location": sh["location"], "time": sh["time"], "weather": sh["weather"]})
     return scenes
 
 

@@ -21,6 +21,24 @@
   Keys: saved one by one (max 10), removable one by one, switched automatically on 401/402/404/429 only,
   voices of all keys merged, per-key credit test. Tests: `tests/test_eleven_keys.py`.
 
+## P0 (layered renderer) - done 2026-12-06
+- **Asset library fixed:** 4 stray manifests (`drawing room`, `police station`, `gali`, `market`) made the library invalid, so
+  `core.agents` could not even be imported and 3 test modules failed. They were duplicates of `drawing_room`,
+  `police_station`, `street`, `bazaar` and are removed. The library now loads clean (13 locations).
+- **`core/scene.py`:** a scene's `Look = (location, time, weather)`. Old themes map onto the look they always drew
+  (day -> bazaar/day/clear, night -> bazaar/night/clear, rain -> bazaar/day/rain). Locations are drawn by *painters*
+  (`register_location`). A location without a painter falls back to the bazaar and `missing_painters()` reports it.
+- **`core/storybook.py`:** the background is split into painter (`paint_bazaar`) -> shared `grade` (morning, day, evening,
+  night x clear, cloudy, rain, fog) -> night lights -> grain. A frame is built from named layers (background, props,
+  characters, weather, text). The props layer is empty until P1.
+- **`core/timeline.py`:** one ordered list of segments the render loop asks `at(now)`, replacing five parallel lists.
+- `pipeline.to_engine_scenes` now passes location/time/weather, `/preview` accepts a `look`, `engine.preview(look=...)`.
+- **Old projects render the same:** `tests/test_render_layers.py` pins sha1 hashes of day/night/rain frames for both looks
+  (captured before the refactor), and the sequence of frame() calls of a real render was compared before and after.
+- Tests: 164 (was 143). Electron e2e on a virtual display passes (split, preview, render, playback, save/open).
+- **Not done yet:** only the bazaar is *drawn*; the other 12 library locations need painters (P1). Night stars are still
+  drawn over the wall and tree (old behaviour, kept so old videos do not change).
+
 ## Still needs a person (Windows PC / real accounts)
 1. `run.bat` on Windows: native file dialogs, Open Folder, offline voice, `npm run dist` installer.
 2. Real Whisper transcription with an already downloaded model and a voice sample (GPU fallback is only mock-tested).

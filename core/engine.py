@@ -3,6 +3,9 @@ import asyncio, math, os, random, re, shutil, subprocess, sys, tempfile, uuid, w
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from core import scene as scene_mod
+from core import timeline as timeline_mod
+
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SR = 24000
 
@@ -331,7 +334,9 @@ class Renderer:
         if cur: lines.append(cur)
         return lines
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0):
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None):
+        # the classic stickman only knows rain / day / night: a v2 `look` is mapped down to the nearest one
+        if look: theme = scene_mod.legacy_theme(scene_mod.Look(*look))
         W, H, r = self.W, self.H, self.r
         th = THEMES[theme]; img = self.sky[theme].copy(); d = ImageDraw.Draw(img)
         if theme == "night":
@@ -475,6 +480,8 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
             if t_ in THEMES: prev = t_
             else: prev = pick_theme(s, prev)
             th_list.append(prev)
+        # v2 plans also carry location / time / weather; older scenes only have a theme (-> the look they always had)
+        look_list = timeline_mod.looks_for(plan, sents, th_list)
         if plan and len(plan) == len(sents):
             kinds = [POSES.get(sc.get("pose", "normal"), "n") for sc in plan]
         else:
@@ -494,19 +501,13 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         ff = None
         try:
             ff = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=errlog, creationflags=NOWIN)
-            idx = 0
+            tl = timeline_mod.Timeline.build(sents, timings, th_list, look_list, kinds, speakers,
+                                             theme if theme in THEMES else "day")
             try:
                 for i in range(n):
                     now = i / fps
-                    while idx + 1 < len(timings) and now >= timings[idx + 1][0] - .05: idx += 1
-                    text = ""; kind = "n"; spk = 0; theme_now = th_list[0] if th_list else (theme if theme in THEMES else "day"); fade = 0
-                    if sents and timings:
-                        s0, s1 = timings[idx]
-                        theme_now = th_list[idx]
-                        if s0 - .05 <= now <= s1 + .25: text = sents[idx]; kind = kinds[idx]
-                        spk = speakers[idx]
-                        if idx > 0 and th_list[idx] != th_list[idx - 1] and 0 <= now - s0 < .3: fade = 1 - (now - s0) / .3
-                    ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]), theme_now, text, kind, fade, spk).tobytes())
+                    m = tl.at(now)
+                    ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]), m.theme, m.text, m.kind, m.fade, m.speaker, m.look).tobytes())
                     if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")
                 ff.stdin.close()
             except (BrokenPipeError, OSError):
@@ -524,11 +525,12 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-def preview(text, theme="auto", pose="normal", size=(360, 640), style=None, title="", sub="", captions=True, cap_scale=1.0, speaker=0):
+def preview(text, theme="auto", pose="normal", size=(360, 640), style=None, title="", sub="", captions=True, cap_scale=1.0, speaker=0, look=None):
     """One still frame to check how a scene looks (fast)."""
     th = theme if theme in THEMES else pick_theme(text or "", "day")
     R = make_renderer(size[0], size[1], title, sub, captions, style, cap_scale)
-    return R.frame(40, 1.3, .7, True, th, text or "", POSES.get(pose, "n"), 0, speaker)
+    return R.frame(40, 1.3, .7, True, th, text or "", POSES.get(pose, "n"), 0, speaker,
+                   scene_mod.from_scene(look, th) if look else None)
 
 if __name__ == "__main__":
     import argparse

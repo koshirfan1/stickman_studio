@@ -11,6 +11,7 @@ import random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+from core import scene as scn
 from core.engine import Renderer, THEMES, load_font
 
 
@@ -279,8 +280,10 @@ def _blob(base, box, color, blur):
     return Image.alpha_composite(base.convert("RGBA"), lay.filter(ImageFilter.GaussianBlur(blur))).convert("RGB")
 
 
-def paint_background(W, H, theme):
-    """A warm market square (hills, big tree, stalls, wall, fountain, tiled floor), tinted per theme."""
+def paint_bazaar(W, H, look):
+    """The bazaar: a warm market square (hills, big tree, stalls, wall, fountain, tiled floor). Returns the raw picture
+    (no time/weather grading) and a function that adds the lamps over the stalls at night."""
+    night = look.time == "night"
     BW, BH = int(W * 1.08), int(H * 1.04)
     rnd = random.Random(11)
     X = lambda f: f * BW
@@ -289,7 +292,7 @@ def paint_background(W, H, theme):
     img.paste(_gradient(BW, int(Y(.62)), (118, 174, 206), (246, 214, 162)), (0, 0))
     d = ImageDraw.Draw(img)
 
-    if theme != "night":  # sun and clouds
+    if not night:  # sun and clouds
         img = _blob(img, [X(.12), Y(.05), X(.34), Y(.05) + X(.22)], (255, 232, 160, 235), BW * .012)
         lay = Image.new("RGBA", img.size, (0, 0, 0, 0)); ld = ImageDraw.Draw(lay)
         for cxf, cyf in ((.62, .09), (.30, .17), (.86, .13)):
@@ -371,35 +374,73 @@ def paint_background(W, H, theme):
     d.ellipse([fx - X(.17), fy - Y(.012), fx + X(.17), fy + Y(.03)], fill=(120, 176, 190, 255))
     img = img.convert("RGB")
 
-    # theme tint
-    a = np.asarray(img).astype(np.float32)
-    if theme == "night":
-        a = a * np.array([.34, .40, .62]) + np.array([8, 10, 26])
-    elif theme == "rain":
-        g = a.mean(axis=2, keepdims=True)
-        a = (a * .45 + g * .55) * .82 + np.array([34, 38, 44])
-    else:
-        a = a * np.array([1.02, .99, .93])
-    # soft vignette
-    yy, xx = np.mgrid[0:BH, 0:BW].astype(np.float32)
-    v = 1 - .22 * (((xx - BW / 2) / (BW / 2)) ** 2 + ((yy - BH / 2) / (BH / 2)) ** 2) / 2
-    a = a * v[:, :, None]
-    img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(max(.8, BW / 900)))
+    stall_x = [X(-.02) + n * (stall_w + X(.005)) + stall_w / 2 for n in range(4)]
 
-    if theme == "night":
+    def lights(img, look):
+        if look.time != "night":
+            return img
         d = ImageDraw.Draw(img)
         for _ in range(70):
             sx, sy, ss_ = rnd.uniform(0, BW), rnd.uniform(0, Y(.28)), rnd.choice((2, 2, 3))
             d.ellipse([sx, sy, sx + ss_, sy + ss_], fill=(250, 250, 235))
         img = _blob(img, [X(.12), Y(.06), X(.12) + X(.15), Y(.06) + X(.15)], (240, 238, 210, 255), BW * .004)
-        for n in range(4):  # warm lamps over the stalls
-            lx = X(-.02) + n * (stall_w + X(.005)) + stall_w / 2
+        for lx in stall_x:  # warm lamps over the stalls
             img = _blob(img, [lx - X(.05), Y(.44), lx + X(.05), Y(.44) + X(.1)], (255, 214, 120, 140), BW * .02)
+        return img
+    return img.convert("RGB"), lights
+
+
+def grade(img, look):
+    """Time of day and weather, the same for every location: colour cast, soft vignette, slight blur.
+    (day, clear), (night, clear) and (day, rain) are exactly what the old 'theme' tints produced."""
+    BW, BH = img.size
+    a = np.asarray(img).astype(np.float32)
+    if look.time == "night":
+        a = a * np.array([.34, .40, .62]) + np.array([8, 10, 26])
+    elif look.weather == "rain":
+        g = a.mean(axis=2, keepdims=True)
+        a = (a * .45 + g * .55) * .82 + np.array([34, 38, 44])
+    elif look.time == "morning":
+        a = a * np.array([.97, 1.0, 1.04]) + np.array([6, 9, 14])
+    elif look.time == "evening":
+        a = a * np.array([1.10, .91, .76])
+    else:
+        a = a * np.array([1.02, .99, .93])
+    if look.weather == "rain" and look.time in ("night", "morning", "evening"):
+        g = a.mean(axis=2, keepdims=True)
+        a = (a * .6 + g * .4) * .92 + np.array([6, 7, 8])
+    elif look.weather == "fog":
+        g = a.mean(axis=2, keepdims=True)
+        a = (a * .5 + g * .5) * .72 + np.array([62, 64, 68]) * (.5 if look.time == "night" else 1.0)
+    elif look.weather == "cloudy":
+        g = a.mean(axis=2, keepdims=True)
+        a = (a * .68 + g * .32) * .9 + np.array([10, 11, 13])
+    yy, xx = np.mgrid[0:BH, 0:BW].astype(np.float32)
+    v = 1 - .22 * (((xx - BW / 2) / (BW / 2)) ** 2 + ((yy - BH / 2) / (BH / 2)) ** 2) / 2
+    a = a * v[:, :, None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(max(.8, BW / 900)))
+
+
+def paint_location(W, H, look):
+    """Layer 1: the picture behind everything. painter -> grade (time, weather) -> lights -> paper grain."""
+    img, lights = scn.painter_for(look.location)(W, H, look)
+    img = grade(img, look)
+    if lights:
+        img = lights(img, look)
+    BW, BH = img.size
     # paper grain baked into the background
     rng = np.random.RandomState(3)
     g = rng.normal(0, 5.5, (BH, BW, 1)).astype(np.float32)
     arr = np.asarray(img).astype(np.float32) + g
     return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+
+
+def paint_background(W, H, theme):
+    """Old entry point: the picture an old 'theme' project always had."""
+    return paint_location(W, H, scn.from_theme(theme if theme in THEMES else "day"))
+
+
+scn.register_location("bazaar", paint_bazaar, fallback=True)
 
 
 # ------------------------------------------------------------------ renderer
@@ -409,7 +450,13 @@ SHADOW_ALPHA = {"day": .32, "rain": .14, "night": .20}
 
 
 class StorybookRenderer(Renderer):
-    """Same frame() contract as Renderer, with the storybook look and a speaker argument."""
+    """Same frame() contract as Renderer, with the storybook look and a speaker argument.
+
+    A frame is built from layers, back to front:
+      1 background (location painter, graded for time and weather)   2 props (none drawn yet)
+      3 characters with their shadows                                4 weather effects
+      5 paper grain                                                  6 title and captions, then the scene fade
+    """
 
     def __init__(self, W, H, title, sub, captions, style=None, cap_scale=1.0):
         super().__init__(W, H, title, sub, captions, style, cap_scale)
@@ -420,10 +467,13 @@ class StorybookRenderer(Renderer):
         g = Image.fromarray(np.clip(rng.normal(118, 34, (H, W)), 0, 255).astype(np.uint8), "L")
         self.grain = Image.merge("RGBA", (g, g, g, Image.new("L", (W, H), 16)))
 
-    def bg(self, theme):
-        if theme not in self._bg:
-            self._bg[theme] = paint_background(self.W, self.H, theme if theme in THEMES else "day")
-        return self._bg[theme]
+    def bg(self, look):
+        look = scn.Look(*look) if not isinstance(look, str) else scn.from_theme(look if look in THEMES else "day")
+        if look not in self._bg:
+            if len(self._bg) >= 12:   # a long video with many looks must not keep every picture in memory
+                self._bg.pop(next(iter(self._bg)))
+            self._bg[look] = paint_location(self.W, self.H, look)
+        return self._bg[look]
 
     def _static_char(self, k, ps, i, blink):
         ph_i = (i % 72) // 3
@@ -434,16 +484,19 @@ class StorybookRenderer(Renderer):
             self._cache[key] = draw_char(CAST[k], ps, i, 0, False, "n", blink, 2 * math.pi * ph_i / 24 + k * 1.3)
         return self._cache[key]
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0):
-        W, H = self.W, self.H
-        theme = theme if theme in THEMES else "day"
-        bg = self.bg(theme)
+    # ---- layers
+    def layer_background(self, look, now):
+        bg = self.bg(look)
         bw_, bh_ = bg.size
-        ox = int(clamp01(.5 + .5 * math.sin(now * .25)) * (bw_ - W))
-        oy = int(clamp01(.5 + .5 * math.sin(now * .17 + 1)) * (bh_ - H))
-        img = bg.crop((ox, oy, ox + W, oy + H))
-        speaker = max(0, min(len(CAST) - 1, int(speaker or 0)))
+        ox = int(clamp01(.5 + .5 * math.sin(now * .25)) * (bw_ - self.W))
+        oy = int(clamp01(.5 + .5 * math.sin(now * .17 + 1)) * (bh_ - self.H))
+        return bg.crop((ox, oy, ox + self.W, oy + self.H))
 
+    def layer_props(self, img, look, now):
+        return img   # P1 draws props here (behind the characters)
+
+    def layer_characters(self, img, look, i, e, talk, kind, speaker):
+        W, H = self.W, self.H
         items = []
         for k, sp in enumerate(CAST):
             want = 1.0 if (k == speaker and k > 0) else 0.0
@@ -460,21 +513,26 @@ class StorybookRenderer(Renderer):
             items.append((y, x, ci, ps))
         items.sort(key=lambda t: t[0])
 
-        sa = SHADOW_ALPHA[theme]
+        sa = scn.shadow_alpha(look)
         for y, x, ci, ps in items:                      # shadows first, so they lie under every character
             feet = int(GY * ps)
             sh, gout = make_shadow(ci, feet, sa)
             img.paste(Image.new("RGB", sh.size, (52, 32, 24)), (int(x - ci.width / 2), int(y - gout)), sh)
         for y, x, ci, ps in items:
             img.paste(ci, (int(x - ci.width / 2), int(y - GY * ps)), ci)
+        return img
 
-        d = ImageDraw.Draw(img)
-        r = self.r
-        if theme == "rain":
+    def layer_weather(self, img, look):
+        if look.weather == "rain":
+            d = ImageDraw.Draw(img)
+            r = self.r
             for dr in self.drops:
-                dr[1] = (dr[1] + r(38)) % H; dr[0] = (dr[0] - r(8)) % W
+                dr[1] = (dr[1] + r(38)) % self.H; dr[0] = (dr[0] - r(8)) % self.W
                 d.line([dr[0], dr[1], dr[0] - r(8), dr[1] + r(dr[2])], fill=(205, 218, 236), width=2)
-        img.paste(self.grain, (0, 0), self.grain)
+        return img
+
+    def layer_text(self, img, text):
+        W, H, r = self.W, self.H, self.r
         d = ImageDraw.Draw(img)
         if self.title:
             d.text((W // 2, int(H * .12)), self.title, font=self.Ft, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(60, 36, 24))
@@ -484,8 +542,21 @@ class StorybookRenderer(Renderer):
             y = int(H * (.31 if self.vertical else .80))
             for ln in self.wrap(d, text, self.Fc, W - r(160)):
                 d.text((W // 2, y), ln, font=self.Fc, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(40, 24, 16)); y += r(75)
+        return img
+
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None):
+        """`look` (a scene.Look) wins over the old `theme` when given."""
+        theme = theme if theme in THEMES else "day"
+        look = scn.Look(*look) if look else scn.from_theme(theme)
+        speaker = max(0, min(len(CAST) - 1, int(speaker or 0)))
+        img = self.layer_background(look, now)
+        img = self.layer_props(img, look, now)
+        img = self.layer_characters(img, look, i, e, talk, kind, speaker)
+        img = self.layer_weather(img, look)
+        img.paste(self.grain, (0, 0), self.grain)
+        img = self.layer_text(img, text)
         if fade > 0:
-            img = Image.blend(img, Image.new("RGB", (W, H), (0, 0, 0)), min(1, fade))
+            img = Image.blend(img, Image.new("RGB", (self.W, self.H), (0, 0, 0)), min(1, fade))
         return img
 
 

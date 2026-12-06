@@ -312,7 +312,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual([s["speaker"] for s in scenes], [0, 1, 2])
         self.assertEqual(scenes[0]["theme"], "rain")
         self.assertEqual(scenes[1]["pose"], "question")
-        self.assertTrue(all(set(s) == {"text", "theme", "pose", "speaker"} for s in scenes))
+        self.assertTrue(all(set(s) == {"text", "theme", "pose", "speaker", "location", "time", "weather"} for s in scenes))
 
     def test_cli_offline(self):
         p = os.path.join(self.tmp.name, "s.txt")

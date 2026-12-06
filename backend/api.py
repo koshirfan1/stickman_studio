@@ -449,7 +449,8 @@ def preview_route():
     captions = bool(data.get("captions", True))
     cap_scale = float(data.get("cap_scale", 1.0))
     try:
-        img = render_preview(text, theme, pose, size, style, title, sub, captions, cap_scale, speaker=speaker)
+        look = data.get("look") if isinstance(data.get("look"), dict) else None   # location / time / weather
+        img = render_preview(text, theme, pose, size, style, title, sub, captions, cap_scale, speaker=speaker, look=look)
         buf = io.BytesIO()
         img.save(buf, format="PNG")
         b64 = base64.b64encode(buf.getvalue()).decode("ascii")
