@@ -1,0 +1,38 @@
+{
+  "id": "khala",
+  "kind": "character",
+  "names": [
+    "khala",
+    "khala rukhsana",
+    "rukhsana",
+    "aunty",
+    "auntie",
+    "خالہ"
+  ],
+  "tags": [
+    "storybook",
+    "cast"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "engine_index": 2,
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "emotions": [
+      "neutral",
+      "happy",
+      "sad",
+      "angry",
+      "surprised",
+      "scared",
+      "thinking",
+      "shy"
+    ]
+  },
+  "source": "procedural",
+  "origin": "builtin",
+  "description": "Khala Rukhsana: woman with a pink dupatta"
+}

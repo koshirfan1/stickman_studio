@@ -196,4 +196,4 @@ def parse_script_text(text, language="", title=""):
 def _norm_exact(name):
     """True when the prefix is really a character name/alias (rejects fuzzy matches like 'Note' -> 'gulu')."""
     n = vocab._norm(name)
-    return any(n == a or n == cid for cid, al in vocab.CAST.items() for a in al + [cid])
+    return any(n == a or n == cid for cid, al in vocab.CAST.items() for a in al + [cid])   # exact only, no fuzzy

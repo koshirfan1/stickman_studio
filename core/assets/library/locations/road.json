@@ -4,10 +4,14 @@
   "names": [
     "road",
     "highway",
-    "sadak"
+    "sadak",
+    "rasta",
+    "سڑک",
+    "راستہ"
   ],
   "tags": [
     "outdoor",
+    "road",
     "travel"
   ],
   "anchor": "bottom-center",
@@ -16,7 +20,19 @@
     300
   ],
   "params": {
-    "source": "procedural"
+    "times": [
+      "morning",
+      "day",
+      "evening",
+      "night"
+    ],
+    "weathers": [
+      "clear",
+      "cloudy",
+      "rain",
+      "fog"
+    ]
   },
+  "source": "procedural",
   "origin": "builtin"
 }

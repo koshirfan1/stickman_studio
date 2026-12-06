@@ -1,69 +1,36 @@
-"""Project folder + step runner. Every step reads/writes its own JSON file and is cached by an input hash.
+"""Step runner for a project folder (the layout and bookkeeping live in core/project/format.py).
 
-my_video/
-  brief.json     what the person asked for         (written by init_project)
+  brief.json     what the person asked for         (init_project)
   script.json    lines + speaker                   (step "script")
   analysis.json  cast, locations, mood             (step "shots")
   shots.json     the shot plan                     (step "shots")
   review.json    problems found                    (step "review")
-  project.json   step status + input hashes
+  out/video.mp4  the render                        (render(), on request)
 
 A step only re-runs when its inputs changed (or force=True), so editing shots.json by hand is never overwritten,
 and editing script.json re-plans the shots but does not re-write the script.
 """
-import hashlib
-import json
 import os
-import time
 
-from core import ai
 from core.agents import SCHEMA_VERSION, director, llm, offline, reviewer, schemas, script_writer, vocab
+from core.project import format as fmt
 
 STEPS = ("script", "shots", "review")
 OUTPUTS = {"script": ("script.json",), "shots": ("analysis.json", "shots.json"), "review": ("review.json",)}
 
-
-# ---------------------------------------------------------------- files
-def _path(project_dir, name):
-    return os.path.join(project_dir, name)
-
-
-def read(project_dir, name, default=None):
-    try:
-        with open(_path(project_dir, name), encoding="utf-8") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return default
-
-
-def _write(project_dir, name, obj):
-    os.makedirs(project_dir, exist_ok=True)
-    tmp = _path(project_dir, name) + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(obj, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, _path(project_dir, name))   # a crash never leaves a half-written file
-
-
-def _hash(*objs):
-    return hashlib.sha1(json.dumps(objs, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
+read = fmt.read_json
+_write = fmt.write_json
+_hash = fmt.input_hash
+_path = fmt._path
 
 
 # ---------------------------------------------------------------- brief
 def init_project(project_dir, topic="", script="", language="English (UK)", style="Storytelling",
                  minutes=1.0, notes="", use_ai=True):
-    """Create/overwrite brief.json. Give `topic` (AI writes the script) or `script` (your own text)."""
-    topic, script = str(topic or "").strip(), str(script or "").strip()
-    if not topic and not script:
-        raise ValueError("Give a topic or your own script.")
-    minutes = float(minutes)
-    if not 0.2 <= minutes <= 30:
-        raise ValueError("Length must be between 0.2 and 30 minutes.")
-    brief = {"schema_version": SCHEMA_VERSION, "topic": topic, "script": script, "language": str(language),
-             "style": str(style), "minutes": minutes, "notes": str(notes or "").strip(), "use_ai": bool(use_ai)}
-    _write(project_dir, "brief.json", brief)
-    if read(project_dir, "project.json") is None:
-        _write(project_dir, "project.json", {"schema_version": SCHEMA_VERSION, "steps": {}})
-    return brief
+    """Create/update brief.json. Give `topic` (AI writes the script) or `script` (your own text).
+    An existing project keeps its step status, so only steps whose inputs changed will re-run."""
+    return fmt.init_project(project_dir, topic=topic, script=script, language=language, style=style,
+                            minutes=minutes, notes=notes, use_ai=use_ai)
 
 
 # ---------------------------------------------------------------- steps
@@ -84,15 +51,23 @@ def _inputs(project_dir, step):
     return brief, _hash(script["lines"], shots["shots"])
 
 
+def _outputs_exist(project_dir, step):
+    return all(os.path.exists(_path(project_dir, f)) for f in OUTPUTS[step])
+
+
+def _done(project_dir, step, h, source, warnings=None):
+    fmt.mark_step_done(project_dir, step, h, source, warnings)
+    if step == "shots":   # the shots step also produces analysis.json
+        fmt.mark_step_done(project_dir, "analysis", h, source, warnings)
+
+
 def run_step(project_dir, step, cfg=None, force=False, ask_fn=None):
     """Run one step. Returns {"step", "status": "done"|"cached", "source", "warnings": [...]}."""
     if step not in STEPS:
         raise ValueError(f"Unknown step '{step}'. Steps: {', '.join(STEPS)}")
     brief, h = _inputs(project_dir, step)
-    state = read(project_dir, "project.json", {"schema_version": SCHEMA_VERSION, "steps": {}})
-    info = state["steps"].get(step, {})
-    if (not force and info.get("hash") == h
-            and all(os.path.exists(_path(project_dir, f)) for f in OUTPUTS[step])):
+    info = fmt.get_step_status(project_dir, step)
+    if not force and info.get("hash") == h and _outputs_exist(project_dir, step):
         return {"step": step, "status": "cached", "source": info.get("source", ""), "warnings": info.get("warnings", [])}
 
     warnings = []
@@ -109,8 +84,7 @@ def run_step(project_dir, step, cfg=None, force=False, ask_fn=None):
         _write(project_dir, "review.json", dict(rep, schema_version=SCHEMA_VERSION))
         source = "rules"
         warnings = [f"{i['where']}: {i['message']}" for i in rep["issues"]]
-    state["steps"][step] = {"hash": h, "source": source, "warnings": warnings, "at": int(time.time())}
-    _write(project_dir, "project.json", state)
+    _done(project_dir, step, h, source, warnings)
     return {"step": step, "status": "done", "source": source, "warnings": warnings}
 
 
@@ -130,14 +104,78 @@ def _do_shots(brief, script, cfg, ask_fn):
             out = director.plan(cfg, script, ask_fn=ask_fn)
             return "ai", out, ["repaired: " + r for r in out.get("repairs", [])]
         except Exception as e:   # the offline planner keeps the pipeline alive whatever went wrong
-            out = offline.plan(script)
-            return "offline", out, [f"AI planning failed ({e}); the offline planner was used."]
+            return "offline", offline.plan(script), [f"AI planning failed ({e}); the offline planner was used."]
     return "offline", offline.plan(script), []
 
 
 def run_all(project_dir, cfg=None, force=False, ask_fn=None):
     """Script -> shots -> review. Returns {step: result}."""
     return {s: run_step(project_dir, s, cfg=cfg, force=force, ask_fn=ask_fn) for s in STEPS}
+
+
+# ---------------------------------------------------------------- status + hand edits (used by the UI)
+def status(project_dir):
+    """{step: {"state": missing|blocked|stale|fresh, "source", "warnings"}}.
+
+    fresh = outputs exist and were made from the current inputs; stale = an input changed since (a person edited the
+    script, the brief...); blocked = the step before it has not run; missing = never run.
+    """
+    out = {}
+    for step in STEPS:
+        info = fmt.get_step_status(project_dir, step)
+        try:
+            h = _inputs(project_dir, step)[1]
+            if not _outputs_exist(project_dir, step):
+                st = "missing"
+            else:
+                st = "fresh" if info.get("hash") == h else "stale"
+        except RuntimeError:
+            st = "blocked" if not _outputs_exist(project_dir, step) else "stale"
+        out[step] = {"state": st, "source": info.get("source", ""), "warnings": info.get("warnings", [])}
+    return out
+
+
+def save_script(project_dir, data):
+    """A person edited the script. Validated like AI output; the shots become 'stale' (re-planned on request)."""
+    repairs = []
+    old = read(project_dir, "script.json") or {}
+    data = dict(data or {})
+    for k in ("language", "title", "subtitle", "description", "hashtags"):
+        data.setdefault(k, old.get(k, ""))
+    script = schemas.normalize_script(data, repairs)
+    _write(project_dir, "script.json", script)
+    _done(project_dir, "script", _inputs(project_dir, "script")[1], "edited")
+    return script, repairs
+
+
+def save_shots(project_dir, data):
+    """A person edited the shot plan. Validated against the script (unknown ids repaired, every line still covered)."""
+    script = read(project_dir, "script.json")
+    if script is None:
+        raise RuntimeError("No script.json yet: run the 'script' step first.")
+    repairs = []
+    out = schemas.normalize_shots(data, script, repairs)
+    _write(project_dir, "analysis.json", dict(out["analysis"], source="edited"))
+    _write(project_dir, "shots.json", dict(out["shots"], source="edited"))
+    _done(project_dir, "shots", _inputs(project_dir, "shots")[1], "edited")
+    return out["shots"], repairs
+
+
+def adopt_existing(project_dir, source="adopted"):
+    """Mark script + shots as up to date with their current inputs.
+
+    For files that were created outside the steps (a migrated .stk): without this they would look 'stale' and the
+    first 'Run all' would overwrite them with a fresh plan.
+    """
+    for step in ("script", "shots"):
+        _done(project_dir, step, _inputs(project_dir, step)[1], source)
+
+
+def import_stk(stk_path, target_dir=None):
+    """Legacy .stk file -> v2 project folder, with its script and shots kept exactly as converted. Returns the folder."""
+    folder = fmt.migrate_stk_file(stk_path, target_dir)
+    adopt_existing(folder, "migrated")
+    return folder
 
 
 # ---------------------------------------------------------------- bridge to today's renderer
@@ -153,13 +191,22 @@ def to_engine_scenes(script, shots_doc):
     order = list(vocab.CAST)
     scenes = []
     for ln in script["lines"]:
-        sh = by_shot[ln["id"]]
+        sh = by_shot.get(ln["id"])
+        if sh is None:
+            raise RuntimeError("The shot plan does not match the script any more (a line has no shot). "
+                               "Run the 'shots' step again.")
         scenes.append({"text": ln["text"], "theme": vocab.to_engine_theme(sh["time"], sh["weather"]),
                        "pose": vocab.to_engine_pose(sh["emotion"]), "speaker": order.index(ln["speaker"])})
     return scenes
 
 
 # ---------------------------------------------------------------- render (the expensive step, run on request)
+def render_info(project_dir):
+    """The last render {"out", "message", ...} if its file still exists, else None."""
+    info = fmt.get_step_status(project_dir, "render")
+    return info if info.get("out") and os.path.exists(info["out"]) else None
+
+
 def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280), fps=30, look="storybook",
            captions=True, music=None, progress=None, tts_cfg=None, force=False):
     """script.json + shots.json -> MP4 through the existing engine. Cached: nothing is re-rendered if nothing changed.
@@ -174,9 +221,9 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
         duration = max(6.0, round(sum(len(sc["text"].split()) for sc in scenes) / 2.5, 1))
     out = os.path.abspath(out or os.path.join(project_dir, "out", "video.mp4"))
     size = (int(size[0]), int(size[1]))
-    h = _hash(scenes, script.get("title"), script.get("subtitle"), [voice, float(duration), size, int(fps), look, bool(captions), music])
-    state = read(project_dir, "project.json", {"schema_version": SCHEMA_VERSION, "steps": {}})
-    last = state.get("render", {})
+    h = _hash(scenes, script.get("title"), script.get("subtitle"),
+              [voice, float(duration), size, int(fps), look, bool(captions), music])
+    last = fmt.get_step_status(project_dir, "render")
     if not force and last.get("hash") == h and last.get("out") == out and os.path.exists(out):
         return {"status": "cached", "output": out, "message": last.get("message", "")}
     from core import engine   # imported here: numpy/Pillow/ffmpeg are only needed for rendering, not for planning
@@ -184,6 +231,5 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
         script="", out=out, duration=float(duration), audio=None, voice=voice, theme="auto", size=size, fps=int(fps),
         title=script.get("title", ""), sub=script.get("subtitle", ""), captions=bool(captions), progress=progress,
         scenes=scenes, style={"look": look}, music=music, tts_cfg=tts_cfg, use_whisper=False)
-    state["render"] = {"hash": h, "out": path, "message": msg, "at": int(time.time())}
-    _write(project_dir, "project.json", state)
+    fmt.mark_step_done(project_dir, "render", h, "engine", extra={"out": path, "message": msg})
     return {"status": "done", "output": path, "message": msg}

@@ -1,0 +1,39 @@
+{
+  "id": "gulu",
+  "kind": "character",
+  "names": [
+    "gulu",
+    "boy",
+    "bacha",
+    "bachcha",
+    "child",
+    "گلو",
+    "بچہ"
+  ],
+  "tags": [
+    "storybook",
+    "cast"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "engine_index": 1,
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "emotions": [
+      "neutral",
+      "happy",
+      "sad",
+      "angry",
+      "surprised",
+      "scared",
+      "thinking",
+      "shy"
+    ]
+  },
+  "source": "procedural",
+  "origin": "builtin",
+  "description": "Gulu: small boy with a green cap"
+}

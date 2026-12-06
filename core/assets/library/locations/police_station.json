@@ -1,0 +1,34 @@
+{
+  "id": "police_station",
+  "kind": "location",
+  "names": [
+    "police station",
+    "thana",
+    "تھانہ"
+  ],
+  "tags": [
+    "indoor",
+    "authority"
+  ],
+  "anchor": "bottom-center",
+  "size": [
+    500,
+    300
+  ],
+  "params": {
+    "times": [
+      "morning",
+      "day",
+      "evening",
+      "night"
+    ],
+    "weathers": [
+      "clear",
+      "cloudy",
+      "rain",
+      "fog"
+    ]
+  },
+  "source": "procedural",
+  "origin": "builtin"
+}

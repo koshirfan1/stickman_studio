@@ -3,10 +3,12 @@
   "kind": "location",
   "names": [
     "hospital",
-    "clinic"
+    "clinic",
+    "aspatal",
+    "ہسپتال"
   ],
   "tags": [
-    "outdoor",
+    "indoor",
     "medical"
   ],
   "anchor": "bottom-center",
@@ -15,7 +17,19 @@
     300
   ],
   "params": {
-    "source": "procedural"
+    "times": [
+      "morning",
+      "day",
+      "evening",
+      "night"
+    ],
+    "weathers": [
+      "clear",
+      "cloudy",
+      "rain",
+      "fog"
+    ]
   },
+  "source": "procedural",
   "origin": "builtin"
 }

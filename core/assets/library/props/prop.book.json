@@ -1,0 +1,30 @@
+{
+  "id": "prop.book",
+  "kind": "prop",
+  "names": [
+    "book",
+    "kitab",
+    "kitaab",
+    "kitabein",
+    "کتاب"
+  ],
+  "tags": [
+    "education",
+    "indoor"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "season": [
+      "green",
+      "autumn",
+      "bare"
+    ]
+  },
+  "source": "procedural",
+  "origin": "builtin"
+}

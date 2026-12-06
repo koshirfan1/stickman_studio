@@ -1,30 +1,23 @@
 """Stickman Studio v2 - Asset Registry.
 
-Loads asset manifests from the library folder, indexes them by id/kind/tags/names,
-and provides fuzzy search (English + Roman Urdu + Urdu script aliases).
+Loads every manifest from core/assets/library/<kind-folder>/<id>.json, indexes them, and resolves names
+(English + Roman Urdu + Urdu script) to ids. This is the single source of truth for which cast / locations / props
+exist: the agents' vocabulary (core/agents/vocab.py) is built from it.
 
-KIND_DIR_MAP: Maps singular kind names to actual library directory names.
-Some directories use plural forms (e.g., "locations" for kind "location").
+A broken manifest never disappears silently: it is skipped AND listed in `registry.errors` (the tests require that
+the shipped library has none).
 """
-KIND_DIR_MAP = {
-import difflib
 import json
 import os
-import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
-from core.assets.manifest import (
-    VALID_KINDS,
-    validate_manifest,
-)
+from core.assets import matching
+from core.assets.manifest import VALID_KINDS, validate_manifest
 
 LIBRARY_ROOT = os.path.join(os.path.dirname(__file__), "library")
 
-
-def _norm(text: str) -> str:
-    """Normalize text for matching: lowercase, collapse whitespace."""
-    return re.sub(r"\s+", " ", str(text or "").strip().lower())
-
+# kind -> folder name inside the library (some folders are plural)
+KIND_DIR_MAP = {
     "character": "characters",
     "location": "locations",
     "prop": "props",
@@ -32,108 +25,110 @@ def _norm(text: str) -> str:
     "effect": "effects",
     "sfx": "sfx",
     "music": "music",
-class AssetRegistry:
-    """Central asset registry. Loads all asset manifests from the library folder
-    and indexes them for fast lookup by id, kind, tags, or name alias."""
+}
 
+
+class AssetRegistry:
     def __init__(self, library_root: Optional[str] = None):
         self.library_root = library_root or LIBRARY_ROOT
+        self.errors: List[str] = []
         self._by_id: Dict[str, Dict[str, Any]] = {}
         self._by_kind: Dict[str, List[Dict[str, Any]]] = {k: [] for k in VALID_KINDS}
-        self._name_index: List[Tuple[str, str]] = []
-        self._tag_index: Dict[str, List[str]] = {}
         self._loaded = False
 
-    def load(self) -> None:
-        """Load all asset manifests from the library folder."""
-        if self._loaded:
-            return
-        self._by_id = {}
+    # ---------------------------------------------------------------- loading
+    def load(self, force: bool = False) -> "AssetRegistry":
+        if self._loaded and not force:
+            return self
+        self.errors, self._by_id = [], {}
         self._by_kind = {k: [] for k in VALID_KINDS}
-        self._name_index = []
-        self._tag_index = {}
-
         if not os.path.isdir(self.library_root):
-            self._loaded = True
-            return
-
-        for kind in VALID_KINDS:
-            dir_name = KIND_DIR_MAP.get(kind, kind)
-            kind_dir = os.path.join(self.library_root, dir_name)
-            if not os.path.isdir(kind_dir):
-                continue
-            for fname in os.listdir(kind_dir):
-                if not fname.endswith(".json"):
-                    continue
-                fpath = os.path.join(kind_dir, fname)
-                try:
-                    with open(fpath, encoding="utf-8") as f:
-                        manifest = json.load(f)
-                except (json.JSONDecodeError, OSError):
-                    continue
-                errors = validate_manifest(manifest)
-                if errors:
-                    continue
-                aid = manifest["id"]
-                self._by_id[aid] = manifest
-                self._by_kind[manifest["kind"]].append(manifest)
-                for name in manifest.get("names", []):
-                    self._name_index.append((_norm(name), aid))
-                for tag in manifest.get("tags", []):
-                    self._tag_index.setdefault(_norm(tag), []).append(aid)
-
+            self.errors.append(f"library folder not found: {self.library_root}")
+        else:
+            for kind in VALID_KINDS:
+                kind_dir = os.path.join(self.library_root, KIND_DIR_MAP[kind])
+                if os.path.isdir(kind_dir):
+                    for fname in sorted(os.listdir(kind_dir)):
+                        if fname.endswith(".json"):
+                            self._load_one(kind, os.path.join(kind_dir, fname), fname)
+        for kind in VALID_KINDS:   # characters keep a fixed order: the renderer addresses them by engine_index
+            self._by_kind[kind].sort(key=lambda m: (m.get("params", {}).get("engine_index", 999), m["id"]))
         self._loaded = True
+        return self
 
-    def get(self, asset_id: str) -> Optional[Dict[str, Any]]:
-        """Get an asset manifest by exact id."""
+    def _load_one(self, kind: str, path: str, fname: str) -> None:
+        try:
+            with open(path, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (json.JSONDecodeError, OSError) as e:
+            self.errors.append(f"{fname}: cannot read ({e})")
+            return
+        errs = validate_manifest(manifest)
+        if not errs and manifest["kind"] != kind:
+            errs.append(f"kind '{manifest['kind']}' does not match its folder ({kind})")
+        if not errs and os.path.splitext(fname)[0] != manifest["id"]:
+            errs.append(f"file name must be '{manifest['id']}.json'")
+        if not errs and (kind, manifest["id"]) in {(m["kind"], m["id"]) for m in self._by_kind[kind]}:
+            errs.append(f"duplicate id '{manifest['id']}'")
+        if errs:
+            self.errors.extend(f"{fname}: {e}" for e in errs)
+            return
+        self._by_id[f"{kind}:{manifest['id']}"] = manifest
+        self._by_kind[kind].append(manifest)
+
+    def _ensure(self) -> None:
         if not self._loaded:
             self.load()
-        return self._by_id.get(asset_id)
+
+    # ---------------------------------------------------------------- lookup
+    def get(self, asset_id: str, kind: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """Manifest by exact id. Ids are only unique within a kind, so pass `kind` when it could be ambiguous."""
+        self._ensure()
+        if kind:
+            return self._by_id.get(f"{kind}:{asset_id}")
+        for k in VALID_KINDS:
+            if f"{k}:{asset_id}" in self._by_id:
+                return self._by_id[f"{k}:{asset_id}"]
+        return None
 
     def get_by_kind(self, kind: str) -> List[Dict[str, Any]]:
-        """Get all manifests of a given kind."""
-        if not self._loaded:
-            self.load()
+        self._ensure()
         return list(self._by_kind.get(kind, []))
 
-    def resolve(self, value: str, kind: Optional[str] = None) -> Optional[str]:
-        """Resolve a free-form value (id, alias, or near-match) to a valid asset id."""
-        if not self._loaded:
-            self.load()
-        v = _norm(value)
-        if not v:
-            return None
+    def ids(self, kind: str) -> List[str]:
+        return [m["id"] for m in self.get_by_kind(kind)]
 
-        # 1. Exact id match
-        if v in self._by_id:
-            return v
+    def table(self, kind: str) -> Dict[str, List[str]]:
+        """{id: [names]} for one kind, the shape core.assets.matching works on."""
+        return {m["id"]: list(m["names"]) for m in self.get_by_kind(kind)}
 
-        # 2. Exact name alias match
-        for norm_name, aid in self._name_index:
-            if norm_name == v:
-                return aid
+    def by_tag(self, tag: str, kind: Optional[str] = None) -> List[str]:
+        t = matching.norm(tag)
+        kinds = [kind] if kind else VALID_KINDS
+        return [m["id"] for k in kinds for m in self.get_by_kind(k) if t in [matching.norm(x) for x in m.get("tags", [])]]
 
-        # 3. Substring match on names
-        candidates = []
-        for norm_name, aid in self._name_index:
-            if v in norm_name or norm_name in v:
-                candidates.append(aid)
-        if candidates:
-            candidates = list(dict.fromkeys(candidates))
-            return candidates[0]
+    def resolve(self, value: str, kind: str) -> Optional[str]:
+        """Free-form value -> id of `kind` (exact id, exact name, then a close spelling), or None."""
+        return matching.resolve_in(self.table(kind), value)
 
-        # 4. Fuzzy match (difflib, cutoff 0.75)
-        all_names = list(dict.fromkeys(n for n, _ in self._name_index))
-        close = difflib.get_close_matches(v, all_names, n=1, cutoff=0.75)
-        if close:
-            for norm_name, aid in self._name_index:
-                if norm_name == close[0]:
-                    return aid
+    def find_in_text(self, kind: str, text: str, skip=()) -> List[str]:
+        return matching.find_in_text(self.table(kind), text, skip)
 
-        return None
-    def get(self, asset_id: str) -> Optional[Dict[str, Any]]:
-        """Get an asset manifest by exact id."""
-        if not self._loaded:
-            self.load()
-        return self._by_id.get(asset_id)
+    def name_conflicts(self, kind: str) -> Dict[str, List[str]]:
+        """Names owned by more than one asset of `kind` (they make resolve() ambiguous)."""
+        owners: Dict[str, List[str]] = {}
+        for m in self.get_by_kind(kind):
+            for n in m["names"]:
+                owners.setdefault(n, []).append(m["id"])
+        return {n: ids for n, ids in owners.items() if len(ids) > 1}
 
+
+_default: Optional[AssetRegistry] = None
+
+
+def default_registry() -> AssetRegistry:
+    """The shipped library, loaded once per process."""
+    global _default
+    if _default is None:
+        _default = AssetRegistry().load()
+    return _default

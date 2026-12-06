@@ -4,4 +4,4 @@ AI only ever returns JSON. Everything is validated and repaired here before it i
 and an offline keyword planner keeps the pipeline working when no AI is available.
 (Named `agents` because `core/ai.py` already exists as the provider layer.)
 """
-SCHEMA_VERSION = 1
+from core.project.format import SCHEMA_VERSION  # one schema version for the whole project folder  # noqa: F401

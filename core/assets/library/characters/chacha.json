@@ -1,0 +1,38 @@
+{
+  "id": "chacha",
+  "kind": "character",
+  "names": [
+    "chacha",
+    "chacha bilal",
+    "bilal",
+    "uncle",
+    "narrator",
+    "چچا"
+  ],
+  "tags": [
+    "storybook",
+    "cast"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "engine_index": 0,
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "emotions": [
+      "neutral",
+      "happy",
+      "sad",
+      "angry",
+      "surprised",
+      "scared",
+      "thinking",
+      "shy"
+    ]
+  },
+  "source": "procedural",
+  "origin": "builtin",
+  "description": "Chacha Bilal: older man with a topi and moustache, the narrator"
+}

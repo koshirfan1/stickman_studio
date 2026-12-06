@@ -1,0 +1,28 @@
+{
+  "id": "prop.bench",
+  "kind": "prop",
+  "names": [
+    "bench",
+    "bunch",
+    "بینچ"
+  ],
+  "tags": [
+    "outdoor",
+    "park"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "season": [
+      "green",
+      "autumn",
+      "bare"
+    ]
+  },
+  "source": "procedural",
+  "origin": "builtin"
+}

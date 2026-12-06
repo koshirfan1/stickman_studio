@@ -31,7 +31,8 @@
         "from": "../core",
         "to": "core",
         "filter": [
-          "**/*.py"
+          "**/*.py",
+          "**/*.json"
         ]
       },
       {

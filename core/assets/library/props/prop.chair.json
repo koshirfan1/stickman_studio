@@ -1,0 +1,28 @@
+{
+  "id": "prop.chair",
+  "kind": "prop",
+  "names": [
+    "chair",
+    "kursi",
+    "کرسی"
+  ],
+  "tags": [
+    "indoor",
+    "furniture"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "season": [
+      "green",
+      "autumn",
+      "bare"
+    ]
+  },
+  "source": "procedural",
+  "origin": "builtin"
+}

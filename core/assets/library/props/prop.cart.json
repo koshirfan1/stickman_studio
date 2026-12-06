@@ -1,0 +1,31 @@
+{
+  "id": "prop.cart",
+  "kind": "prop",
+  "names": [
+    "cart",
+    "rehri",
+    "thela",
+    "ریڑھی",
+    "ٹھیلہ"
+  ],
+  "tags": [
+    "outdoor",
+    "shopping",
+    "street"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "season": [
+      "green",
+      "autumn",
+      "bare"
+    ]
+  },
+  "source": "procedural",
+  "origin": "builtin"
+}

@@ -1,60 +1,39 @@
-"""The library vocabulary agents may use. Ids here must match what the renderer will support.
+"""The vocabulary agents may use.
 
-Right now it only lists what exists today (the 3 storybook characters, 5 starter locations, a few props).
-Adding a location/prop later = adding one entry here (names in English, Roman Urdu and Urdu script).
+Cast, locations and props come from the asset library (core/assets/library), so there is ONE list: add a manifest
+there and the agents can use it. What stays here are the language keywords that only agents need (how a sentence hints
+at a time of day, weather or feeling) and the camera/transition choices.
 """
-import difflib
-import re
+from core.assets import matching
+from core.assets.manifest import DEFAULT_LOCATION, DEFAULT_SPEAKER, EMOTIONS as _EMOTION_IDS, TIMES as _TIME_IDS, WEATHERS as _WEATHER_IDS
+from core.assets.registry import default_registry
 
-# id -> names/aliases (lowercase). Roman Urdu spellings vary, so several are listed.
-CAST = {
-    "chacha": ["chacha", "chacha bilal", "bilal", "uncle", "narrator", "چچا"],
-    "gulu": ["gulu", "boy", "bacha", "bachcha", "child", "گلو", "بچہ"],
-    "khala": ["khala", "khala rukhsana", "rukhsana", "aunty", "auntie", "خالہ"],
-}
-DEFAULT_SPEAKER = "chacha"
-CAST_INFO = {
-    "chacha": "Chacha Bilal: older man with a topi and moustache, the narrator",
-    "gulu": "Gulu: small boy with a green cap",
-    "khala": "Khala Rukhsana: woman with a pink dupatta",
-}
+_lib = default_registry()
+if _lib.errors:   # a broken or missing library must be loud: silently empty lists would make every plan wrong
+    raise RuntimeError("The asset library is missing or invalid:\n  " + "\n  ".join(_lib.errors))
 
-LOCATIONS = {
-    "street": ["street", "road", "gali", "sadak", "rasta", "highway", "lane", "گلی", "سڑک", "راستہ"],
-    "bazaar": ["bazaar", "bazar", "market", "dukaan", "dukan", "shop", "mandi", "بازار", "دکان", "منڈی"],
-    "home": ["home", "house", "ghar", "kitchen", "room", "kamra", "kamray", "drawing room", "گھر", "کمرہ", "باورچی خانہ"],
-    "school": ["school", "class", "classroom", "madrasa", "teacher", "سکول", "اسکول", "کلاس", "مدرسہ"],
-    "park": ["park", "garden", "bagh", "khet", "khait", "field", "باغ", "پارک", "کھیت"],
-}
-DEFAULT_LOCATION = "street"
-
-PROPS = {
-    "prop.tree": ["tree", "ped", "darakht", "neem", "peepal", "درخت", "پیڑ"],
-    "prop.rickshaw": ["rickshaw", "riksha", "rikshaw", "رکشہ"],
-    "prop.bench": ["bench", "bunch", "بینچ"],
-    "prop.lamp_post": ["lamp post", "streetlight", "street light", "khamba", "khambay", "کھمبا"],
-    "prop.table": ["table", "mez", "میز"],
-    "prop.chair": ["chair", "kursi", "کرسی"],
-    "prop.chai": ["chai", "tea", "چائے"],
-    "prop.cart": ["cart", "rehri", "thela", "ریڑھی", "ٹھیلہ"],
-    "prop.book": ["book", "kitab", "kitaab", "kitabein", "کتاب"],
-    "prop.blackboard": ["blackboard", "board", "تختہ"],
-}
+# ---- from the library (id -> names) -------------------------------------------------------------------------------
+CAST = _lib.table("character")          # order = engine speaker index (chacha 0, gulu 1, khala 2)
+CAST_INFO = {m["id"]: m.get("description", m["id"]) for m in _lib.get_by_kind("character")}
+LOCATIONS = _lib.table("location")
+PROPS = _lib.table("prop")
 MAX_PROPS_PER_SHOT = 4
+assert DEFAULT_LOCATION in LOCATIONS and DEFAULT_SPEAKER in CAST, "library must contain the default location and speaker"
 
-TIMES = {
+# ---- language keywords for the scene vocabulary (ids come from core.assets.manifest) -----------------------------------
+_TIME_WORDS = {
     "morning": ["morning", "subah", "sawera", "fajr", "صبح", "سویرا"],
     "day": ["day", "din", "dopahar", "afternoon", "noon", "دن", "دوپہر"],
     "evening": ["evening", "shaam", "sham", "sunset", "شام"],
     "night": ["night", "raat", "andhera", "midnight", "رات", "اندھیرا"],
 }
-WEATHERS = {
+_WEATHER_WORDS = {
     "rain": ["rain", "raining", "baarish", "barish", "barsat", "بارش", "برسات"],
     "fog": ["fog", "mist", "dhund", "دھند"],
     "cloudy": ["cloudy", "cloud", "badal", "badlon", "بادل"],
     "clear": [],
 }
-EMOTIONS = {
+_EMOTION_WORDS = {
     "happy": ["happy", "khush", "khushi", "maza", "mazay", "great", "خوش", "خوشی"],
     "sad": ["sad", "udaas", "udas", "dukh", "afsos", "roya", "rona", "اداس", "دکھ", "افسوس"],
     "angry": ["angry", "gussa", "ghussa", "غصہ"],
@@ -64,49 +43,26 @@ EMOTIONS = {
     "shy": ["shy", "sharm", "sharmeela", "شرم"],
     "neutral": [],
 }
-EMOTION_LIST = tuple(EMOTIONS)
-TIME_LIST = tuple(TIMES)
-WEATHER_LIST = tuple(WEATHERS)
+TIMES = {t: _TIME_WORDS[t] for t in _TIME_IDS}
+WEATHERS = {w: _WEATHER_WORDS[w] for w in _WEATHER_IDS}
+EMOTIONS = {e: _EMOTION_WORDS[e] for e in _EMOTION_IDS}
+EMOTION_LIST, TIME_LIST, WEATHER_LIST = tuple(EMOTIONS), tuple(TIMES), tuple(WEATHERS)
 CAMERA_SHOTS = ("wide", "medium", "close")
 CAMERA_MOVES = ("none", "slow_push", "pan_left", "pan_right")
 TRANSITIONS = ("cut", "fade", "slide")
 
 _KINDS = {"cast": CAST, "location": LOCATIONS, "prop": PROPS, "time": TIMES, "weather": WEATHERS, "emotion": EMOTIONS}
-
-
-def _norm(text):
-    return re.sub(r"\s+", " ", str(text or "").strip().lower())
-
-
-def _alias_re(alias):
-    return re.compile(r"(?<!\w)" + re.escape(alias) + r"(?!\w)")
+_norm = matching.norm   # kept for callers that used the old private helper
 
 
 def resolve(kind, value):
-    """Map a free-form value (an id, an alias, a slightly misspelt word) to a valid id, or None."""
-    table = _KINDS[kind]
-    v = _norm(value)
-    if not v:
-        return None
-    if v in table:
-        return v
-    for _id, aliases in table.items():
-        if v in aliases:
-            return _id
-    names = {a: _id for _id, al in table.items() for a in list(al) + [_id]}
-    close = difflib.get_close_matches(v, list(names), n=1, cutoff=.78)
-    return names[close[0]] if close else None
+    """Map a free-form value (an id, a name, a slightly misspelt word) to a valid id, or None."""
+    return matching.resolve_in(_KINDS[kind], value)
 
 
 def find_all(kind, text, skip=()):
     """Ids of `kind` mentioned in a sentence, in order of appearance (whole-word match)."""
-    t = _norm(text)
-    hits = []
-    for _id, aliases in _KINDS[kind].items():
-        pos = [m.start() for a in aliases if a not in skip for m in _alias_re(a).finditer(t)]
-        if pos:
-            hits.append((min(pos), _id))
-    return [i for _, i in sorted(hits)]
+    return matching.find_in_text(_KINDS[kind], text, skip)
 
 
 def to_engine_theme(time, weather):

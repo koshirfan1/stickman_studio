@@ -1,0 +1,32 @@
+{
+  "id": "prop.lamp_post",
+  "kind": "prop",
+  "names": [
+    "lamp post",
+    "streetlight",
+    "street light",
+    "khamba",
+    "khambay",
+    "کھمبا"
+  ],
+  "tags": [
+    "outdoor",
+    "street",
+    "light"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "season": [
+      "green",
+      "autumn",
+      "bare"
+    ]
+  },
+  "source": "procedural",
+  "origin": "builtin"
+}
