@@ -178,7 +178,7 @@ def local_only():
     host = request.host.rsplit(":", 1)[0].lower()
     if host not in ("127.0.0.1", "localhost") or request.headers.get("Origin"):
         return jsonify({"error": "Forbidden"}), 403
-    if request.method == "POST" and not request.is_json:
+    if request.method in ("POST", "PUT", "DELETE") and not request.is_json:
         return jsonify({"error": "Content-Type must be application/json"}), 415
 
 
@@ -543,6 +543,11 @@ def status(job_id):
         if not job:
             return jsonify({"error": "Job not found"}), 404
         return jsonify(dict(job)), 200
+
+
+from backend import studio  # noqa: E402  (v2 routes used by the redesigned frontend)
+
+studio.register(app, sys.modules[__name__])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,552 @@
+'use strict';
+/* The seven step screens. Each one is a function(root) that builds its DOM; they read and write S (core.js). */
+
+/* ---------------------------------------------------------------- shared pieces */
+function pageHead(title, lede, ...actions) {
+  return h('header', { class: 'page-head' },
+    h('div', {}, h('h1', {}, title), lede ? h('p', { class: 'lede' }, lede) : null),
+    h('div', { class: 'head-actions' }, actions));
+}
+
+function emptyState(title, body, ...actions) {
+  return h('div', { class: 'empty' }, h('h2', {}, title), h('p', {}, body), h('div', { class: 'row gap' }, actions));
+}
+
+const plannedTag = () => h('span', { class: 'soon', title: 'Saved in the plan. The video will show this once artwork for it exists.' }, 'planned');
+
+function field(label, control, { planned = false, hint = '', group = false } = {}) {
+  return h(group ? 'div' : 'label', { class: 'field', role: group ? 'group' : null, 'aria-label': group ? label : null },
+    h('span', { class: 'field-label' }, label, planned ? plannedTag() : null), control, hint ? h('span', { class: 'hint' }, hint) : null);
+}
+
+/* "Saved / Saving..." indicator */
+function saveBadge() {
+  const el = h('span', { class: 'save-badge', role: 'status' }, '');
+  el.set = (state) => {
+    el.dataset.state = state;
+    el.textContent = { idle: '', dirty: 'Unsaved changes', saving: 'Saving...', saved: 'All changes saved', error: 'Could not save' }[state] || '';
+  };
+  return el;
+}
+
+function chipGroup(options, value, onPick, { multi = false, locked = [] } = {}) {
+  const wrap = h('div', { class: 'chips' });
+  const paint = (val) => {
+    wrap.replaceChildren(...options.map((o) => {
+      const [id, label, extra] = o;
+      const on = multi ? val.includes(id) : val === id;
+      return h('button', { type: 'button', class: `chip${extra && extra.dashed ? ' dashed' : ''}`, 'aria-pressed': String(on), disabled: locked.includes(id),
+        title: (extra && extra.title) || null, onclick: () => {
+          if (multi) { const next = on ? val.filter((x) => x !== id) : [...val, id]; if (onPick(next) !== false) { val = next; paint(val); } }
+          else { val = id; onPick(id); paint(val); }
+        } }, label);
+    }));
+  };
+  paint(value);
+  return wrap;
+}
+
+async function putScript(lines, meta) {
+  const res = await call(`/v2/projects/${S.pid}/script`, 'PUT', { lines, ...meta });
+  setProject(res);
+  S.thumbsKey = '';
+  refreshAssets();
+  return res;
+}
+
+/* ---------------------------------------------------------------- 1. Brief */
+ST.brief = function brief(root) {
+  const b = S.p.brief;
+  const topic = h('textarea', { class: 'textarea', rows: 3, dir: 'auto', value: b.topic || '' });
+  const own = h('textarea', { class: 'textarea', rows: 7, dir: 'auto', value: b.script || '', placeholder: 'Optional. When this is filled, the AI does not write the script.' });
+  const lang = select(S.opts.languages.map((l) => [l, l]), b.language);
+  const style = select(S.opts.styles.map((x) => [x, x]), b.style);
+  const mins = h('input', { class: 'input', type: 'number', min: 0.5, max: 30, step: 0.5, value: b.minutes });
+  const notes = h('textarea', { class: 'textarea', rows: 2, dir: 'auto', value: b.notes || '', placeholder: 'For example: keep it funny, end with a question.' });
+  const save = h('button', { class: 'btn primary', type: 'button' }, 'Save brief');
+  save.onclick = () => busy(save, 'Saving...', async () => {
+    const was = stepState('script');
+    const p = await call(`/v2/projects/${S.pid}/brief`, 'PUT', { topic: topic.value, script: own.value, language: lang.value, style: style.value, minutes: Number(mins.value), notes: notes.value });
+    setProject(p);
+    toast(p.steps.script.status === 'stale' && was !== 'stale' ? 'Brief saved. The script no longer matches it.' : 'Brief saved.');
+  });
+  const make = S.mode === 'auto' ? h('button', { class: 'btn quiet', type: 'button', onclick: () => autoMake() }, 'Make video') : null;
+  root.append(h('div', { class: 'page narrow' },
+    pageHead('Brief', 'What the video is about. Changing it marks the script as out of date; nothing is rewritten until you ask.', make, save),
+    field('Topic or idea', topic),
+    field('Your own script', own, { hint: 'Start a line with Chacha:, Gulu: or Khala: to choose the speaker.' }),
+    h('div', { class: 'row gap' }, field('Language', lang), field('Style', style), field('Length, minutes', mins)),
+    field('Extra instructions', notes)));
+};
+
+/* ---------------------------------------------------------------- 2. Script */
+ST.script = function script(root) {
+  const p = S.p;
+  if (!p.script) {
+    const write = h('button', { class: 'btn primary', type: 'button', disabled: !aiReady() }, 'Write script with AI');
+    write.onclick = () => busy(write, 'Writing...', async () => { await runStep('script'); renderWork(); });
+    root.append(h('div', { class: 'page narrow' }, pageHead('Script'),
+      emptyState('The script is not written yet', aiReady()
+        ? `The AI will write about ${Math.round(p.brief.minutes * 150)} words from your topic: "${(p.brief.topic || '').slice(0, 90)}".`
+        : 'Writing a script needs an AI key. Add one in Settings, or put your own script in the Brief.',
+      write, h('button', { class: 'btn quiet', type: 'button', onclick: () => (aiReady() ? go('brief') : ST.openSettings()) }, aiReady() ? 'Edit the brief' : 'Open settings'))));
+    return;
+  }
+  let rows = p.script.lines.map((l) => ({ prev_id: l.id, text: l.text, speaker: l.speaker }));
+  const meta = { title: p.script.title || '', subtitle: p.script.subtitle || '' };
+  const badge = saveBadge();
+  const list = h('div', { class: 'lines' });
+  const foot = h('p', { class: 'muted small' });
+  let inflight = Promise.resolve();
+
+  const doSave = () => {
+    inflight = inflight.then(async () => {
+      const kept = rows.filter((r) => r.text.trim());
+      if (!kept.length) { badge.set('error'); toast('A script needs at least one line.', 'error'); return; }
+      badge.set('saving');
+      try {
+        const res = await putScript(kept.map((r) => ({ text: r.text, speaker: r.speaker, prev_id: r.prev_id })), meta);
+        kept.forEach((r, i) => { r.prev_id = res.script.lines[i] ? res.script.lines[i].id : null; });
+        badge.set(save.pending() ? 'dirty' : 'saved');
+      } catch (e) { badge.set('error'); toast(e.message, 'error'); }
+    });
+    return inflight;
+  };
+  const save = debounce(doSave, 800);
+  const touch = () => { badge.set('dirty'); save(); paintFoot(); };
+  S.leave = async () => { if (save.pending()) { save.cancel(); await doSave(); } else await inflight; };
+
+  const paintFoot = () => {
+    const w = rows.reduce((n, r) => n + words(r.text), 0);
+    foot.textContent = `${plural(rows.filter((r) => r.text.trim()).length, 'line')}, about ${Math.max(1, Math.round(w / 2.5))} seconds spoken.`;
+  };
+  const autosize = (ta) => { ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight}px`; };
+
+  const paintLines = (focusAt) => {
+    list.replaceChildren(...rows.map((r, i) => {
+      const ta = h('textarea', { class: 'line-text', rows: 1, dir: 'auto', value: r.text, 'aria-label': `Line ${i + 1}`, spellcheck: 'false' });
+      ta.addEventListener('input', () => { r.text = ta.value; autosize(ta); touch(); });
+      ta.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          rows.splice(i + 1, 0, { prev_id: null, text: '', speaker: r.speaker });
+          paintLines(i + 1); touch();
+        } else if (e.key === 'Backspace' && !ta.value && rows.length > 1) {
+          e.preventDefault();
+          rows.splice(i, 1); paintLines(Math.max(0, i - 1)); touch();
+        }
+      });
+      const who = select(S.vocab.cast.map((c) => [c.id, c.name]), r.speaker, { class: `select speaker sp-${r.speaker}`, 'aria-label': `Speaker of line ${i + 1}` });
+      who.addEventListener('change', () => { r.speaker = who.value; who.className = `select speaker sp-${r.speaker}`; touch(); });
+      const move = (d) => { const j = i + d; if (j < 0 || j >= rows.length) return; [rows[i], rows[j]] = [rows[j], rows[i]]; paintLines(j); touch(); };
+      return h('div', { class: 'line' },
+        who, ta,
+        h('div', { class: 'line-actions' },
+          h('button', { class: 'icon-btn', type: 'button', title: 'Move up', 'aria-label': `Move line ${i + 1} up`, disabled: i === 0, onclick: () => move(-1) }, icon('up')),
+          h('button', { class: 'icon-btn', type: 'button', title: 'Move down', 'aria-label': `Move line ${i + 1} down`, disabled: i === rows.length - 1, onclick: () => move(1) }, icon('down')),
+          h('button', { class: 'icon-btn', type: 'button', title: 'Delete line', 'aria-label': `Delete line ${i + 1}`, disabled: rows.length === 1,
+            onclick: () => { rows.splice(i, 1); paintLines(Math.max(0, i - 1)); touch(); } }, icon('trash'))));
+    }));
+    $$('.line-text', list).forEach(autosize);
+    if (focusAt != null) { const t = $$('.line-text', list)[focusAt]; if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }
+  };
+
+  const title = h('input', { class: 'input', value: meta.title, maxLength: 80, 'aria-label': 'Video title', placeholder: 'Optional, shown at the top of the video' });
+  const sub = h('input', { class: 'input', value: meta.subtitle, maxLength: 120, 'aria-label': 'Subtitle', placeholder: 'Optional' });
+  title.addEventListener('input', () => { meta.title = title.value; touch(); });
+  sub.addEventListener('input', () => { meta.subtitle = sub.value; touch(); });
+
+  const again = h('button', { class: 'btn quiet', type: 'button', disabled: !(p.brief.topic && aiReady()) }, 'Write again with AI');
+  again.onclick = async () => {
+    if (!await ask({ title: 'Write the script again?', body: 'The AI writes a new script from the brief. Your edits to these lines are replaced, and the scenes will be planned again.', confirm: 'Write again', danger: true })) return;
+    await busy(again, 'Writing...', async () => { save.cancel(); await runStep('script', true); await runStep('shots', true); renderWork(); });
+  };
+  const add = h('button', { class: 'btn quiet', type: 'button', onclick: () => { rows.push({ prev_id: null, text: '', speaker: rows.length ? rows[rows.length - 1].speaker : S.vocab.default_speaker }); paintLines(rows.length - 1); touch(); } }, h('span', { class: 'btn-ico' }, icon('plus')), 'Add line');
+  const next = h('button', { class: 'btn primary', type: 'button', onclick: () => go('scenes') }, 'Continue to scenes');
+
+  root.append(h('div', { class: 'page script-page' },
+    pageHead('Script', 'Each line is one spoken sentence or two. Press Enter for a new line. Everything saves as you type.', badge, again, next),
+    stepState('script') === 'stale' ? h('p', { class: 'notice' }, 'The brief changed after this script was written. Keep the script as it is, or write it again from the new brief.') : null,
+    h('div', { class: 'row gap' }, field('Title on screen', title), field('Subtitle', sub)),
+    list, h('div', { class: 'row between' }, add, foot)));
+  paintLines();
+  paintFoot();
+  badge.set('idle');
+};
+
+/* ---------------------------------------------------------------- 3. Scenes: storyboard strip, shot editor, stage */
+ST.scenes = function scenes(root) {
+  const p = S.p;
+  if (!p.script) {
+    root.append(h('div', { class: 'page' }, pageHead('Scenes'), emptyState('Write the script first', 'Scenes are planned from the lines of the script.', h('button', { class: 'btn primary', type: 'button', onclick: () => go('script') }, 'Go to script'))));
+    return;
+  }
+  const plan = (btn, force) => busy(btn, 'Planning...', async () => { S.leave = null; await runStep('shots', force); S.shot = null; renderWork(); });
+  if (stepState('shots') === 'todo') {
+    const btn = h('button', { class: 'btn primary', type: 'button' }, aiReady() ? 'Plan scenes with AI' : 'Plan scenes');
+    btn.onclick = () => plan(btn, false);
+    root.append(h('div', { class: 'page narrow' }, pageHead('Scenes'),
+      emptyState('The scenes are not planned yet', aiReady()
+        ? 'The AI reads the script and chooses, for each line, the place, time of day, weather, mood and who is in the shot.'
+        : 'No AI key is set, so a simple planner reads the script for words like bazaar, night or baarish. Add an AI key in Settings for better scenes.', btn)));
+    return;
+  }
+
+  const shots = () => S.p.shots.shots;
+  const cur = () => shots().find((s) => s.id === S.shot) || shots()[0];
+  if (!S.shot || !shots().some((s) => s.id === S.shot)) S.shot = shots()[0].id;
+  const lineOf = (id) => S.p.script.lines.find((l) => l.id === id);
+  const idx = () => shots().findIndex((s) => s.id === S.shot);
+  const badge = saveBadge();
+  const locOf = (id) => S.vocab.locations.find((l) => l.id === id);
+
+  /* ---- saving edits (all shots go to the server, which repairs anything invalid) */
+  let inflight = Promise.resolve();
+  const doSave = () => {
+    inflight = inflight.then(async () => {
+      badge.set('saving');
+      try {
+        const res = await call(`/v2/projects/${S.pid}/shots`, 'PUT', { shots: shots() });
+        setProject(res);
+        refreshAssets();
+        badge.set(save.pending() ? 'dirty' : 'saved');
+        if (res.repairs && res.repairs.length) toast(`Adjusted while saving: ${res.repairs[0]}`);
+        paintReview();
+        paintEditor();
+      } catch (e) { badge.set('error'); toast(e.message, 'error'); }
+    });
+    return inflight;
+  };
+  const save = debounce(doSave, 600);
+  S.leave = async () => { if (save.pending()) { save.cancel(); await doSave(); } else await inflight; };
+  const edit = (patch) => { Object.assign(cur(), patch); badge.set('dirty'); save(); refreshStage(); paintFrameLabels(); };
+
+  /* ---- stage (large picture of the selected shot) */
+  const stageImg = h('img', { class: 'stage-img', alt: '' });
+  const stageNote = h('p', { class: 'stage-note' });
+  let seq = 0;
+  const refreshStage = debounce(async () => {
+    const my = ++seq, sh = cur();
+    stageImg.classList.add('loading');
+    try {
+      const r = await call(`/v2/projects/${S.pid}/preview`, 'POST', { shot: sh.id, time: sh.time, weather: sh.weather, emotion: sh.emotion, captions: true });
+      if (my !== seq) return;
+      stageImg.src = r.image;
+      stageImg.alt = `Preview of shot ${sh.id}`;
+      S.thumbs[sh.id] = r.thumb;
+      const f = $(`[data-shot="${sh.id}"] img`, strip);
+      if (f) f.src = r.thumb;
+    } catch (e) { stageNote.textContent = e.message; } finally { if (my === seq) stageImg.classList.remove('loading'); }
+  }, 150);
+
+  const paintStageNote = () => {
+    const sh = cur(), loc = locOf(sh.location);
+    stageNote.textContent = loc && !loc.drawn ? `Only the market square is drawn so far, so the preview shows it for ${loc.label}.` : '';
+  };
+
+  /* ---- strip of frames */
+  const strip = h('div', { class: 'strip', role: 'listbox', 'aria-label': 'Shots', tabindex: 0 });
+  const frameLabel = (sh) => {
+    const ln = lineOf(sh.line_ids[0]);
+    return h('span', { class: 'frame-cap' },
+      h('span', { class: `frame-who sp-${sh.speaker}` }, `${sh.id}, ${castName(sh.speaker)}`),
+      h('span', { class: 'frame-text', dir: 'auto' }, ln ? ln.text : ''));
+  };
+  const paintStrip = () => {
+    strip.replaceChildren(...shots().map((sh, i) => {
+      const prev = shots()[i - 1];
+      return h('div', { class: 'frame-wrap' },
+        prev && sh.transition_in !== 'cut' ? h('span', { class: 'cut', title: `Transition into ${sh.id}` }, sh.transition_in) : null,
+        h('button', { type: 'button', role: 'option', class: `frame${sh.id === S.shot ? ' selected' : ''}`, 'data-shot': sh.id, 'aria-selected': String(sh.id === S.shot),
+          onclick: () => pick(sh.id) },
+        h('img', { class: 'frame-img', alt: '', src: S.thumbs[sh.id] || '' }), frameLabel(sh)));
+    }));
+  };
+  const paintFrameLabels = () => { $$('.frame', strip).forEach((b) => { const sh = shots().find((s) => s.id === b.dataset.shot); if (sh) b.lastChild.replaceWith(frameLabel(sh)); }); };
+  const loadThumbs = async () => {
+    if (S.thumbsKey === 'ok') return;
+    try {
+      const r = await call(`/v2/projects/${S.pid}/thumbs`, 'POST', {});
+      S.thumbs = { ...r.thumbs };
+      S.thumbsKey = 'ok';
+      $$('.frame', strip).forEach((b) => { const im = $('img', b); if (im && S.thumbs[b.dataset.shot]) im.src = S.thumbs[b.dataset.shot]; });
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  const pick = (id) => {
+    S.shot = id;
+    $$('.frame', strip).forEach((b) => { const on = b.dataset.shot === id; b.classList.toggle('selected', on); b.setAttribute('aria-selected', String(on)); });
+    const sel = $('.frame.selected', strip);
+    if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
+    paintEditor();
+    refreshStage();
+  };
+  strip.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const j = idx() + (e.key === 'ArrowRight' ? 1 : -1); if (shots()[j]) pick(shots()[j].id); }
+  });
+
+  /* ---- review notes from the planner */
+  const reviewBox = h('div', {});
+  const paintReview = () => {
+    const issues = reviewIssues();
+    reviewBox.replaceChildren(h('details', { class: `review${issues.length ? ' has' : ''}`, open: issues.some((i) => i.level === 'error') },
+      h('summary', {}, issues.length ? `${plural(issues.length, 'thing')} to check in the plan` : 'The plan passed all checks'),
+      h('ul', {}, issues.map((i) => h('li', { class: i.level }, h('span', { class: 'issue-where' }, i.where), i.message)))));
+  };
+
+  /* ---- editor for the selected shot */
+  const editor = h('div', { class: 'editor' });
+  const paintEditor = () => {
+    const sh = cur(), first = idx() === 0;
+    const locs = S.vocab.locations.map((l) => [l.id, `${l.label}${l.also ? ` (${l.also})` : ''}${l.drawn ? '' : ', not drawn yet'}`]);
+    const emo = select(S.vocab.emotions.map((x) => [x, titleCase(x)]), sh.emotion);
+    emo.onchange = () => edit({ emotion: emo.value });
+    const loc = select(locs, sh.location);
+    loc.onchange = () => { edit({ location: loc.value }); paintStageNote(); };
+    const camShot = select(S.vocab.camera_shots.map((x) => [x, titleCase(x)]), sh.camera.shot);
+    const camMove = select(S.vocab.camera_moves.map((x) => [x, titleCase(x)]), sh.camera.move);
+    camShot.onchange = () => edit({ camera: { ...cur().camera, shot: camShot.value } });
+    camMove.onchange = () => edit({ camera: { ...cur().camera, move: camMove.value } });
+    const trans = select(S.vocab.transitions.map((x) => [x, titleCase(x)]), sh.transition_in, { disabled: first });
+    trans.onchange = () => edit({ transition_in: trans.value });
+    const lines = sh.line_ids.map((id) => lineOf(id)).filter(Boolean);
+    editor.replaceChildren(
+      h('div', { class: 'editor-head' }, h('h2', {}, `Shot ${sh.id}`), h('span', { class: 'muted small' }, `${plural(shots().length, 'shot')} in this video`)),
+      h('blockquote', { class: `quote sp-${sh.speaker}` }, lines.map((l) => h('p', { dir: 'auto' }, l.text)), h('footer', {}, `${castName(sh.speaker)} speaks. Change the speaker or the words in the script.`)),
+      h('p', { class: 'legend' }, 'Fields marked ', plannedTag(), ' are saved in the plan but not drawn in the video yet.'),
+      field('Place', loc, { planned: !(locOf(sh.location) || {}).drawn }),
+      field('Time of day', chipGroup(S.vocab.times.map((x) => [x, titleCase(x)]), sh.time, (v) => edit({ time: v })), { group: true }),
+      field('Weather', chipGroup(['clear', 'cloudy', 'rain', 'fog'].filter((x) => S.vocab.weathers.includes(x)).map((x) => [x, titleCase(x)]), sh.weather, (v) => edit({ weather: v })), { group: true }),
+      field('Mood', emo),
+      field('Who is in the shot', chipGroup(S.vocab.cast.map((c) => [c.id, c.name]), sh.cast_present, (v) => edit({ cast_present: v }), { multi: true, locked: [sh.speaker] }), { group: true, planned: true }),
+      field(`Props, up to ${S.vocab.max_props}`, chipGroup(S.vocab.props.map((x) => [x.id, x.label, { dashed: !x.drawn, title: x.also || '' }]), sh.props, (v) => {
+        if (v.length > S.vocab.max_props) { toast(`A shot can have up to ${S.vocab.max_props} props.`); return false; }
+        edit({ props: v });
+        return true;
+      }, { multi: true }), { group: true, planned: true }),
+      h('div', { class: 'row gap' }, field('Camera', camShot, { planned: true }), field('Camera move', camMove, { planned: true })),
+      field('Transition into this shot', trans, { planned: true, hint: first ? 'The first shot has nothing before it.' : 'Between two different places, the video fades automatically.' }));
+    paintStageNote();
+  };
+
+  const go2 = (d) => { const j = idx() + d; if (shots()[j]) pick(shots()[j].id); };
+  const again = h('button', { class: 'btn quiet', type: 'button' }, 'Plan again');
+  again.onclick = async () => {
+    if (!await ask({ title: 'Plan the scenes again?', body: 'The planner chooses places, times and moods from scratch. Your changes to the current scenes are replaced.', confirm: 'Plan again', danger: true })) return;
+    plan(again, true);
+  };
+
+  root.append(h('div', { class: 'page wide scenes-page' },
+    pageHead('Scenes', 'One frame per shot. Pick a frame, change its place, time of day or mood, and the picture on the right updates.', badge, again,
+      h('button', { class: 'btn primary', type: 'button', onclick: () => go('assets') }, 'Continue to assets')),
+    stepState('shots') === 'stale' ? h('p', { class: 'notice' }, 'The script changed after these scenes were planned. Plan again to match it, or keep editing these.') : null,
+    h('div', { class: 'scenes-grid' },
+      h('div', { class: 'scenes-main' }, reviewBox, strip, editor),
+      h('div', { class: 'stage' }, h('div', { class: 'stage-frame' }, stageImg), stageNote,
+        h('div', { class: 'stage-nav' },
+          h('button', { class: 'btn quiet on-dark', type: 'button', onclick: () => go2(-1) }, 'Previous shot'),
+          h('button', { class: 'btn quiet on-dark', type: 'button', onclick: () => go2(1) }, 'Next shot'))))));
+  paintReview();
+  paintStrip();
+  paintEditor();
+  badge.set('idle');
+  refreshStage();
+  loadThumbs();
+};
+
+/* ---------------------------------------------------------------- 4. Assets */
+ST.assets = function assets(root) {
+  const p = S.p;
+  if (!p.shots) {
+    root.append(h('div', { class: 'page' }, pageHead('Assets'), emptyState('Plan the scenes first', 'Assets are the places, characters and props the scenes need.', h('button', { class: 'btn primary', type: 'button', onclick: () => go('scenes') }, 'Go to scenes'))));
+    return;
+  }
+  const used = h('div', { class: 'asset-used' }, h('p', { class: 'muted' }, 'Loading...'));
+  const results = h('div', { class: 'asset-grid' });
+  const q = h('input', { class: 'input', type: 'search', placeholder: 'Search in English, Roman Urdu or Urdu: ped, gali, بازار', 'aria-label': 'Search the library' });
+  let kind = '';
+  const kinds = [['', 'All'], ['location', 'Places'], ['character', 'Characters'], ['prop', 'Props']];
+  const kindBar = h('div', { class: 'chips' });
+  const paintKinds = () => kindBar.replaceChildren(...kinds.map(([id, label]) => h('button', { type: 'button', class: 'chip', 'aria-pressed': String(kind === id), onclick: () => { kind = id; paintKinds(); search(); } }, label)));
+  const badge = (drawn) => h('span', { class: `status ${drawn ? 'ready' : 'planned'}` }, drawn ? 'Ready' : 'Not drawn yet');
+
+  const search = debounce(async () => {
+    try {
+      const r = await call(`/v2/assets?q=${encodeURIComponent(q.value)}&kind=${kind}`);
+      results.replaceChildren(...(r.assets.length ? r.assets.map((a) => h('div', { class: 'asset' },
+        h('div', { class: 'asset-top' }, h('strong', {}, titleCase(a.id.split('.').pop())), badge(a.drawn)),
+        h('p', { class: 'asset-names', dir: 'auto' }, [...new Set(a.names)].slice(0, 4).join(', ')),
+        h('p', { class: 'muted small' }, `${titleCase(a.kind)}${a.tags && a.tags.length ? `, ${a.tags.slice(0, 3).join(', ')}` : ''}`)))
+        : [h('p', { class: 'muted' }, 'Nothing in the library matches that. A later phase lets the AI draw a new asset for you.')]));
+    } catch (e) { results.replaceChildren(h('p', { class: 'error-text' }, e.message)); }
+  }, 200);
+  q.addEventListener('input', search);
+
+  const paintUsed = () => {
+    const a = S.projAssets;
+    if (!a) return;
+    const groups = [['character', 'Characters'], ['location', 'Places'], ['prop', 'Props']];
+    used.replaceChildren(
+      h('p', { class: a.planned ? 'notice' : 'muted' }, a.planned
+        ? `${plural(a.planned, 'asset')} in the plan cannot be drawn yet. The video falls back to the market square and leaves out props until their artwork exists.`
+        : 'Everything this video needs can be drawn.'),
+      ...groups.map(([k, label]) => {
+        const rows = a.assets.filter((x) => x.kind === k);
+        return rows.length ? h('section', { class: 'asset-group' }, h('h3', {}, label),
+          h('ul', {}, rows.map((r) => h('li', {}, h('span', {}, r.label), h('span', { class: 'muted small' }, plural(r.shots, 'shot')), badge(r.drawn))))) : null;
+      }).filter(Boolean));
+  };
+  root.append(h('div', { class: 'page wide' },
+    pageHead('Assets', 'The places, characters and props your scenes use, and what the library holds.'),
+    h('div', { class: 'two-col' },
+      h('section', {}, h('h2', {}, 'In this video'), used),
+      h('section', {}, h('h2', {}, 'Library'), h('div', { class: 'search' }, icon('search'), q), kindBar, results,
+        h('div', { class: 'builder-note' }, h('button', { class: 'btn quiet', type: 'button', disabled: true }, h('span', { class: 'btn-ico' }, icon('spark')), 'Draw a new asset with AI'),
+          h('span', { class: 'muted small' }, 'Planned for a later phase.'))))));
+  paintKinds();
+  search();
+  if (S.projAssets) paintUsed(); else refreshAssets().then(paintUsed);
+};
+
+/* ---------------------------------------------------------------- 5. Audio */
+ST.audio = function audio(root) {
+  if (!S.p.shots) {
+    root.append(h('div', { class: 'page' }, pageHead('Audio'), emptyState('Plan the scenes first', 'Voices and music are set once the scenes exist.', h('button', { class: 'btn primary', type: 'button', onclick: () => go('scenes') }, 'Go to scenes'))));
+    return;
+  }
+  const r = renderSettings();
+  const edgeVoices = S.voices.map((v) => [v.id, v.name]);
+  const voice = select(edgeVoices, r.voice);
+  const elevenNote = h('p', { class: 'hint' }, '');
+  voice.onchange = () => { saveRenderSettings({ voice: voice.value }); renderRail(); };
+  if (S.cfg && S.cfg.has_eleven_api_key) {
+    call('/eleven/voices').then((e) => {
+      const grp = h('optgroup', { label: 'ElevenLabs' }, e.voices.map((v) => h('option', { value: `eleven:${v.voice_id || v.id}` }, v.name)));
+      voice.append(grp);
+      voice.value = renderSettings().voice;
+    }).catch((e) => { elevenNote.textContent = `ElevenLabs voices could not be loaded: ${e.message}`; });
+  }
+  const musicName = h('span', { class: 'muted' }, r.music ? baseName(r.music) : 'No background music');
+  const vol = h('input', { type: 'range', min: 0, max: 100, value: Math.round(r.music_vol * 100), 'aria-label': 'Music volume' });
+  const volOut = h('output', {}, `${Math.round(r.music_vol * 100)}%`);
+  vol.oninput = () => { volOut.textContent = `${vol.value}%`; saveRenderSettings({ music_vol: vol.value / 100 }); };
+  const pickMusic = h('button', { class: 'btn quiet', type: 'button' }, 'Choose music file');
+  pickMusic.onclick = async () => {
+    const f = await window.api.openFileDialog({ title: 'Select background music', filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'm4a', 'ogg', 'aac'] }] });
+    if (f) { saveRenderSettings({ music: f }); musicName.textContent = baseName(f); clearBtn.hidden = false; }
+  };
+  const clearBtn = h('button', { class: 'btn quiet', type: 'button', hidden: !r.music, onclick: () => { saveRenderSettings({ music: '' }); musicName.textContent = 'No background music'; clearBtn.hidden = true; } }, 'Remove');
+  const caps = h('input', { type: 'checkbox', checked: r.captions });
+  caps.onchange = () => saveRenderSettings({ captions: caps.checked });
+  const capSize = select([[0.8, 'Small'], [1, 'Medium'], [1.25, 'Large']], r.cap_scale);
+  capSize.onchange = () => saveRenderSettings({ cap_scale: Number(capSize.value) });
+  const speakers = [...new Set(S.p.script.lines.map((l) => l.speaker))];
+  root.append(h('div', { class: 'page narrow' },
+    pageHead('Audio', 'The voice, background music and captions for the final video.', h('button', { class: 'btn primary', type: 'button', onclick: () => go('preview') }, 'Continue to preview')),
+    field('Voice', voice, { hint: 'No voice makes a silent video, which is the quickest way to check the scenes.' }), elevenNote,
+    h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Background music'), h('div', { class: 'row gap center' }, pickMusic, musicName, clearBtn),
+      h('div', { class: 'row gap center' }, h('span', { class: 'muted small' }, 'Volume'), vol, volOut)),
+    h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Captions'),
+      h('div', { class: 'row gap center' }, h('label', { class: 'check' }, caps, 'Show captions'), field('Size', capSize))),
+    h('section', { class: 'cast-voices' }, h('h2', {}, 'Who speaks in this video'),
+      h('ul', {}, speakers.map((s) => h('li', {}, h('span', { class: `dot-sp sp-${s}`, 'aria-hidden': 'true' }), h('strong', {}, castName(s)),
+        h('span', { class: 'muted' }, `${plural(S.p.script.lines.filter((l) => l.speaker === s).length, 'line')}, uses the voice above`)))),
+      h('p', { class: 'muted small' }, 'A separate voice for each character is planned for a later phase.'))));
+};
+
+/* ---------------------------------------------------------------- 6. Preview and render */
+ST.preview = function preview(root) {
+  if (!S.p.shots) {
+    root.append(h('div', { class: 'page' }, pageHead('Preview'), emptyState('Plan the scenes first', 'There is nothing to render yet.', h('button', { class: 'btn primary', type: 'button', onclick: () => go('scenes') }, 'Go to scenes'))));
+    return;
+  }
+  const r = renderSettings();
+  const size = select(SIZES.map((x) => [x.id, x.label]), r.size);
+  const fps = select([[24, '24 frames per second'], [30, '30 frames per second']], r.fps);
+  const look = select([['storybook', 'Storybook, painted market square'], ['stickman', 'Classic stickman']], r.look);
+  size.onchange = () => saveRenderSettings({ size: size.value });
+  fps.onchange = () => saveRenderSettings({ fps: Number(fps.value) });
+  look.onchange = () => saveRenderSettings({ look: look.value });
+  const bar = h('div', { class: 'progress', hidden: true }, h('span', { style: { width: '0%' } }));
+  const msg = h('p', { class: 'muted small', role: 'status' }, '');
+  const out = S.p.render;
+  const hasVideo = out && out.exists;
+  const go_ = h('button', { class: 'btn primary lg', type: 'button' }, hasVideo ? 'Render again' : 'Render video');
+  const stage = h('div', { class: 'stage player-stage' });
+  const paintStage = () => {
+    const o = S.p.render;
+    stage.replaceChildren(o && o.exists
+      ? h('video', { class: 'player', controls: true, src: fileUrl(o.out), 'aria-label': 'Rendered video' })
+      : h('div', { class: 'player-empty' }, icon('film'), h('p', {}, 'Your video will appear here.')));
+  };
+  go_.onclick = () => busy(go_, 'Rendering...', async () => {
+    bar.hidden = false; msg.textContent = 'Starting...';
+    saveRenderSettings({ voice: renderSettings().voice });
+    try {
+      const job = await startRender(Boolean(S.p.render && S.p.render.exists && !S.p.render.stale));
+      await pollJob(job, (j) => { bar.firstChild.style.width = `${j.progress}%`; msg.textContent = j.message || ''; });
+      await refreshProject();
+      toast('Video ready.');
+      renderWork();
+    } catch (e) { msg.textContent = e.message; msg.classList.add('error-text'); throw e; }
+  });
+  const r2 = renderSettings();
+  root.append(h('div', { class: 'page wide' },
+    pageHead('Preview', 'Render the video, watch it here, then change anything above and render again.', h('button', { class: 'btn quiet', type: 'button', onclick: () => go('export') }, 'Continue to export')),
+    out && out.stale ? h('p', { class: 'notice' }, 'The video is out of date: the script or scenes changed after it was rendered.') : null,
+    h('div', { class: 'workbench render-bench' },
+      h('div', { class: 'editor' },
+        field('Format', size), field('Frame rate', fps), field('Look', look),
+        h('p', { class: 'muted small' }, `Voice: ${r2.voice === 'silent' ? 'none' : (S.voices.find((v) => v.id === r2.voice) || { name: r2.voice }).name}. Change it in Audio.`),
+        h('div', { class: 'row gap center' }, go_, hasVideo ? h('button', { class: 'btn quiet', type: 'button', onclick: () => window.api.openFolder(out.out) }, h('span', { class: 'btn-ico' }, icon('folder')), 'Show file') : null),
+        bar, msg),
+      stage)));
+  paintStage();
+};
+
+/* ---------------------------------------------------------------- 7. Export */
+ST.export = function exportStep(root) {
+  const p = S.p;
+  if (!p.script) {
+    root.append(h('div', { class: 'page' }, pageHead('Export'), emptyState('Nothing to export yet', 'Write the script and render the video first.', h('button', { class: 'btn primary', type: 'button', onclick: () => go('script') }, 'Go to script'))));
+    return;
+  }
+  const s = p.script;
+  const meta = { title: s.title || '', subtitle: s.subtitle || '', description: s.description || '', hashtags: [...(s.hashtags || [])] };
+  const badge = saveBadge();
+  let inflight = Promise.resolve();
+  const doSave = () => {
+    inflight = inflight.then(async () => {
+      badge.set('saving');
+      try {
+        await putScript(S.p.script.lines.map((l) => ({ text: l.text, speaker: l.speaker, prev_id: l.id })), meta);
+        badge.set(save.pending() ? 'dirty' : 'saved');
+      } catch (e) { badge.set('error'); toast(e.message, 'error'); }
+    });
+    return inflight;
+  };
+  const save = debounce(doSave, 800);
+  S.leave = async () => { if (save.pending()) { save.cancel(); await doSave(); } else await inflight; };
+  const bind = (el, key) => el.addEventListener('input', () => { meta[key] = el.value; badge.set('dirty'); save(); });
+  const title = h('input', { class: 'input', value: meta.title, maxLength: 80 });
+  const sub = h('input', { class: 'input', value: meta.subtitle, maxLength: 120 });
+  const desc = h('textarea', { class: 'textarea', rows: 5, dir: 'auto', value: meta.description });
+  const tags = h('input', { class: 'input', value: meta.hashtags.join(' '), placeholder: '#shorts #urdu', dir: 'auto' });
+  bind(title, 'title'); bind(sub, 'subtitle'); bind(desc, 'description');
+  tags.addEventListener('input', () => { meta.hashtags = tags.value.split(/[\s,]+/).filter(Boolean).map((t) => (t.startsWith('#') ? t : `#${t}`)); badge.set('dirty'); save(); });
+  const copy = (text, what) => navigator.clipboard.writeText(text).then(() => toast(`${what} copied.`)).catch(() => toast('Copy failed. Select the text and copy it by hand.', 'error'));
+  const o = p.render;
+  root.append(h('div', { class: 'page narrow' },
+    pageHead('Export', 'The words that go with the video, and where the file is.', badge),
+    h('section', { class: 'export-file' }, h('h2', {}, 'Video file'),
+      o && o.exists
+        ? h('div', {}, h('p', { class: 'path' }, o.out), o.stale ? h('p', { class: 'notice' }, 'This file is out of date. Render again in Preview to include your latest changes.') : null,
+          h('div', { class: 'row gap' }, h('button', { class: 'btn primary', type: 'button', onclick: () => window.api.openFolder(o.out) }, h('span', { class: 'btn-ico' }, icon('folder')), 'Show in folder'),
+            h('button', { class: 'btn quiet', type: 'button', onclick: () => copy(o.out, 'File path') }, h('span', { class: 'btn-ico' }, icon('copy')), 'Copy path')))
+        : h('div', {}, h('p', { class: 'muted' }, 'The video has not been rendered yet.'), h('button', { class: 'btn primary', type: 'button', onclick: () => go('preview') }, 'Go to preview'))),
+    h('section', {}, h('h2', {}, 'Post text'),
+      h('div', { class: 'row gap' }, field('Title', title), field('Subtitle', sub)),
+      field('Description', desc), field('Hashtags', tags),
+      h('div', { class: 'row gap' },
+        h('button', { class: 'btn quiet', type: 'button', onclick: () => copy(`${meta.title}\n\n${meta.description}\n\n${meta.hashtags.join(' ')}`.trim(), 'Post text') }, h('span', { class: 'btn-ico' }, icon('copy')), 'Copy title, description and hashtags')))));
+  badge.set('idle');
+};

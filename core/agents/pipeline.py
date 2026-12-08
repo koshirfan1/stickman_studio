@@ -201,6 +201,15 @@ def to_engine_scenes(script, shots_doc):
     return scenes
 
 
+def plan_hash(script, shots_doc):
+    """Fingerprint of everything that changes the picture or the words of a video (None if the plan cannot be rendered yet).
+    A render whose fingerprint differs from the current plan is out of date."""
+    try:
+        return _hash(to_engine_scenes(script, shots_doc), script.get("title"), script.get("subtitle"))
+    except (KeyError, ValueError, TypeError, RuntimeError):
+        return None
+
+
 # ---------------------------------------------------------------- render (the expensive step, run on request)
 def render_info(project_dir):
     """The last render {"out", "message", ...} if its file still exists, else None."""
@@ -209,7 +218,7 @@ def render_info(project_dir):
 
 
 def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280), fps=30, look="storybook",
-           captions=True, music=None, progress=None, tts_cfg=None, force=False):
+           captions=True, music=None, progress=None, tts_cfg=None, force=False, music_vol=0.15, cap_scale=1.0):
     """script.json + shots.json -> MP4 through the existing engine. Cached: nothing is re-rendered if nothing changed.
 
     Returns {"status": "done"|"cached", "output": path, "message": str}. `duration` defaults to ~2.5 words/second.
@@ -223,7 +232,7 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
     out = os.path.abspath(out or os.path.join(project_dir, "out", "video.mp4"))
     size = (int(size[0]), int(size[1]))
     h = _hash(scenes, script.get("title"), script.get("subtitle"),
-              [voice, float(duration), size, int(fps), look, bool(captions), music])
+              [voice, float(duration), size, int(fps), look, bool(captions), music, float(music_vol), float(cap_scale)])
     last = fmt.get_step_status(project_dir, "render")
     if not force and last.get("hash") == h and last.get("out") == out and os.path.exists(out):
         return {"status": "cached", "output": out, "message": last.get("message", "")}
@@ -231,6 +240,8 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
     path, msg = engine.generate(
         script="", out=out, duration=float(duration), audio=None, voice=voice, theme="auto", size=size, fps=int(fps),
         title=script.get("title", ""), sub=script.get("subtitle", ""), captions=bool(captions), progress=progress,
-        scenes=scenes, style={"look": look}, music=music, tts_cfg=tts_cfg, use_whisper=False)
-    fmt.mark_step_done(project_dir, "render", h, "engine", extra={"out": path, "message": msg})
+        scenes=scenes, style={"look": look}, music=music, music_vol=float(music_vol), cap_scale=float(cap_scale),
+        tts_cfg=tts_cfg, use_whisper=False)
+    fmt.mark_step_done(project_dir, "render", h, "engine",
+                       extra={"out": path, "message": msg, "plan": plan_hash(script, shots)})
     return {"status": "done", "output": path, "message": msg}

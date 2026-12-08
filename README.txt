@@ -10,15 +10,20 @@ PROJECT STRUCTURE
     storybook.py Storybook look: painted market square, 3 original characters, long cast shadows
     cli.py       Command-line runner (`python -m core.cli ...`) used by SKILL.md
   backend/
-    api.py       Flask HTTP backend for the Electron app
+    api.py       Flask HTTP backend for the Electron app (classic routes)
+    studio.py    Studio v2 routes (/v2/...): projects, step runner, shot pictures, asset library, render jobs
     requirements.txt
   electron/
     main.js      Electron main process (auto-starts backend on free port, native file dialogs)
     preload.js   Safe IPC bridge
-    renderer/    4-tab modern UI (AI Director, Scenes & Whisper, Make Video, Settings)
+    renderer/    index.html + studio.css + js/   Studio: the step-by-step wizard (Brief, Script, Scenes, Assets, Audio, Preview, Export)
+                 classic.html + app.js + style.css  Classic editor (Whisper audio, .stk projects, niche generator), opened from Studio
+                 fonts/       Archivo and Noto Naskh Arabic (SIL OFL), bundled because the app allows no web fonts
     assets/      App icon (icon.ico)
   .agents/skills/stickman-video-maker/
     SKILL.md     Antigravity workspace skill wired directly to `python -m core.cli`
+  tools/
+    ui_smoke.py  Drives the Studio UI in headless Chromium against the real backend and saves screenshots
   tests/
     test_studio.py  Automated backend, Whisper, and MP4 render tests
     test_eleven.py  ElevenLabs tests (fake network, no key needed)
@@ -79,3 +84,13 @@ STORYBOOK LOOK (painted scene, several characters)
   speaker: 0 = Chacha Bilal (narrator, front), 1 = Gulu, 2 = Khala Rukhsana. The speaker steps forward and talks.
   Everything is drawn in code (core/storybook.py): the cast is the CAST list, the scene is paint_background().
   To use hand-made artwork later, replace draw_char() / paint_background() with PNG layers.
+
+STUDIO (WIZARD) UI
+------------------
+  Home -> pick "I have a script" (lines like "Gulu: kya hua?" choose the speaker; Urdu script works) or "Write it for me" (needs an AI key).
+  Then move down the rail: Script (edit lines, saved as you type) -> Scenes (storyboard strip, per-shot place/time/weather/mood, live picture)
+  -> Assets (what is drawn vs only planned) -> Audio (voice, music, captions) -> Preview (render + player) -> Export (title, description, hashtags).
+  "Auto" mode (top right) runs script, scenes and render in one click. "Classic editor" keeps the older all-in-one screen.
+  Things the plan can name but the video cannot show yet (places other than the bazaar, props, camera, transitions, separate voices per
+  character) are marked "planned" in the UI.
+  UI check:  pip install playwright && playwright install chromium && python tools/ui_smoke.py

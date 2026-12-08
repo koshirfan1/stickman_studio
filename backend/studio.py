@@ -1,0 +1,476 @@
+"""Studio API (v2): projects, the step runner, shot pictures, the asset library and render jobs.
+
+The redesigned frontend talks to these routes. They are a thin layer over core.agents (script -> shots -> review),
+core.project (project folders) and the engine; nothing here draws or plans by itself.
+"""
+import base64
+import io
+import os
+import re
+import shutil
+import threading
+import uuid
+
+from flask import Blueprint, jsonify, request
+
+from core.agents import pipeline, schemas, vocab
+from core.agents.schemas import SchemaError
+from core.assets.registry import AssetRegistry
+from core.project import format as pfmt
+
+bp = Blueprint("studio", __name__, url_prefix="/v2")
+_host = None                 # backend.api module: config, job table (set by register())
+_registry = None
+_THUMBS = {}
+THUMB_SIZE = (189, 336)       # drawn at 1.5x so the strip stays sharp on high-density screens
+
+def _drawn():
+    """What the renderer can really draw right now. Everything else is 'planned': the plan can name it, the video cannot
+    show it yet. Asked of the renderer (its registered location painters), never hard-coded, so a new painter shows up
+    in the UI by itself."""
+    from core import scene as scene_mod
+    from core import storybook  # noqa: F401  (importing it registers the painters)
+    return {"cast": set(vocab.CAST), "location": set(scene_mod.painted_locations()), "prop": set()}   # props: layer_props is still a stub
+
+
+RENDER_LOOKS = ("storybook", "stickman")
+BRIEF_FIELDS = ("topic", "script", "language", "style", "minutes", "notes", "use_ai", "mode", "size", "platform")
+
+
+def register(app, host):
+    global _host
+    _host = host
+    app.register_blueprint(bp)
+
+
+# ------------------------------------------------------------------ project folders
+def projects_root():
+    root = os.environ.get("STICKMAN_PROJECTS") or os.path.join(os.path.expanduser("~"), ".stickman_studio", "projects")
+    os.makedirs(root, exist_ok=True)
+    return root
+
+
+_WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def _slug(name):
+    """A folder-safe, URL-safe id: ASCII letters, digits, '_' and '-' only (an Urdu-only name becomes 'video').
+    The readable title is taken from the script, not from this id."""
+    s = re.sub(r"[^A-Za-z0-9_\- ]+", "", str(name or "")).strip().replace(" ", "_")[:60].strip("_-") or "video"
+    return f"v-{s}" if s.upper() in _WINDOWS_RESERVED else s
+
+
+def _dir(pid, must_exist=True):
+    """Folder of project `pid`. The id is a plain slug, so it can never point outside the projects folder."""
+    if not pid or pid != _slug(pid):
+        raise ValueError("Invalid project id")
+    d = os.path.join(projects_root(), pid)
+    if must_exist and not os.path.isfile(os.path.join(d, "brief.json")):
+        raise LookupError(f"Project '{pid}' was not found")
+    return d
+
+
+@bp.errorhandler(LookupError)
+def _not_found(e):
+    return jsonify({"error": str(e)}), 404
+
+
+@bp.errorhandler(SchemaError)
+def _bad_schema(e):
+    return jsonify({"error": str(e)}), 400
+
+
+@bp.errorhandler(pfmt.ProjectFileError)
+def _bad_file(e):
+    return jsonify({"error": str(e)}), 400
+
+
+def _rd(d, name, default=None):
+    return pipeline.read(d, name, default)
+
+
+# ------------------------------------------------------------------ the project as the UI sees it
+def _step_states(d):
+    state = _rd(d, "project.json", {"steps": {}}) or {"steps": {}}
+    out = {}
+    for step in pipeline.STEPS:
+        try:
+            _, h = pipeline._inputs(d, step)
+        except RuntimeError:
+            out[step] = {"status": "todo"}
+            continue
+        info = state.get("steps", {}).get(step)
+        have = all(os.path.exists(os.path.join(d, f)) for f in pipeline.OUTPUTS[step])
+        if not info or not have:
+            out[step] = {"status": "todo"}
+        else:
+            out[step] = {"status": "done" if info.get("hash") == h else "stale", "source": info.get("source", ""),
+                         "warnings": info.get("warnings", []), "at": info.get("at")}
+    return out
+
+
+def view(d):
+    script, shots = _rd(d, "script.json"), _rd(d, "shots.json")
+    last = pfmt.get_step_status(d, "render")
+    render = None
+    if last.get("out"):
+        render = {"out": last["out"], "exists": os.path.exists(last["out"]), "at": last.get("at"),
+                  "message": last.get("message", ""),
+                  "stale": bool(script and shots and last.get("plan") != pipeline.plan_hash(script, shots))}
+    return {"id": os.path.basename(d), "brief": _rd(d, "brief.json"), "script": script, "analysis": _rd(d, "analysis.json"),
+            "shots": shots, "review": _rd(d, "review.json"), "steps": _step_states(d), "render": render}
+
+
+def _refresh_review(d):
+    if _rd(d, "script.json") and _rd(d, "shots.json"):
+        try:
+            pipeline.run_step(d, "review", force=True)
+        except (RuntimeError, ValueError, KeyError):
+            pass
+
+
+# ------------------------------------------------------------------ vocabulary + library
+def _label(i):
+    return i.split(".")[-1].replace("_", " ").title()
+
+
+def _also(aliases, own):
+    return ", ".join([a for a in aliases if a.isascii() and a != own][:2])
+
+
+@bp.get("/vocab")
+def get_vocab():
+    drawn = _drawn()
+    cast = [{"id": c, "name": vocab.CAST_INFO[c].split(":")[0], "info": vocab.CAST_INFO[c].split(":", 1)[1].strip(),
+             "drawn": True} for c in vocab.CAST]
+    return jsonify({
+        "cast": cast, "default_speaker": vocab.DEFAULT_SPEAKER,
+        "locations": [{"id": i, "label": _label(i), "also": _also(a, i), "drawn": i in drawn["location"]} for i, a in vocab.LOCATIONS.items()],
+        "props": [{"id": i, "label": _label(i), "also": _also(a, i), "drawn": i in drawn["prop"]} for i, a in vocab.PROPS.items()],
+        "times": list(vocab.TIMES), "weathers": list(vocab.WEATHERS), "emotions": list(vocab.EMOTIONS),
+        "camera_shots": list(vocab.CAMERA_SHOTS), "camera_moves": list(vocab.CAMERA_MOVES), "transitions": list(vocab.TRANSITIONS),
+        "max_props": vocab.MAX_PROPS_PER_SHOT,
+    })
+
+
+def _library():
+    """Every asset the person can see: registry manifests plus what the vocabulary knows (marked ready or planned)."""
+    global _registry
+    if _registry is None:
+        _registry = AssetRegistry()
+        _registry.load()
+    drawn, items, seen = _drawn(), [], set()
+    for kind in ("location",):
+        for m in _registry.get_by_kind(kind):
+            seen.add(("location", m["id"]))
+            items.append({"id": m["id"], "kind": "location", "names": m.get("names", []), "tags": m.get("tags", []),
+                          "origin": m.get("origin", "builtin"), "drawn": m["id"] in drawn["location"]})
+    for i, a in vocab.LOCATIONS.items():
+        if ("location", i) not in seen:
+            items.append({"id": i, "kind": "location", "names": [i] + a, "tags": [], "origin": "builtin", "drawn": i in drawn["location"]})
+    for c, a in vocab.CAST.items():
+        items.append({"id": c, "kind": "character", "names": a, "tags": [vocab.CAST_INFO[c].split(":", 1)[1].strip()], "origin": "builtin", "drawn": True})
+    for i, a in vocab.PROPS.items():
+        items.append({"id": i, "kind": "prop", "names": a, "tags": [], "origin": "builtin", "drawn": i in drawn["prop"]})
+    return items
+
+
+def _match(q, item):
+    q = q.strip().lower()
+    if not q:
+        return True
+    hay = [item["id"].lower()] + [str(n).lower() for n in item["names"]] + [str(t).lower() for t in item["tags"]]
+    if any(q in h for h in hay):
+        return True
+    import difflib
+    return bool(difflib.get_close_matches(q, [h for h in hay if " " not in h], n=1, cutoff=.8))
+
+
+@bp.get("/assets")
+def list_assets():
+    q, kind = request.args.get("q", ""), request.args.get("kind", "")
+    items = [i for i in _library() if (not kind or i["kind"] == kind) and _match(q, i)]
+    return jsonify({"assets": items, "total": len(items)})
+
+
+# ------------------------------------------------------------------ projects
+@bp.get("/projects")
+def list_projects():
+    root, rows = projects_root(), []
+    for name in os.listdir(root):
+        d = os.path.join(root, name)
+        if not os.path.isfile(os.path.join(d, "brief.json")):
+            continue
+        updated = int(os.path.getmtime(os.path.join(d, "brief.json")))
+        try:
+            brief = _rd(d, "brief.json")
+            script, shots = _rd(d, "script.json") or {}, _rd(d, "shots.json") or {}
+            last = pfmt.get_step_status(d, "render")
+        except pfmt.ProjectFileError:     # one hand-edited file with a typo must not hide every other project
+            rows.append({"id": name, "title": f"{name.replace('_', ' ')} (a file in it cannot be read)", "lines": 0,
+                         "shots": 0, "has_video": False, "updated": updated, "broken": True})
+            continue
+        first = (script.get("lines") or [{}])[0].get("text", "")
+        rows.append({"id": name, "title": script.get("title") or (first or brief.get("topic") or name.replace("_", " "))[:60],
+                     "lines": len(script.get("lines", [])), "shots": len(shots.get("shots", [])),
+                     "has_video": bool(last.get("out") and os.path.exists(last["out"])), "updated": updated})
+    rows.sort(key=lambda r: -r["updated"])
+    return jsonify({"projects": rows})
+
+
+@bp.post("/projects")
+def create_project():
+    data = request.get_json() or {}
+    base = _slug(data.get("name") or (data.get("topic") or data.get("script") or "")[:40] or "video")
+    pid, n = base, 1
+    while os.path.exists(os.path.join(projects_root(), pid)):
+        n += 1
+        pid = f"{base}-{n}"
+    fields = {k: data[k] for k in ("topic", "script", "language", "style", "minutes", "notes", "use_ai", "mode", "platform") if k in data}
+    if data.get("size"):
+        fields["size"] = tuple(int(x) for x in data["size"])
+    d = _dir(pid, must_exist=False)
+    try:
+        pfmt.init_project(d, **fields)
+    except ValueError:
+        shutil.rmtree(d, ignore_errors=True)
+        raise
+    if fields.get("script"):                      # their own script needs no AI: split it into lines right away
+        pipeline.run_step(d, "script")
+    return jsonify(view(d)), 201
+
+
+@bp.get("/projects/<pid>")
+def get_project(pid):
+    return jsonify(view(_dir(pid)))
+
+
+@bp.delete("/projects/<pid>")
+def delete_project(pid):
+    shutil.rmtree(_dir(pid))
+    return jsonify({"deleted": pid})
+
+
+@bp.put("/projects/<pid>/brief")
+def put_brief(pid):
+    d, data = _dir(pid), request.get_json() or {}
+    brief = _rd(d, "brief.json")
+    for k in BRIEF_FIELDS:
+        if k in data:
+            brief[k] = data[k]
+    brief["minutes"] = float(brief.get("minutes", 1.0))
+    if not 0.2 <= brief["minutes"] <= 30:
+        raise ValueError("Length must be between 0.2 and 30 minutes.")
+    if not (str(brief.get("topic", "")).strip() or str(brief.get("script", "")).strip()):
+        raise ValueError("Give a topic or your own script.")
+    if brief.get("mode") not in ("step", "auto"):
+        brief["mode"] = "step"
+    pipeline._write(d, "brief.json", brief)
+    return jsonify(view(d))
+
+
+@bp.put("/projects/<pid>/script")
+def put_script(pid):
+    """Save the edited script. Shots follow along: unchanged lines keep their shot settings, new lines inherit the nearest shot."""
+    d, data = _dir(pid), request.get_json() or {}
+    cur = _rd(d, "script.json") or {}
+    rows = [r for r in (data.get("lines") or []) if isinstance(r, dict) and str(r.get("text") or "").strip()]
+    repairs = []
+    script = schemas.normalize_script({
+        "lines": rows, "language": cur.get("language", ""),
+        "title": data.get("title", cur.get("title", "")), "subtitle": data.get("subtitle", cur.get("subtitle", "")),
+        "description": data.get("description", cur.get("description", "")), "hashtags": data.get("hashtags", cur.get("hashtags", []))},
+        repairs)
+    pipeline._write(d, "script.json", script)
+    shots_doc = _rd(d, "shots.json")
+    if shots_doc:
+        remap = {}
+        for new_id, r in enumerate(rows, 1):
+            try:
+                remap[int(r["prev_id"])] = new_id
+            except (KeyError, TypeError, ValueError):
+                pass
+        moved = []
+        for sh in shots_doc["shots"]:
+            ids = [remap[x] for x in sh["line_ids"] if x in remap]
+            if ids:
+                moved.append(dict(sh, line_ids=ids))
+        analysis = _rd(d, "analysis.json") or {}
+        out = schemas.normalize_shots({"shots": moved, "cast": analysis.get("cast"), "mood": analysis.get("mood")}, script, repairs)
+        pipeline._write(d, "analysis.json", dict(out["analysis"], source="edited"))
+        pipeline._write(d, "shots.json", dict(out["shots"], source="edited"))
+        try:   # the shots now match the new script, so they are not stale
+            h = pipeline._inputs(d, "shots")[1]
+            pfmt.mark_step_done(d, "shots", h, "edited")
+            pfmt.mark_step_done(d, "analysis", h, "edited")
+        except RuntimeError:
+            pass
+        _refresh_review(d)
+    return jsonify(dict(view(d), repairs=repairs))
+
+
+@bp.put("/projects/<pid>/shots")
+def put_shots(pid):
+    d, data = _dir(pid), request.get_json() or {}
+    script = _rd(d, "script.json")
+    if not script:
+        raise ValueError("There is no script yet.")
+    analysis, repairs = _rd(d, "analysis.json") or {}, []
+    out = schemas.normalize_shots({"shots": data.get("shots"), "cast": analysis.get("cast"), "mood": analysis.get("mood")}, script, repairs)
+    pipeline._write(d, "analysis.json", dict(out["analysis"], source="edited"))
+    pipeline._write(d, "shots.json", dict(out["shots"], source="edited"))
+    _refresh_review(d)
+    return jsonify(dict(view(d), repairs=repairs))
+
+
+@bp.post("/projects/<pid>/run")
+def run_step(pid):
+    d, data = _dir(pid), request.get_json() or {}
+    step = data.get("step")
+    try:
+        result = pipeline.run_step(d, step, cfg=_host.load_cfg(), force=bool(data.get("force")))
+    except RuntimeError as e:           # e.g. no AI key for a topic-only brief
+        return jsonify({"error": str(e)}), 400
+    if step in ("script", "shots"):
+        _refresh_review(d)
+    return jsonify({"result": result, "project": view(d)})
+
+
+# ------------------------------------------------------------------ pictures of shots
+def _png(img, fmt="PNG", **kw):
+    buf = io.BytesIO()
+    img.save(buf, format=fmt, **kw)
+    mime = "jpeg" if fmt == "JPEG" else "png"
+    return f"data:image/{mime};base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _shot_pictures(script, shots, size, captions, only=None, fmt="JPEG"):
+    from core import engine
+    R = engine.make_renderer(size[0], size[1], "", "", captions, {"look": "storybook"})
+    order, by_id, out = list(vocab.CAST), {ln["id"]: ln for ln in script["lines"]}, {}
+    for sh in shots:
+        if only and sh["id"] not in only:
+            continue
+        if hasattr(R, "focus"):
+            R.focus = [None] * len(R.focus)       # every picture starts from rest, not from the previous shot's movement
+        text = by_id[sh["line_ids"][0]]["text"] if captions else ""
+        img = R.frame(40, 1.3, .7, True, vocab.to_engine_theme(sh["time"], sh["weather"]), text,
+                      engine.POSES.get(vocab.to_engine_pose(sh["emotion"]), "n"), 0, order.index(sh["speaker"]),
+                      (sh["location"], sh["time"], sh["weather"]))
+        out[sh["id"]] = _png(img, fmt, **({"quality": 82} if fmt == "JPEG" else {}))
+    return out
+
+
+@bp.post("/projects/<pid>/thumbs")
+def thumbs(pid):
+    d = _dir(pid)
+    script, shots = _rd(d, "script.json"), _rd(d, "shots.json")
+    if not (script and shots):
+        return jsonify({"thumbs": {}})
+    key = (pid, pipeline._hash(script["lines"], shots["shots"]))
+    if key not in _THUMBS:
+        if len(_THUMBS) > 24:
+            _THUMBS.clear()
+        _THUMBS[key] = _shot_pictures(script, shots["shots"], THUMB_SIZE, False)
+    return jsonify({"thumbs": _THUMBS[key]})
+
+
+@bp.post("/projects/<pid>/preview")
+def preview_shot(pid):
+    d, data = _dir(pid), request.get_json() or {}
+    script, shots = _rd(d, "script.json"), _rd(d, "shots.json")
+    if not (script and shots):
+        raise ValueError("Plan the scenes first.")
+    sid = data.get("shot")
+    if not any(s["id"] == sid for s in shots["shots"]):
+        raise LookupError(f"Shot '{sid}' was not found")
+    # preview a shot as the editor currently shows it (unsaved changes included), falling back to the saved one
+    shot = dict(next(s for s in shots["shots"] if s["id"] == sid))
+    for k in ("time", "weather", "emotion", "location"):
+        if isinstance(data.get(k), str):
+            shot[k] = data[k]
+    for k, allowed in (("time", vocab.TIMES), ("weather", vocab.WEATHERS), ("emotion", vocab.EMOTIONS)):
+        if shot[k] not in allowed:
+            raise ValueError(f"Unknown {k} '{shot[k]}'")
+    pics = _shot_pictures(script, [shot], (360, 640), bool(data.get("captions", True)), fmt="PNG")
+    thumb = _shot_pictures(script, [shot], THUMB_SIZE, False)
+    return jsonify({"image": pics[sid], "thumb": thumb[sid]})
+
+
+# ------------------------------------------------------------------ what a project uses, and whether it can be drawn
+@bp.get("/projects/<pid>/assets")
+def project_assets(pid):
+    d = _dir(pid)
+    shots = (_rd(d, "shots.json") or {}).get("shots", [])
+    drawn, used = _drawn(), {"cast": {}, "location": {}, "prop": {}}
+    for sh in shots:
+        for c in sh["cast_present"]:
+            used["cast"][c] = used["cast"].get(c, 0) + 1
+        used["location"][sh["location"]] = used["location"].get(sh["location"], 0) + 1
+        for p in sh["props"]:
+            used["prop"][p] = used["prop"].get(p, 0) + 1
+    rows = []
+    for kind, counts in used.items():
+        for i, n in sorted(counts.items(), key=lambda t: -t[1]):
+            label = vocab.CAST_INFO[i].split(":")[0] if kind == "cast" else _label(i)
+            rows.append({"kind": "character" if kind == "cast" else kind, "id": i, "label": label, "shots": n, "drawn": i in drawn[kind]})
+    return jsonify({"assets": rows, "planned": sum(1 for r in rows if not r["drawn"]), "total": len(rows)})
+
+
+# ------------------------------------------------------------------ render
+def _int_range(v, lo, hi, what):
+    v = int(v)
+    if not lo <= v <= hi:
+        raise ValueError(f"{what} must be between {lo} and {hi}")
+    return v
+
+
+def _run_render(job_id, d, kw):
+    host = _host
+    try:
+        def progress(f, msg):
+            with host.JOBS_LOCK:
+                if job_id in host.JOBS:
+                    host.JOBS[job_id].update(progress=int(f * 100), message=msg)
+
+        res = pipeline.render(d, progress=progress, **kw)
+        done = {"status": "completed", "progress": 100, "message": res["message"], "error": None, "output": res["output"],
+                "cached": res["status"] == "cached"}
+    except Exception as e:                       # the job table is the only place the UI can read a failure from
+        done = {"status": "failed", "progress": 0, "message": "", "error": str(e), "output": None}
+    with host.JOBS_LOCK:
+        host.JOBS[job_id] = done
+        host._prune_jobs()
+
+
+@bp.post("/projects/<pid>/render")
+def render(pid):
+    d, data = _dir(pid), request.get_json() or {}
+    if not (_rd(d, "script.json") and _rd(d, "shots.json")):
+        raise ValueError("Write the script and plan the scenes before rendering.")
+    size = data.get("size") or [720, 1280]
+    voice = str(data.get("voice") or "silent")
+    if not re.fullmatch(r"[\w:.\-]{1,80}", voice):
+        raise ValueError("Invalid voice")
+    look = data.get("look") or "storybook"
+    if look not in RENDER_LOOKS:
+        raise ValueError("Unknown look")
+    music = data.get("music") or None
+    if music and not os.path.isfile(music):
+        raise ValueError("The background music file was not found.")
+    kw = dict(voice=voice, size=(_int_range(size[0], 144, 4096, "Width"), _int_range(size[1], 144, 4096, "Height")),
+              fps=_int_range(data.get("fps", 30), 8, 60, "Frame rate"), look=look, captions=bool(data.get("captions", True)),
+              music=music, music_vol=min(1.0, max(0.0, float(data.get("music_vol", .15)))),
+              cap_scale=min(2.0, max(.5, float(data.get("cap_scale", 1.0)))), force=bool(data.get("force")))
+    if data.get("duration"):
+        kw["duration"] = float(data["duration"])
+    if voice.startswith("eleven:"):
+        cfg = _host.load_cfg()
+        if not (cfg.get("eleven_api_key") or "").strip():
+            raise ValueError("No ElevenLabs API key. Add one in Settings or choose another voice.")
+        kw["tts_cfg"] = _host._eleven_cfg(cfg)
+    job_id = str(uuid.uuid4())
+    with _host.JOBS_LOCK:
+        _host.JOBS[job_id] = {"status": "processing", "progress": 0, "message": "Starting...", "error": None, "output": None}
+    threading.Thread(target=_run_render, args=(job_id, d, kw), daemon=True).start()
+    return jsonify({"job_id": job_id, "status": "processing"})

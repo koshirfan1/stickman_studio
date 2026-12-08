@@ -1,0 +1,61 @@
+'use strict';
+/* Settings drawer: the AI provider and the ElevenLabs key. Whisper models, several keys and the rest stay in the Classic editor. */
+
+ST.openSettings = function openSettings() {
+  const c = S.cfg || {};
+  let provider = c.provider || 'claude';
+  const key = (placeholder) => h('input', { class: 'input', type: 'password', autocomplete: 'off', placeholder });
+  const claudeKey = key(c.has_api_key ? `Saved ${c.api_key_masked}. Paste a new key to replace it.` : 'sk-ant-...');
+  const claudeModel = h('input', { class: 'input', value: c.model || '' });
+  const groqKey = key(c.has_groq_api_key ? `${c.groq_key_count} saved. Paste another key to add it.` : 'gsk_...');
+  const groqModel = h('input', { class: 'input', value: c.groq_model || '' });
+  const ollamaUrl = h('input', { class: 'input', value: c.ollama_url || 'http://localhost:11434' });
+  const ollamaModel = h('input', { class: 'input', value: c.ollama_model || '' });
+  const elevenKey = key(c.has_eleven_api_key ? `${c.eleven_key_count} saved. Paste another key to add it.` : 'Optional. Adds ElevenLabs voices to Audio.');
+  const panes = {
+    claude: h('div', {}, field('Claude API key', claudeKey), field('Model', claudeModel)),
+    groq: h('div', {}, field('Groq API key', groqKey, { hint: 'Free keys work. Add several and Studio rotates when one runs out.' }), field('Model', groqModel)),
+    ollama: h('div', {}, field('Ollama address', ollamaUrl), field('Model', ollamaModel, { hint: 'Small local models often struggle with Roman Urdu. Claude or Groq give better scenes.' })),
+  };
+  const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'AI provider' },
+    [['claude', 'Claude'], ['groq', 'Groq'], ['ollama', 'Ollama, on this computer']].map(([id, label]) => h('button', { class: 'seg-btn', type: 'button', 'data-p': id, onclick: () => setP(id) }, label)));
+  const setP = (id) => {
+    provider = id;
+    $$('.seg-btn', seg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === id)));
+    Object.entries(panes).forEach(([k, el]) => { el.hidden = k !== id; });
+  };
+  const result = h('p', { class: 'muted small', role: 'status' }, '');
+  const body = () => {
+    const b = { provider, model: claudeModel.value, groq_model: groqModel.value, ollama_url: ollamaUrl.value, ollama_model: ollamaModel.value };
+    if (claudeKey.value.trim()) b.api_key = claudeKey.value.trim();
+    if (groqKey.value.trim()) b.groq_api_key = groqKey.value.trim();
+    if (elevenKey.value.trim()) b.eleven_api_key = elevenKey.value.trim();
+    return b;
+  };
+  const test = h('button', { class: 'btn quiet', type: 'button' }, 'Test connection');
+  test.onclick = () => busy(test, 'Testing...', async () => {
+    result.className = 'muted small';
+    try { const r = await call('/ai/test', 'POST', body()); result.textContent = `Connected. The AI replied: ${r.reply}`; }
+    catch (e) { result.textContent = e.message; result.className = 'error-text small'; }
+  });
+  const saveBtn = h('button', { class: 'btn primary', type: 'button' }, 'Save settings');
+  const dlg = h('dialog', { class: 'drawer', 'aria-label': 'Settings' },
+    h('div', { class: 'drawer-head' }, h('h2', {}, 'Settings'), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close settings', onclick: () => dlg.close() }, icon('close'))),
+    h('h3', {}, 'AI for scripts and scenes'), seg, panes.claude, panes.groq, panes.ollama,
+    h('div', { class: 'row gap center' }, test), result,
+    h('h3', {}, 'ElevenLabs voices'), field('API key', elevenKey),
+    h('p', { class: 'muted small' }, 'Keys are stored on this computer and never shown in full.'),
+    h('div', { class: 'drawer-foot' },
+      h('a', { class: 'link', href: 'classic.html' }, 'More options in the Classic editor'), saveBtn));
+  saveBtn.onclick = () => busy(saveBtn, 'Saving...', async () => {
+    S.cfg = await call('/config', 'POST', body());
+    toast('Settings saved.');
+    dlg.close();
+    if (!S.pid) renderWork(); else if (S.step === 'script' || S.step === 'scenes') renderWork();
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  document.body.append(dlg);
+  setP(provider);
+  dlg.showModal();
+};
