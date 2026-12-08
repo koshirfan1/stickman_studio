@@ -9,8 +9,12 @@ from core.assets.manifest import DEFAULT_LOCATION, DEFAULT_SPEAKER, EMOTIONS as 
 from core.assets.registry import default_registry
 
 _lib = default_registry()
-if _lib.errors:   # a broken or missing library must be loud: silently empty lists would make every plan wrong
-    raise RuntimeError("The asset library is missing or invalid:\n  " + "\n  ".join(_lib.errors))
+if _lib.errors:
+    # One bad manifest must not stop the whole app from starting: the registry has already skipped it, so say so loudly
+    # and carry on with the rest. (tests/test_assets.py fails when the shipped library has any error, so it cannot ship;
+    # a library that is missing or has no default location/speaker still stops here, at the assert below.)
+    import sys
+    print("WARNING: some asset library files were skipped:\n  " + "\n  ".join(_lib.errors), file=sys.stderr)
 
 # ---- from the library (id -> names) -------------------------------------------------------------------------------
 CAST = _lib.table("character")          # order = engine speaker index (chacha 0, gulu 1, khala 2)

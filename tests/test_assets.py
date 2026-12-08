@@ -160,3 +160,23 @@ class MatchingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BrokenManifestDoesNotStopTheApp(unittest.TestCase):
+    """An invalid manifest (for example one copied in by hand) is skipped with a warning; the backend still starts."""
+
+    def test_backend_imports_with_a_bad_manifest_present(self):
+        import shutil
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            root = os.path.join(tmp, "stickman_studio")
+            shutil.copytree(ROOT, root, ignore=shutil.ignore_patterns(".git", "node_modules", "__pycache__", "tests", "electron"))
+            loc = os.path.join(root, "core", "assets", "library", "locations")
+            with open(os.path.join(loc, "drawing room.json"), "w", encoding="utf-8") as f:
+                json.dump({"id": "drawing room", "kind": "location", "names": ["x"], "tags": [], "params": {"source": "procedural"}}, f)
+            r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r); import backend.api as a; "
+                                "from core.agents import vocab; print(len(vocab.LOCATIONS))" % root],
+                               capture_output=True, text=True, timeout=120)
+            self.assertEqual(r.returncode, 0, r.stderr[-600:])
+            self.assertEqual(r.stdout.strip(), "13")
+            self.assertIn("drawing room.json", r.stderr)   # and it said why
