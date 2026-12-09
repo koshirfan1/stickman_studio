@@ -1,0 +1,285 @@
+{
+  "id": "prop.mango_tree",
+  "kind": "prop",
+  "names": [
+    "mango tree",
+    "aam ka darakht",
+    "آم کا درخت"
+  ],
+  "tags": [
+    "tree",
+    "nature",
+    "fruit"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 32,
+        "cy": 34,
+        "rx": 18,
+        "ry": 16,
+        "c": "dark_green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 68,
+        "cy": 34,
+        "rx": 18,
+        "ry": 16,
+        "c": "dark_green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 24,
+        "rx": 20,
+        "ry": 13,
+        "c": "dark_green"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            42,
+            88
+          ],
+          [
+            58,
+            88
+          ],
+          [
+            66,
+            100
+          ],
+          [
+            34,
+            100
+          ]
+        ],
+        "c": "dark_wood"
+      },
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 44,
+        "w": 14,
+        "h": 50,
+        "c": "brown"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            48,
+            54
+          ],
+          [
+            32,
+            40
+          ]
+        ],
+        "w": 5,
+        "c": "brown"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            52,
+            52
+          ],
+          [
+            68,
+            38
+          ]
+        ],
+        "w": 5,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 34,
+        "cy": 38,
+        "rx": 17,
+        "ry": 14,
+        "c": "green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 66,
+        "cy": 38,
+        "rx": 17,
+        "ry": 14,
+        "c": "green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 28,
+        "rx": 21,
+        "ry": 14,
+        "c": "green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 40,
+        "rx": 18,
+        "ry": 12,
+        "c": "green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 36,
+        "rx": 3,
+        "ry": 4,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 42,
+        "cy": 26,
+        "rx": 3,
+        "ry": 4,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 56,
+        "cy": 32,
+        "rx": 3,
+        "ry": 4,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 71,
+        "cy": 36,
+        "rx": 3,
+        "ry": 4,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 48,
+        "cy": 42,
+        "rx": 3,
+        "ry": 4,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 72.5,
+        "cy": 86,
+        "rx": 11.5,
+        "ry": 2.5,
+        "c": "dark_wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 67,
+        "cy": 84,
+        "rx": 4,
+        "ry": 3.5,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 73,
+        "cy": 82,
+        "rx": 4,
+        "ry": 3.5,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 78,
+        "cy": 84,
+        "rx": 4,
+        "ry": 3.5,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 70,
+        "cy": 86,
+        "rx": 4,
+        "ry": 3.5,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 86,
+        "rx": 4,
+        "ry": 3.5,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 72.5,
+        "cy": 98,
+        "rx": 7.5,
+        "ry": 2,
+        "c": "dark_wood"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            61,
+            86
+          ],
+          [
+            84,
+            86
+          ],
+          [
+            80,
+            99
+          ],
+          [
+            65,
+            99
+          ]
+        ],
+        "c": "wood"
+      },
+      {
+        "t": "rect",
+        "x": 61,
+        "y": 86,
+        "w": 23,
+        "h": 3,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            63,
+            92
+          ],
+          [
+            82,
+            92
+          ]
+        ],
+        "w": 1.5,
+        "c": "dark_wood"
+      }
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: mango tree"
+}

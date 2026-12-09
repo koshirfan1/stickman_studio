@@ -227,6 +227,10 @@ input[type='range'] { accent-color: var(--teal); width: 220px; }
 .asset { background: var(--white); border: 1px solid var(--rule); border-radius: var(--r-m); padding: 12px 14px; }
 .asset-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .asset-names { margin: 4px 0; color: var(--ink-2); font-size: 0.88rem; }
+.asset-draw { margin-top: 8px; padding: 5px 11px; font-size: 0.85rem; }
+.draw-result { margin-top: 14px; display: grid; gap: 8px; justify-items: center; text-align: center; }
+.draw-result .small { justify-self: stretch; text-align: left; }
+.draw-img { max-width: 100%; max-height: 260px; border: 1px solid var(--rule); border-radius: var(--r-m); background: repeating-conic-gradient(#eef1f0 0 25%, #fff 0 50%) 0 0 / 18px 18px; }
 .builder-note { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
 
 /* ---- audio, preview, export */

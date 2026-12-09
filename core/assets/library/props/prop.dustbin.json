@@ -1,0 +1,169 @@
+{
+  "id": "prop.dustbin",
+  "kind": "prop",
+  "names": [
+    "dustbin",
+    "trash bin",
+    "kachra dan",
+    "کوڑا دان"
+  ],
+  "tags": [
+    "street",
+    "city",
+    "trash"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 20,
+        "y": 28,
+        "w": 10,
+        "h": 5,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            26,
+            32
+          ],
+          [
+            74,
+            32
+          ],
+          [
+            69,
+            92
+          ],
+          [
+            31,
+            92
+          ]
+        ],
+        "c": "green"
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 40,
+        "w": 6,
+        "h": 44,
+        "c": "dark_green",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 58,
+        "y": 40,
+        "w": 6,
+        "h": 44,
+        "c": "dark_green",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 58,
+        "rx": 6,
+        "ry": 6,
+        "c": "cream"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            50,
+            54
+          ],
+          [
+            54,
+            61
+          ],
+          [
+            46,
+            61
+          ]
+        ],
+        "c": "dark_green"
+      },
+      {
+        "t": "rect",
+        "x": 23,
+        "y": 29,
+        "w": 54,
+        "h": 5,
+        "c": "dark_green",
+        "r": 2
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            24,
+            29
+          ],
+          [
+            76,
+            29
+          ],
+          [
+            70,
+            22
+          ],
+          [
+            30,
+            22
+          ]
+        ],
+        "c": "dark_green"
+      },
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 19,
+        "w": 14,
+        "h": 4,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 61,
+        "y": 92,
+        "w": 6,
+        "h": 8,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 32,
+        "cy": 92,
+        "rx": 8,
+        "ry": 8,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 32,
+        "cy": 92,
+        "rx": 3.5,
+        "ry": 3.5,
+        "c": "grey"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: dustbin"
+}

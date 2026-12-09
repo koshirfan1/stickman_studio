@@ -1,7 +1,7 @@
 """Storybook look: a painted market-square background, an original cartoon cast
 (several characters in one scene) and long cast shadows on the ground.
 
-Enable it with  style={"look": "storybook"}.  A scene may carry  "speaker": 0|1|2
+Enable it with  style={"look": "storybook"}. A scene may use the character library index as its "speaker".
 to choose who talks.  Everything is drawn with Pillow, no image files are needed,
 so the characters and the background can later be swapped for hand-made art.
 """
@@ -446,6 +446,7 @@ scn.register_location("bazaar", paint_bazaar, fallback=True)
 # ------------------------------------------------------------------ renderer
 SLOTS = [(.30, .88, 1.0), (.64, .73, .56), (.86, .71, .50)]   # x, feet y, scale of each character
 FRONT = {1: (.66, .84, .82), 2: (.77, .86, .84)}              # where a back character steps forward to talk
+PROP_SLOTS = [(.76, .64), (.55, .62), (.89, .615), (.37, .60)]    # x, feet y of the 1st..4th prop of a shot: the back row, behind the cast (the right side is the least crowded)
 SHADOW_ALPHA = {"day": .32, "rain": .14, "night": .20}
 
 
@@ -453,7 +454,7 @@ class StorybookRenderer(Renderer):
     """Same frame() contract as Renderer, with the storybook look and a speaker argument.
 
     A frame is built from layers, back to front:
-      1 background (location painter, graded for time and weather)   2 props (none drawn yet)
+      1 background (location painter, graded for time and weather)   2 props (the ones that have a drawing)
       3 characters with their shadows                                4 weather effects
       5 paper grain                                                  6 title and captions, then the scene fade
     """
@@ -461,6 +462,8 @@ class StorybookRenderer(Renderer):
     def __init__(self, W, H, title, sub, captions, style=None, cap_scale=1.0):
         super().__init__(W, H, title, sub, captions, style, cap_scale)
         self._bg = {}
+        self._props = {}
+        self._character_art = {}
         self._cache = {}
         self.focus = [None] * len(CAST)
         rng = np.random.RandomState(5)
@@ -492,10 +495,72 @@ class StorybookRenderer(Renderer):
         oy = int(clamp01(.5 + .5 * math.sin(now * .17 + 1)) * (bh_ - self.H))
         return bg.crop((ox, oy, ox + self.W, oy + self.H))
 
-    def layer_props(self, img, look, now):
-        return img   # P1 draws props here (behind the characters)
+    def _prop_picture(self, prop_id):
+        """The drawn prop at the right size for this frame (None when it has no drawing). Kept for the whole render."""
+        if prop_id not in self._props:
+            from core.assets import prop_art
+            h = self.H * prop_art.SIZE_HEIGHT[prop_art.size_of(prop_id)]
+            self._props[prop_id] = prop_art.image(prop_id, h, max_width_px=self.W * .36)
+        return self._props[prop_id]
+
+    def layer_props(self, img, look, now, props=()):
+        """The props of the shot, standing in the back row behind the characters. A prop with no drawing is skipped."""
+        if not props:
+            return img
+        from core.assets import prop_art
+        items = []
+        # the smallest prop gets the best-seen spot (a book hidden behind a character is lost); tall props show anyway
+        shown = sorted(list(dict.fromkeys(props))[:len(PROP_SLOTS)], key=lambda p: prop_art.SIZES.index(prop_art.size_of(p)))
+        for k, pid in enumerate(shown):
+            pic = self._prop_picture(pid)
+            if pic is not None:
+                items.append((PROP_SLOTS[k][1], PROP_SLOTS[k][0], pic))
+        sa = scn.shadow_alpha(look)
+        for y, x, pic in sorted(items, key=lambda t: t[0]):
+            fy, fx = int(y * self.H), int(x * self.W)
+            edge = pic.width // 2 + int(.02 * self.W)
+            fx = max(edge, min(self.W - edge, fx))              # a wide prop moves in instead of being cut off by the frame
+            sw, sh_ = int(pic.width * .95), max(6, int(pic.width * .16))
+            mask = Image.new("L", (sw, sh_), 0)
+            ImageDraw.Draw(mask).ellipse([0, 0, sw - 1, sh_ - 1], fill=int(255 * sa))
+            mask = mask.filter(ImageFilter.GaussianBlur(max(1.0, sh_ / 5)))
+            img.paste(Image.new("RGB", mask.size, (52, 32, 24)), (fx - sw // 2, fy - sh_ // 2), mask)
+            img.paste(pic, (fx - pic.width // 2, fy - pic.height), pic)
+        return img
 
     def layer_characters(self, img, look, i, e, talk, kind, speaker):
+        return self._layer_characters(img, look, i, e, talk, kind, speaker, None)
+
+    def _character_picture(self, character_id, ps):
+        key = (character_id, round(ps, 3))
+        if key not in self._character_art:
+            from core.assets import character_art
+            art = character_art.image(character_id, int(GY * ps))
+            if art is None:
+                self._character_art[key] = None
+            else:
+                canvas = Image.new("RGBA", (max(1, int(CW * ps)), max(1, int(CH * ps))), (0, 0, 0, 0))
+                width = min(art.width, canvas.width)
+                if width < art.width:
+                    art = art.resize((width, max(1, round(art.height * width / art.width))), Image.LANCZOS)
+                feet = min(canvas.height, int(GY * ps))
+                canvas.alpha_composite(art, ((canvas.width - art.width) // 2, max(0, feet - art.height)))
+                self._character_art[key] = canvas
+        return self._character_art[key]
+
+    @staticmethod
+    def _speaking_picture(picture, level):
+        picture = picture.copy()
+        width = max(4, round(picture.width * .14))
+        height = max(2, round(picture.height * (.008 + .035 * max(0.0, min(1.0, level)))))
+        x, y = picture.width // 2, round(picture.height * .26)
+        ImageDraw.Draw(picture).ellipse((x - width // 2, y - height // 2, x + width // 2, y + height // 2),
+                                        fill=(130, 30, 30, 255), outline=(52, 32, 24, 255), width=1)
+        return picture
+
+    def _layer_characters(self, img, look, i, e, talk, kind, speaker, cast_present):
+        if cast_present is not None:
+            return self._layer_selected_characters(img, look, i, e, talk, kind, speaker, cast_present)
         W, H = self.W, self.H
         items = []
         for k, sp in enumerate(CAST):
@@ -522,6 +587,45 @@ class StorybookRenderer(Renderer):
             img.paste(ci, (int(x - ci.width / 2), int(y - GY * ps)), ci)
         return img
 
+    def _layer_selected_characters(self, img, look, i, e, talk, kind, speaker, cast_present):
+        from core.agents import vocab
+
+        character_ids = list(vocab.CAST)
+        speaker = max(0, min(len(character_ids) - 1, int(speaker or 0)))
+        speaker_id = character_ids[speaker]
+        present = cast_present if isinstance(cast_present, (list, tuple)) else ()
+        selected = list(dict.fromkeys(cid for cid in present if cid in character_ids))
+        if speaker_id not in selected:
+            selected.insert(0, speaker_id)
+        selected = [speaker_id] + [cid for cid in selected if cid != speaker_id]
+        selected = selected[:3]
+        W, H = self.W, self.H
+        positions = ((.50, .87, .82), (.25, .75, .52), (.78, .75, .52))
+        items = []
+        for cid, (x, y, scale) in zip(selected, positions):
+            ps = (H / 1920.0) * 1.35 * scale
+            if cid in ("chacha", "gulu", "khala"):
+                index = {"chacha": 0, "gulu": 1, "khala": 2}[cid]
+                if cid == speaker_id and talk:
+                    picture = draw_char(CAST[index], ps, i, float(e), True, kind, False, 0.0)
+                else:
+                    picture = self._static_char(index, ps, i, (i + index * 37) % 90 < 3)
+            else:
+                picture = self._character_picture(cid, ps)
+                if picture is None:
+                    continue
+                if cid == speaker_id and talk:
+                    picture = self._speaking_picture(picture, float(e))
+            items.append((y * H, x * W, picture, int(GY * ps)))
+
+        shadow_alpha = scn.shadow_alpha(look)
+        for y, x, picture, feet in sorted(items, key=lambda item: item[0]):
+            shadow, ground = make_shadow(picture, feet, shadow_alpha)
+            img.paste(shadow, (int(x - picture.width / 2), int(y - ground)), shadow)
+        for y, x, picture, feet in sorted(items, key=lambda item: item[0]):
+            img.paste(picture, (int(x - picture.width / 2), int(y - feet)), picture)
+        return img
+
     def layer_weather(self, img, look):
         if look.weather == "rain":
             d = ImageDraw.Draw(img)
@@ -544,14 +648,18 @@ class StorybookRenderer(Renderer):
                 d.text((W // 2, y), ln, font=self.Fc, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(40, 24, 16)); y += r(75)
         return img
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None):
-        """`look` (a scene.Look) wins over the old `theme` when given."""
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None):
+        """`look` wins over `theme`; props and selected cast ids add drawn layers."""
         theme = theme if theme in THEMES else "day"
         look = scn.Look(*look) if look else scn.from_theme(theme)
-        speaker = max(0, min(len(CAST) - 1, int(speaker or 0)))
+        from core.agents import vocab
+        character_ids = list(vocab.CAST)
+        speaker = max(0, min(len(character_ids) - 1, int(speaker or 0)))
+        if cast_present is None and speaker >= len(CAST):
+            cast_present = (character_ids[speaker],)
         img = self.layer_background(look, now)
-        img = self.layer_props(img, look, now)
-        img = self.layer_characters(img, look, i, e, talk, kind, speaker)
+        img = self.layer_props(img, look, now, props)
+        img = self._layer_characters(img, look, i, e, talk, kind, speaker, cast_present)
         img = self.layer_weather(img, look)
         img.paste(self.grain, (0, 0), self.grain)
         img = self.layer_text(img, text)

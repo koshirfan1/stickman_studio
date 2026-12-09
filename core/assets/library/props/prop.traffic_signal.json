@@ -1,0 +1,147 @@
+{
+  "id": "prop.traffic_signal",
+  "kind": "prop",
+  "names": [
+    "traffic signal",
+    "traffic light",
+    "ٹریفک سگنل"
+  ],
+  "tags": [
+    "street",
+    "traffic",
+    "city"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 93,
+        "w": 28,
+        "h": 7,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 85,
+        "w": 16,
+        "h": 9,
+        "c": "grey",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 47,
+        "y": 56,
+        "w": 6,
+        "h": 30,
+        "c": "metal"
+      },
+      {
+        "t": "rect",
+        "x": 37,
+        "y": 14,
+        "w": 26,
+        "h": 45,
+        "c": "dark",
+        "r": 4
+      },
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 11,
+        "w": 14,
+        "h": 4,
+        "c": "grey",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 23,
+        "rx": 6.5,
+        "ry": 6.5,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 23,
+        "rx": 5,
+        "ry": 5,
+        "c": "red"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 36.5,
+        "rx": 6.5,
+        "ry": 6.5,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 36.5,
+        "rx": 5,
+        "ry": 5,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 50,
+        "rx": 6.5,
+        "ry": 6.5,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 50,
+        "rx": 5,
+        "ry": 5,
+        "c": "green"
+      },
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 16,
+        "w": 14,
+        "h": 2.5,
+        "c": "grey",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 29.5,
+        "w": 14,
+        "h": 2.5,
+        "c": "grey",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 43,
+        "w": 14,
+        "h": 2.5,
+        "c": "grey",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: traffic signal"
+}

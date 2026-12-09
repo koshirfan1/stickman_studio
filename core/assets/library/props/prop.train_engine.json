@@ -1,0 +1,256 @@
+{
+  "id": "prop.train_engine",
+  "kind": "prop",
+  "names": [
+    "train engine",
+    "ٹرین انجن"
+  ],
+  "tags": [
+    "vehicle",
+    "train",
+    "transport"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 70,
+        "cy": 24,
+        "rx": 6,
+        "ry": 4,
+        "c": "white"
+      },
+      {
+        "t": "ellipse",
+        "cx": 62,
+        "cy": 20,
+        "rx": 8,
+        "ry": 5,
+        "c": "cream"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            68,
+            46
+          ],
+          [
+            76,
+            46
+          ],
+          [
+            78,
+            30
+          ],
+          [
+            66,
+            30
+          ]
+        ],
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 54,
+        "cy": 43,
+        "rx": 6,
+        "ry": 5,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 12,
+        "y": 30,
+        "w": 32,
+        "h": 5,
+        "c": "red",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 35,
+        "w": 28,
+        "h": 44,
+        "c": "blue",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 20,
+        "y": 41,
+        "w": 16,
+        "h": 14,
+        "c": "sky",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 40,
+        "y": 46,
+        "w": 42,
+        "h": 32,
+        "c": "red",
+        "r": 4
+      },
+      {
+        "t": "rect",
+        "x": 48,
+        "y": 46,
+        "w": 3,
+        "h": 32,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 62,
+        "y": 46,
+        "w": 3,
+        "h": 32,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 74,
+        "y": 46,
+        "w": 10,
+        "h": 32,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 84,
+        "cy": 54,
+        "rx": 3.5,
+        "ry": 4.5,
+        "c": "yellow"
+      },
+      {
+        "t": "rect",
+        "x": 12,
+        "y": 76,
+        "w": 74,
+        "h": 7,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            82,
+            76
+          ],
+          [
+            94,
+            94
+          ],
+          [
+            78,
+            94
+          ]
+        ],
+        "c": "red"
+      },
+      {
+        "t": "ellipse",
+        "cx": 24,
+        "cy": 88,
+        "rx": 12,
+        "ry": 12,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 24,
+        "cy": 88,
+        "rx": 7,
+        "ry": 7,
+        "c": "red"
+      },
+      {
+        "t": "ellipse",
+        "cx": 48,
+        "cy": 88,
+        "rx": 12,
+        "ry": 12,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 48,
+        "cy": 88,
+        "rx": 7,
+        "ry": 7,
+        "c": "red"
+      },
+      {
+        "t": "ellipse",
+        "cx": 70,
+        "cy": 91,
+        "rx": 9,
+        "ry": 9,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 70,
+        "cy": 91,
+        "rx": 5,
+        "ry": 5,
+        "c": "gold"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            24,
+            88
+          ],
+          [
+            70,
+            91
+          ]
+        ],
+        "w": 3,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 24,
+        "cy": 88,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 48,
+        "cy": 88,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 70,
+        "cy": 91,
+        "rx": 2,
+        "ry": 2,
+        "c": "red"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: train engine"
+}

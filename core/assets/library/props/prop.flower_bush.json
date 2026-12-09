@@ -1,0 +1,189 @@
+{
+  "id": "prop.flower_bush",
+  "kind": "prop",
+  "names": [
+    "flower bush",
+    "phool ki jhaadi",
+    "پھول کی جھاڑی"
+  ],
+  "tags": [
+    "nature",
+    "park",
+    "flowers"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 76,
+        "rx": 38,
+        "ry": 24,
+        "c": "dark_green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 26,
+        "cy": 68,
+        "rx": 18,
+        "ry": 18,
+        "c": "dark_green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 74,
+        "cy": 68,
+        "rx": 18,
+        "ry": 18,
+        "c": "dark_green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 54,
+        "rx": 22,
+        "ry": 20,
+        "c": "dark_green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 30,
+        "cy": 74,
+        "rx": 18,
+        "ry": 16,
+        "c": "green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 70,
+        "cy": 74,
+        "rx": 18,
+        "ry": 16,
+        "c": "green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 64,
+        "rx": 22,
+        "ry": 18,
+        "c": "green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 84,
+        "rx": 28,
+        "ry": 15,
+        "c": "green"
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 93,
+        "w": 72,
+        "h": 7,
+        "c": "dark_green",
+        "r": 3
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 68,
+        "rx": 5,
+        "ry": 5,
+        "c": "pink"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 68,
+        "rx": 2,
+        "ry": 2,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 50,
+        "rx": 5.5,
+        "ry": 5.5,
+        "c": "red"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 50,
+        "rx": 2.2,
+        "ry": 2.2,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 71,
+        "cy": 68,
+        "rx": 5,
+        "ry": 5,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 71,
+        "cy": 68,
+        "rx": 2,
+        "ry": 2,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 42,
+        "cy": 78,
+        "rx": 4.5,
+        "ry": 4.5,
+        "c": "purple"
+      },
+      {
+        "t": "ellipse",
+        "cx": 42,
+        "cy": 78,
+        "rx": 1.8,
+        "ry": 1.8,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 60,
+        "cy": 80,
+        "rx": 4.5,
+        "ry": 4.5,
+        "c": "pink"
+      },
+      {
+        "t": "ellipse",
+        "cx": 60,
+        "cy": 80,
+        "rx": 1.8,
+        "ry": 1.8,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 44,
+        "cy": 42,
+        "rx": 4,
+        "ry": 2.5,
+        "c": "green"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: flower bush"
+}

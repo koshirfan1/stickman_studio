@@ -1,0 +1,123 @@
+{
+  "id": "prop.post_box",
+  "kind": "prop",
+  "names": [
+    "post box",
+    "dak ticket",
+    "ڈاک ٹکٹ"
+  ],
+  "tags": [
+    "street",
+    "mail",
+    "city"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 30,
+        "y": 92,
+        "w": 40,
+        "h": 8,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 34,
+        "y": 36,
+        "w": 32,
+        "h": 57,
+        "c": "red"
+      },
+      {
+        "t": "rect",
+        "x": 32,
+        "y": 84,
+        "w": 36,
+        "h": 8,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 31,
+        "y": 33,
+        "w": 38,
+        "h": 6,
+        "c": "red",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 33,
+        "rx": 19,
+        "ry": 11,
+        "c": "red"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 21,
+        "rx": 3.5,
+        "ry": 3,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 37,
+        "y": 43,
+        "w": 26,
+        "h": 8,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 41,
+        "y": 45,
+        "w": 18,
+        "h": 4,
+        "c": "white",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 41,
+        "y": 56,
+        "w": 18,
+        "h": 16,
+        "c": "cream",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 58,
+        "w": 14,
+        "h": 4,
+        "c": "black",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 77,
+        "rx": 3.5,
+        "ry": 3.5,
+        "c": "gold"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: post box"
+}

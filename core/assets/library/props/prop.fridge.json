@@ -1,0 +1,152 @@
+{
+  "id": "prop.fridge",
+  "kind": "prop",
+  "names": [
+    "fridge",
+    "refrigerator",
+    "ریفریجریٹئر"
+  ],
+  "tags": [
+    "indoor",
+    "kitchen",
+    "appliance"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 28,
+        "y": 96,
+        "w": 8,
+        "h": 4,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 64,
+        "y": 96,
+        "w": 8,
+        "h": 4,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 12,
+        "w": 52,
+        "h": 85,
+        "c": "white",
+        "r": 4
+      },
+      {
+        "t": "rect",
+        "x": 26,
+        "y": 14,
+        "w": 48,
+        "h": 24,
+        "c": "cream",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 39,
+        "w": 52,
+        "h": 2.5,
+        "c": "grey"
+      },
+      {
+        "t": "rect",
+        "x": 26,
+        "y": 43,
+        "w": 48,
+        "h": 52,
+        "c": "cream",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 30,
+        "y": 20,
+        "w": 3,
+        "h": 14,
+        "c": "metal",
+        "r": 1.5
+      },
+      {
+        "t": "rect",
+        "x": 30,
+        "y": 48,
+        "w": 3,
+        "h": 22,
+        "c": "metal",
+        "r": 1.5
+      },
+      {
+        "t": "rect",
+        "x": 48,
+        "y": 48,
+        "w": 16,
+        "h": 18,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 51,
+        "y": 52,
+        "w": 10,
+        "h": 11,
+        "c": "sky",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 64,
+        "cy": 24,
+        "rx": 3,
+        "ry": 3,
+        "c": "red"
+      },
+      {
+        "t": "rect",
+        "x": 52,
+        "y": 22,
+        "w": 7,
+        "h": 7,
+        "c": "yellow",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 56,
+        "y": 74,
+        "w": 10,
+        "h": 9,
+        "c": "pink",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 28,
+        "y": 94,
+        "w": 44,
+        "h": 3,
+        "c": "grey",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: fridge"
+}

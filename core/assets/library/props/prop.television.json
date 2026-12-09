@@ -1,0 +1,178 @@
+{
+  "id": "prop.television",
+  "kind": "prop",
+  "names": [
+    "television",
+    "tv",
+    "ٹی وی"
+  ],
+  "tags": [
+    "indoor",
+    "appliance",
+    "home"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 90,
+        "w": 6,
+        "h": 10,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 76,
+        "y": 90,
+        "w": 6,
+        "h": 10,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 68,
+        "w": 72,
+        "h": 24,
+        "c": "wood",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 72,
+        "w": 20,
+        "h": 16,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 62,
+        "y": 72,
+        "w": 20,
+        "h": 16,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 41,
+        "y": 72,
+        "w": 18,
+        "h": 16,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 76,
+        "w": 14,
+        "h": 4,
+        "c": "grey",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 46,
+        "y": 60,
+        "w": 8,
+        "h": 8,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 65,
+        "w": 28,
+        "h": 3,
+        "c": "black",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 12,
+        "y": 20,
+        "w": 76,
+        "h": 42,
+        "c": "black",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 15,
+        "y": 23,
+        "w": 70,
+        "h": 35,
+        "c": "sky",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 33,
+        "rx": 5,
+        "ry": 5,
+        "c": "yellow"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            15,
+            58
+          ],
+          [
+            38,
+            40
+          ],
+          [
+            60,
+            58
+          ]
+        ],
+        "c": "green"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            45,
+            58
+          ],
+          [
+            68,
+            38
+          ],
+          [
+            85,
+            58
+          ]
+        ],
+        "c": "dark_green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 60,
+        "rx": 1.5,
+        "ry": 1,
+        "c": "red"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: television"
+}

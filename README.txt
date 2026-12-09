@@ -80,17 +80,19 @@ STORYBOOK LOOK (painted scene, several characters)
 --------------------------------------------------
   Pick "Storybook" under Look in the app, or use the CLI:
        python -m core.cli --look storybook --scenes-file scenes.json --voice silent --duration 14 --out demo.mp4
-  scenes.json is a list like [{"text": "...", "theme": "day|rain|night", "pose": "normal|question|excited", "speaker": 0}]
-  speaker: 0 = Chacha Bilal (narrator, front), 1 = Gulu, 2 = Khala Rukhsana. The speaker steps forward and talks.
-  Everything is drawn in code (core/storybook.py): the cast is the CAST list, the scene is paint_background().
-  To use hand-made artwork later, replace draw_char() / paint_background() with PNG layers.
+  scenes.json can include a speaker index (the character's engine_index in core/assets/library/characters) and
+  cast_present (character ids to show in that shot). Chacha Bilal, Gulu and Khala Rukhsana keep indices 0, 1 and 2;
+  added vector characters such as school_boy, doctor and farmer can speak and appear when listed in the cast.
+  Original characters and the painted background are drawn in code (core/storybook.py); vector character artwork
+  lives in each character manifest under core/assets/library/characters/.
 
 STUDIO (WIZARD) UI
 ------------------
-  Home -> pick "I have a script" (lines like "Gulu: kya hua?" choose the speaker; Urdu script works) or "Write it for me" (needs an AI key).
+  Home -> pick "I have a script" (lines like "Gulu: kya hua?" or "Doctor: ..." choose the speaker; Urdu script works)
+  or "Write it for me" (needs an AI key).
   Then move down the rail: Script (edit lines, saved as you type) -> Scenes (storyboard strip, per-shot place/time/weather/mood, live picture)
   -> Assets (what is drawn vs only planned) -> Audio (voice, music, captions) -> Preview (render + player) -> Export (title, description, hashtags).
   "Auto" mode (top right) runs script, scenes and render in one click. "Classic editor" keeps the older all-in-one screen.
-  Things the plan can name but the video cannot show yet (places other than the bazaar, props, camera, transitions, separate voices per
-  character) are marked "planned" in the UI.
+  Things the plan can name but the video cannot show yet (locations without a painter, props without artwork, camera moves,
+  transitions, separate voices per character) are marked "planned" in the UI.
   UI check:  pip install playwright && playwright install chromium && python tools/ui_smoke.py

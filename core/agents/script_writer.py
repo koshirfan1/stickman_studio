@@ -2,13 +2,13 @@
 from core import ai
 from core.agents import llm, schemas, vocab
 
-SYSTEM = (ai.SYSTEM + "\nThe video can have a narrator and up to two more characters talking to each other.")
+SYSTEM = (ai.SYSTEM + "\nA shot can show up to three characters. Use only characters in the provided cast list.")
 
 SCHEMA = ('JSON schema: {"title": "max 4 words", "subtitle": "max 6 words", '
-          '"lines": [{"text": "one or two short spoken sentences", "speaker": "chacha|gulu|khala"}], '
+          '"lines": [{"text": "one or two short spoken sentences", "speaker": "' + '|'.join(vocab.CAST) + '"}], '
           '"description": "2-3 sentences", "hashtags": ["#tag"]}\n'
-          "Characters: " + "; ".join(vocab.CAST_INFO.values()) + ".\n"
-          'Use "chacha" as narrator. Only add gulu/khala when a short dialogue makes the story better. '
+          "Characters (id: description): " + "; ".join(f"{cid}: {desc}" for cid, desc in vocab.CAST_INFO.items()) + ".\n"
+          'Use "chacha" as narrator. Add other characters only when a short dialogue makes the story better. '
           "Write each line exactly as it will be spoken.")
 
 

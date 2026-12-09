@@ -40,6 +40,22 @@ class StorybookLook(unittest.TestCase):
         self.assertGreater(diff(base, engine.preview("Hi", "day", "normal", (270, 480), ST, speaker=1)), 1)
         self.assertGreater(diff(base, engine.preview("Hi", "day", "excited", (270, 480), ST, speaker=0)), 1)
 
+    def test_library_character_can_be_shown_and_speak(self):
+        from core.agents import vocab
+        from core.assets import character_art
+
+        doctor = vocab.resolve("cast", "doctor")
+        self.assertIsNotNone(character_art.image(doctor, 240))
+        speaker = list(vocab.CAST).index(doctor)
+        ordinary = engine.preview("Doctor", "day", "normal", (270, 480), ST)
+        custom = engine.preview("Doctor", "day", "normal", (270, 480), ST, speaker=speaker,
+                                cast_present=[doctor, "chacha"])
+        self.assertGreater(diff(ordinary, custom), 1)
+        art = character_art.image(doctor, 240)
+        silent = storybook.StorybookRenderer._speaking_picture(art, 0)
+        speaking = storybook.StorybookRenderer._speaking_picture(art, 1)
+        self.assertGreater(diff(silent, speaking), 0)
+
     def test_bad_speaker_is_clamped(self):
         engine.preview("Hi", "day", "normal", (270, 480), ST, speaker=99)
         engine.preview("Hi", "day", "normal", (270, 480), ST, speaker=-4)
@@ -74,6 +90,15 @@ class StorybookLook(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             out, msg = engine.generate("", os.path.join(d, "v.mp4"), duration=4, voice="silent", size=(180, 320), fps=10,
                                        scenes=scenes, style=ST, title="Market")
+            self.assertTrue(os.path.exists(out))
+            self.assertGreater(os.path.getsize(out), 2000)
+
+    def test_video_with_a_library_character_renders(self):
+        scenes = [{"text": "Doctor, are you here?", "theme": "day", "pose": "normal",
+                   "speaker": 7, "cast_present": ["doctor", "school_boy"]}]
+        with tempfile.TemporaryDirectory() as d:
+            out, _ = engine.generate("", os.path.join(d, "doctor.mp4"), duration=2, voice="silent",
+                                     size=(180, 320), fps=10, scenes=scenes, style=ST)
             self.assertTrue(os.path.exists(out))
             self.assertGreater(os.path.getsize(out), 2000)
 

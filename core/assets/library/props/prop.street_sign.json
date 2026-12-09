@@ -1,0 +1,167 @@
+{
+  "id": "prop.street_sign",
+  "kind": "prop",
+  "names": [
+    "street sign",
+    "sadak ke ishara",
+    "سڑک کے اشارہ"
+  ],
+  "tags": [
+    "street",
+    "sign",
+    "city"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 38,
+        "y": 93,
+        "w": 24,
+        "h": 7,
+        "c": "grey",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 85,
+        "w": 14,
+        "h": 9,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 47,
+        "y": 16,
+        "w": 6,
+        "h": 70,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 15,
+        "rx": 4,
+        "ry": 3,
+        "c": "dark"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            32,
+            22
+          ],
+          [
+            76,
+            22
+          ],
+          [
+            86,
+            28
+          ],
+          [
+            76,
+            34
+          ],
+          [
+            32,
+            34
+          ]
+        ],
+        "c": "green"
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 26,
+        "w": 36,
+        "h": 4,
+        "c": "white",
+        "r": 1
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            68,
+            38
+          ],
+          [
+            24,
+            38
+          ],
+          [
+            14,
+            44
+          ],
+          [
+            24,
+            50
+          ],
+          [
+            68,
+            50
+          ]
+        ],
+        "c": "blue"
+      },
+      {
+        "t": "rect",
+        "x": 28,
+        "y": 42,
+        "w": 36,
+        "h": 4,
+        "c": "white",
+        "r": 1
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            32,
+            54
+          ],
+          [
+            76,
+            54
+          ],
+          [
+            86,
+            60
+          ],
+          [
+            76,
+            66
+          ],
+          [
+            32,
+            66
+          ]
+        ],
+        "c": "orange"
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 58,
+        "w": 36,
+        "h": 4,
+        "c": "cream",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: street sign"
+}

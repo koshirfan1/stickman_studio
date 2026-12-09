@@ -1,0 +1,183 @@
+{
+  "id": "prop.petrol_pump",
+  "kind": "prop",
+  "names": [
+    "petrol pump",
+    "petrol pump machine",
+    "پیٹرول پمپ"
+  ],
+  "tags": [
+    "street",
+    "fuel",
+    "city"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 92,
+        "w": 52,
+        "h": 8,
+        "c": "grey",
+        "r": 2
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            66,
+            46
+          ],
+          [
+            78,
+            52
+          ]
+        ],
+        "w": 3,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            78,
+            52
+          ],
+          [
+            80,
+            72
+          ]
+        ],
+        "w": 3,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            80,
+            72
+          ],
+          [
+            69,
+            78
+          ]
+        ],
+        "w": 3,
+        "c": "black"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            65,
+            42
+          ],
+          [
+            73,
+            42
+          ],
+          [
+            72,
+            50
+          ],
+          [
+            66,
+            50
+          ]
+        ],
+        "c": "metal"
+      },
+      {
+        "t": "rect",
+        "x": 32,
+        "y": 22,
+        "w": 36,
+        "h": 70,
+        "c": "red",
+        "r": 4
+      },
+      {
+        "t": "rect",
+        "x": 30,
+        "y": 16,
+        "w": 40,
+        "h": 10,
+        "c": "yellow",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 34,
+        "y": 19,
+        "w": 32,
+        "h": 4,
+        "c": "red",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 30,
+        "w": 28,
+        "h": 24,
+        "c": "white",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 39,
+        "y": 34,
+        "w": 22,
+        "h": 7,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 39,
+        "y": 44,
+        "w": 22,
+        "h": 6,
+        "c": "teal",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 37,
+        "y": 59,
+        "w": 26,
+        "h": 28,
+        "c": "cream",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 73,
+        "rx": 5,
+        "ry": 7,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 75,
+        "rx": 2.5,
+        "ry": 3.5,
+        "c": "yellow"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: petrol pump"
+}

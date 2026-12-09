@@ -1,0 +1,227 @@
+{
+  "id": "prop.pedestrian_crossing_sign",
+  "kind": "prop",
+  "names": [
+    "pedestrian crossing sign",
+    "paidal rawasti ishara",
+    "پیدل رویستی اشارہ"
+  ],
+  "tags": [
+    "street",
+    "traffic",
+    "sign"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 38,
+        "y": 93,
+        "w": 24,
+        "h": 7,
+        "c": "grey",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 85,
+        "w": 14,
+        "h": 9,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 47,
+        "y": 44,
+        "w": 6,
+        "h": 42,
+        "c": "metal"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            50,
+            12
+          ],
+          [
+            78,
+            34
+          ],
+          [
+            50,
+            56
+          ],
+          [
+            22,
+            34
+          ]
+        ],
+        "c": "yellow"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            50,
+            15
+          ],
+          [
+            74,
+            34
+          ],
+          [
+            50,
+            53
+          ],
+          [
+            26,
+            34
+          ]
+        ],
+        "c": "dark"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            50,
+            17
+          ],
+          [
+            71,
+            34
+          ],
+          [
+            50,
+            51
+          ],
+          [
+            29,
+            34
+          ]
+        ],
+        "c": "yellow"
+      },
+      {
+        "t": "rect",
+        "x": 38,
+        "y": 42,
+        "w": 5,
+        "h": 3,
+        "c": "black"
+      },
+      {
+        "t": "rect",
+        "x": 47.5,
+        "y": 42,
+        "w": 5,
+        "h": 3,
+        "c": "black"
+      },
+      {
+        "t": "rect",
+        "x": 57,
+        "y": 42,
+        "w": 5,
+        "h": 3,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 24,
+        "rx": 2.8,
+        "ry": 2.8,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            50,
+            27
+          ],
+          [
+            49,
+            35
+          ]
+        ],
+        "w": 3.5,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            49,
+            34
+          ],
+          [
+            55,
+            41
+          ]
+        ],
+        "w": 2.5,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            49,
+            34
+          ],
+          [
+            43,
+            41
+          ]
+        ],
+        "w": 2.5,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            50,
+            29
+          ],
+          [
+            55,
+            33
+          ]
+        ],
+        "w": 2,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            50,
+            29
+          ],
+          [
+            44,
+            33
+          ]
+        ],
+        "w": 2,
+        "c": "black"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: pedestrian crossing sign"
+}

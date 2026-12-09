@@ -21,8 +21,23 @@
       "green",
       "autumn",
       "bare"
+    ],
+    "shapes": [
+      {"t": "rect", "x": 28, "y": 58, "w": 6, "h": 40, "c": "dark_wood", "r": 1},
+      {"t": "rect", "x": 66, "y": 58, "w": 6, "h": 40, "c": "dark_wood", "r": 1},
+      {"t": "rect", "x": 30, "y": 80, "w": 40, "h": 5, "c": "dark_wood"},
+      {"t": "rect", "x": 25, "y": 16, "w": 7, "h": 44, "c": "wood", "r": 2},
+      {"t": "rect", "x": 68, "y": 16, "w": 7, "h": 44, "c": "wood", "r": 2},
+      {"t": "rect", "x": 23, "y": 16, "w": 54, "h": 11, "c": "wood", "r": 3},
+      {"t": "rect", "x": 28, "y": 34, "w": 44, "h": 8, "c": "wood", "r": 1},
+      {"t": "rect", "x": 24, "y": 51, "w": 52, "h": 8, "c": "red", "r": 3},
+      {"t": "rect", "x": 21, "y": 57, "w": 58, "h": 8, "c": "wood", "r": 2},
+      {"t": "rect", "x": 23, "y": 64, "w": 7, "h": 36, "c": "wood", "r": 1},
+      {"t": "rect", "x": 70, "y": 64, "w": 7, "h": 36, "c": "wood", "r": 1},
+      {"t": "rect", "x": 27, "y": 84, "w": 46, "h": 5, "c": "wood"}
     ]
   },
-  "source": "procedural",
-  "origin": "builtin"
+  "source": "vector",
+  "origin": "generated",
+  "description": "Vector prop: chair"
 }

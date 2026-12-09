@@ -1,0 +1,349 @@
+{
+  "id": "prop.pakistani_decorated_truck",
+  "kind": "prop",
+  "names": [
+    "pakistani decorated truck",
+    "truck art truck",
+    "sajaya hua truck",
+    "پاکستانی سجا ہوا ٹرک"
+  ],
+  "tags": [
+    "vehicle",
+    "street",
+    "truck"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 25,
+        "cy": 87,
+        "rx": 12,
+        "ry": 12,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 74,
+        "cy": 87,
+        "rx": 12,
+        "ry": 12,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 10,
+        "y": 76,
+        "w": 54,
+        "h": 10,
+        "c": "dark_green"
+      },
+      {
+        "t": "rect",
+        "x": 8,
+        "y": 30,
+        "w": 58,
+        "h": 48,
+        "c": "red",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 8,
+        "y": 26,
+        "w": 58,
+        "h": 5,
+        "c": "gold",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 12,
+        "y": 35,
+        "w": 22,
+        "h": 24,
+        "c": "blue",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 38,
+        "y": 35,
+        "w": 24,
+        "h": 24,
+        "c": "green",
+        "r": 2
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            23,
+            38
+          ],
+          [
+            31,
+            47
+          ],
+          [
+            23,
+            56
+          ],
+          [
+            15,
+            47
+          ]
+        ],
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 23,
+        "cy": 47,
+        "rx": 3.5,
+        "ry": 3.5,
+        "c": "pink"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            50,
+            38
+          ],
+          [
+            59,
+            47
+          ],
+          [
+            50,
+            56
+          ],
+          [
+            41,
+            47
+          ]
+        ],
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 47,
+        "rx": 3.5,
+        "ry": 3.5,
+        "c": "cream"
+      },
+      {
+        "t": "rect",
+        "x": 10,
+        "y": 63,
+        "w": 54,
+        "h": 6,
+        "c": "yellow",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 10,
+        "y": 69,
+        "w": 54,
+        "h": 5,
+        "c": "teal"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            66,
+            34
+          ],
+          [
+            88,
+            34
+          ],
+          [
+            84,
+            24
+          ],
+          [
+            68,
+            24
+          ]
+        ],
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 23,
+        "rx": 6,
+        "ry": 4,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 70,
+        "cy": 29,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "pink"
+      },
+      {
+        "t": "ellipse",
+        "cx": 83,
+        "cy": 29,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "teal"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            66,
+            34
+          ],
+          [
+            87,
+            34
+          ],
+          [
+            92,
+            56
+          ],
+          [
+            92,
+            78
+          ],
+          [
+            66,
+            78
+          ]
+        ],
+        "c": "yellow"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            71,
+            38
+          ],
+          [
+            84,
+            38
+          ],
+          [
+            87,
+            53
+          ],
+          [
+            71,
+            53
+          ]
+        ],
+        "c": "sky"
+      },
+      {
+        "t": "rect",
+        "x": 68,
+        "y": 58,
+        "w": 22,
+        "h": 8,
+        "c": "pink",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 84,
+        "y": 72,
+        "w": 11,
+        "h": 7,
+        "c": "metal",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 91,
+        "cy": 66,
+        "rx": 2.5,
+        "ry": 3,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 82,
+        "rx": 15,
+        "ry": 9,
+        "c": "teal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 82,
+        "rx": 14,
+        "ry": 9,
+        "c": "teal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 88,
+        "rx": 12,
+        "ry": 12,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 88,
+        "rx": 6,
+        "ry": 6,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 88,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "red"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 88,
+        "rx": 12,
+        "ry": 12,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 88,
+        "rx": 6,
+        "ry": 6,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 88,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "red"
+      }
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: Pakistani decorated truck"
+}

@@ -15,7 +15,8 @@ from flask import Blueprint, jsonify, request
 
 from core.agents import pipeline, schemas, vocab
 from core.agents.schemas import SchemaError
-from core.assets.registry import AssetRegistry
+from core.assets import prop_art
+from core.assets.registry import LIBRARY_ROOT, AssetRegistry
 from core.project import format as pfmt
 
 bp = Blueprint("studio", __name__, url_prefix="/v2")
@@ -30,7 +31,7 @@ def _drawn():
     in the UI by itself."""
     from core import scene as scene_mod
     from core import storybook  # noqa: F401  (importing it registers the painters)
-    return {"cast": set(vocab.CAST), "location": set(scene_mod.painted_locations()), "prop": set()}   # props: layer_props is still a stub
+    return {"cast": set(vocab.CAST), "location": set(scene_mod.painted_locations()), "prop": prop_art.drawn_ids(vocab.PROPS)}
 
 
 RENDER_LOOKS = ("storybook", "stickman")
@@ -138,11 +139,16 @@ def _also(aliases, own):
     return ", ".join([a for a in aliases if a.isascii() and a != own][:2])
 
 
+def _cast_parts(character_id):
+    description = vocab.CAST_INFO[character_id]
+    name, separator, info = description.partition(":")
+    return (name.strip(), info.strip()) if separator else (_label(character_id), description)
+
+
 @bp.get("/vocab")
 def get_vocab():
     drawn = _drawn()
-    cast = [{"id": c, "name": vocab.CAST_INFO[c].split(":")[0], "info": vocab.CAST_INFO[c].split(":", 1)[1].strip(),
-             "drawn": True} for c in vocab.CAST]
+    cast = [{"id": c, "name": _cast_parts(c)[0], "info": _cast_parts(c)[1], "drawn": True} for c in vocab.CAST]
     return jsonify({
         "cast": cast, "default_speaker": vocab.DEFAULT_SPEAKER,
         "locations": [{"id": i, "label": _label(i), "also": _also(a, i), "drawn": i in drawn["location"]} for i, a in vocab.LOCATIONS.items()],
@@ -169,7 +175,7 @@ def _library():
         if ("location", i) not in seen:
             items.append({"id": i, "kind": "location", "names": [i] + a, "tags": [], "origin": "builtin", "drawn": i in drawn["location"]})
     for c, a in vocab.CAST.items():
-        items.append({"id": c, "kind": "character", "names": a, "tags": [vocab.CAST_INFO[c].split(":", 1)[1].strip()], "origin": "builtin", "drawn": True})
+        items.append({"id": c, "kind": "character", "names": a, "tags": [_cast_parts(c)[1]], "origin": "builtin", "drawn": True})
     for i, a in vocab.PROPS.items():
         items.append({"id": i, "kind": "prop", "names": a, "tags": [], "origin": "builtin", "drawn": i in drawn["prop"]})
     return items
@@ -191,6 +197,46 @@ def list_assets():
     q, kind = request.args.get("q", ""), request.args.get("kind", "")
     items = [i for i in _library() if (not kind or i["kind"] == kind) and _match(q, i)]
     return jsonify({"assets": items, "total": len(items)})
+
+
+@bp.post("/assets/draw")
+def draw_asset():
+    """Draw a prop with AI (Gemini when a Gemini key is saved), check it, save it, and from then on use it in videos.
+    Body: {"name": "chai stall", "context": "street market" (optional), "id": "prop.chair" (optional: redraw this prop)}."""
+    from core import ai
+    from core.agents import llm
+    from core.assets import ai_props
+    data = request.get_json() or {}
+    name = re.sub(r"\s+", " ", str(data.get("name") or "")).strip()
+    if not name or len(name) > 40:
+        return jsonify({"error": "Type what to draw, for example: chai stall (up to 40 characters)."}), 400
+    context = str(data.get("context") or "").strip()[:120]
+    pid = data.get("id") if data.get("id") in vocab.PROPS else vocab.resolve("prop", name)    # a name the library knows is a redraw
+    cfg = _host.load_cfg()
+    if not (ai.split_keys(cfg.get("gemini_api_key")) or llm.ai_available(cfg)):
+        return jsonify({"error": "No AI is set up yet. Open Settings and add a Gemini key, then try again."}), 400
+    try:
+        res = ai_props.generate_prop(ai_props.props_ask_fn(cfg), name, context)
+    except (ai.AIError, RuntimeError) as e:          # no key, no internet, key rejected, text blocked...
+        return jsonify({"error": str(e)}), 502
+    if not res["ok"]:
+        why = "; ".join(res["errors"][:2])
+        return jsonify({"error": f"The AI could not draw a good {name} in {res['attempts']} tries ({why}). Try again, or a simpler name."}), 422
+    spec, new = dict(res["spec"]), pid is None
+    if new:
+        english = name if re.search("[A-Za-z]", name) else spec["name"]
+        spec["name"] = english.lower()
+        pid = vocab.resolve("prop", spec["name"])     # the AI may have recognised a prop the library already has under another name
+        new = pid is None
+    if new:
+        try:
+            pid = ai_props.save_prop(LIBRARY_ROOT, spec, names=[name, spec["name"]])
+        except OSError:
+            return jsonify({"error": "The new prop could not be saved in the library folder (is it read-only?)."}), 500
+        vocab.refresh_props()
+    prop_art.save(pid, spec)
+    return jsonify({"ok": True, "id": pid, "label": _label(pid), "new": new, "attempts": res["attempts"],
+                    "image": _png(ai_props.render_prop(spec, 320))})
 
 
 # ------------------------------------------------------------------ projects
@@ -354,9 +400,11 @@ def _shot_pictures(script, shots, size, captions, only=None, fmt="JPEG"):
         if hasattr(R, "focus"):
             R.focus = [None] * len(R.focus)       # every picture starts from rest, not from the previous shot's movement
         text = by_id[sh["line_ids"][0]]["text"] if captions else ""
+        cast_present = sh.get("cast_present") or []
+        custom_cast = tuple(cast_present) if any(cid not in ("chacha", "gulu", "khala") for cid in cast_present) else None
         img = R.frame(40, 1.3, .7, True, vocab.to_engine_theme(sh["time"], sh["weather"]), text,
                       engine.POSES.get(vocab.to_engine_pose(sh["emotion"]), "n"), 0, order.index(sh["speaker"]),
-                      (sh["location"], sh["time"], sh["weather"]))
+                      (sh["location"], sh["time"], sh["weather"]), tuple(sh.get("props") or ()), custom_cast)
         out[sh["id"]] = _png(img, fmt, **({"quality": 82} if fmt == "JPEG" else {}))
     return out
 
@@ -367,7 +415,8 @@ def thumbs(pid):
     script, shots = _rd(d, "script.json"), _rd(d, "shots.json")
     if not (script and shots):
         return jsonify({"thumbs": {}})
-    key = (pid, pipeline._hash(script["lines"], shots["shots"]))
+    art = prop_art.fingerprint([p for s in shots["shots"] for p in s.get("props") or []])    # a redrawn prop changes the pictures
+    key = (pid, pipeline._hash(script["lines"], shots["shots"], art))
     if key not in _THUMBS:
         if len(_THUMBS) > 24:
             _THUMBS.clear()

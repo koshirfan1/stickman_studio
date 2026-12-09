@@ -1,0 +1,177 @@
+{
+  "id": "prop.fire_station",
+  "kind": "prop",
+  "names": [
+    "fire station",
+    "aag bujhao thana",
+    "آگ بجھاو تھانہ"
+  ],
+  "tags": [
+    "building",
+    "city",
+    "rescue"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 16,
+        "y": 18,
+        "w": 22,
+        "h": 82,
+        "c": "red",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 16,
+        "w": 26,
+        "h": 5,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 27,
+        "cy": 14.5,
+        "rx": 3.5,
+        "ry": 2.5,
+        "c": "yellow"
+      },
+      {
+        "t": "rect",
+        "x": 22,
+        "y": 25,
+        "w": 10,
+        "h": 14,
+        "c": "sky",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 34,
+        "y": 36,
+        "w": 54,
+        "h": 64,
+        "c": "red",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 32,
+        "y": 33,
+        "w": 58,
+        "h": 5,
+        "c": "cream",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 61,
+        "cy": 46,
+        "rx": 6,
+        "ry": 6,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 61,
+        "cy": 46,
+        "rx": 3,
+        "ry": 4,
+        "c": "orange"
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 56,
+        "w": 38,
+        "h": 44,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 45,
+        "y": 59,
+        "w": 32,
+        "h": 41,
+        "c": "cream"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            45,
+            68
+          ],
+          [
+            77,
+            68
+          ]
+        ],
+        "w": 1.5,
+        "c": "grey"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            45,
+            78
+          ],
+          [
+            77,
+            78
+          ]
+        ],
+        "w": 1.5,
+        "c": "grey"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            45,
+            88
+          ],
+          [
+            77,
+            88
+          ]
+        ],
+        "w": 1.5,
+        "c": "grey"
+      },
+      {
+        "t": "rect",
+        "x": 20,
+        "y": 70,
+        "w": 12,
+        "h": 30,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 22,
+        "y": 74,
+        "w": 8,
+        "h": 10,
+        "c": "sky",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: fire station"
+}

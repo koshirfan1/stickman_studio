@@ -1,0 +1,273 @@
+{
+  "id": "prop.camel",
+  "kind": "prop",
+  "names": [
+    "camel",
+    "oont",
+    "اونٹ"
+  ],
+  "tags": [
+    "animal",
+    "desert",
+    "outdoor"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "line",
+        "pts": [
+          [
+            22,
+            52
+          ],
+          [
+            14,
+            66
+          ]
+        ],
+        "w": 2.5,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 14,
+        "cy": 68,
+        "rx": 2.5,
+        "ry": 3.5,
+        "c": "dark_wood"
+      },
+      {
+        "t": "rect",
+        "x": 27,
+        "y": 60,
+        "w": 6,
+        "h": 38,
+        "c": "brown",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 54,
+        "y": 60,
+        "w": 6,
+        "h": 38,
+        "c": "brown",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 43,
+        "cy": 54,
+        "rx": 21,
+        "ry": 12,
+        "c": "sand"
+      },
+      {
+        "t": "ellipse",
+        "cx": 41,
+        "cy": 40,
+        "rx": 12,
+        "ry": 13,
+        "c": "sand"
+      },
+      {
+        "t": "ellipse",
+        "cx": 27,
+        "cy": 60,
+        "rx": 6,
+        "ry": 8,
+        "c": "sand"
+      },
+      {
+        "t": "rect",
+        "x": 23,
+        "y": 62,
+        "w": 6,
+        "h": 35,
+        "c": "sand",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 26,
+        "cy": 78,
+        "rx": 3.5,
+        "ry": 3,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 27,
+        "cy": 97,
+        "rx": 5,
+        "ry": 3,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 59,
+        "cy": 59,
+        "rx": 6,
+        "ry": 8,
+        "c": "sand"
+      },
+      {
+        "t": "rect",
+        "x": 57,
+        "y": 62,
+        "w": 6,
+        "h": 35,
+        "c": "sand",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 60,
+        "cy": 78,
+        "rx": 3.5,
+        "ry": 3,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 61,
+        "cy": 97,
+        "rx": 5,
+        "ry": 3,
+        "c": "brown"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            56,
+            52
+          ],
+          [
+            67,
+            56
+          ],
+          [
+            74,
+            44
+          ],
+          [
+            65,
+            42
+          ]
+        ],
+        "c": "sand"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            65,
+            42
+          ],
+          [
+            74,
+            44
+          ],
+          [
+            77,
+            28
+          ],
+          [
+            69,
+            28
+          ]
+        ],
+        "c": "sand"
+      },
+      {
+        "t": "ellipse",
+        "cx": 68,
+        "cy": 46,
+        "rx": 6,
+        "ry": 7,
+        "c": "sand"
+      },
+      {
+        "t": "ellipse",
+        "cx": 70,
+        "cy": 23,
+        "rx": 2.5,
+        "ry": 3.5,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 75,
+        "cy": 27,
+        "rx": 7,
+        "ry": 5.5,
+        "c": "sand"
+      },
+      {
+        "t": "ellipse",
+        "cx": 83,
+        "cy": 28,
+        "rx": 6,
+        "ry": 4,
+        "c": "sand"
+      },
+      {
+        "t": "ellipse",
+        "cx": 72,
+        "cy": 23,
+        "rx": 2.5,
+        "ry": 3.5,
+        "c": "sand"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 26,
+        "rx": 1.5,
+        "ry": 1.5,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 86,
+        "cy": 27,
+        "rx": 1,
+        "ry": 0.8,
+        "c": "dark_wood"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            82,
+            30
+          ],
+          [
+            87,
+            29
+          ]
+        ],
+        "w": 1,
+        "c": "dark_wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 42,
+        "cy": 32,
+        "rx": 6,
+        "ry": 4,
+        "c": "sand"
+      }
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: camel"
+}

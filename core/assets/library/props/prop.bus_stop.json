@@ -1,0 +1,174 @@
+{
+  "id": "prop.bus_stop",
+  "kind": "prop",
+  "names": [
+    "bus stop",
+    "bus shelter",
+    "بس اسٹاپ"
+  ],
+  "tags": [
+    "street",
+    "transport",
+    "city"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 36,
+        "w": 58,
+        "h": 60,
+        "c": "sky"
+      },
+      {
+        "t": "rect",
+        "x": 12,
+        "y": 34,
+        "w": 5,
+        "h": 66,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 70,
+        "y": 34,
+        "w": 5,
+        "h": 66,
+        "c": "dark"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            8,
+            30
+          ],
+          [
+            78,
+            30
+          ],
+          [
+            80,
+            36
+          ],
+          [
+            6,
+            36
+          ]
+        ],
+        "c": "teal"
+      },
+      {
+        "t": "rect",
+        "x": 8,
+        "y": 30,
+        "w": 70,
+        "h": 2.5,
+        "c": "orange"
+      },
+      {
+        "t": "rect",
+        "x": 22,
+        "y": 44,
+        "w": 16,
+        "h": 20,
+        "c": "white",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 47,
+        "w": 12,
+        "h": 3,
+        "c": "teal"
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 53,
+        "w": 12,
+        "h": 8,
+        "c": "cream"
+      },
+      {
+        "t": "rect",
+        "x": 20,
+        "y": 78,
+        "w": 46,
+        "h": 5,
+        "c": "wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 83,
+        "w": 4,
+        "h": 17,
+        "c": "dark_wood"
+      },
+      {
+        "t": "rect",
+        "x": 58,
+        "y": 83,
+        "w": 4,
+        "h": 17,
+        "c": "dark_wood"
+      },
+      {
+        "t": "rect",
+        "x": 85,
+        "y": 24,
+        "w": 3.5,
+        "h": 76,
+        "c": "metal"
+      },
+      {
+        "t": "rect",
+        "x": 81,
+        "y": 95,
+        "w": 11,
+        "h": 5,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 87,
+        "cy": 24,
+        "rx": 8,
+        "ry": 8,
+        "c": "blue"
+      },
+      {
+        "t": "rect",
+        "x": 82,
+        "y": 21,
+        "w": 10,
+        "h": 6,
+        "c": "white",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 83,
+        "y": 22,
+        "w": 8,
+        "h": 2.5,
+        "c": "sky"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: bus stop"
+}

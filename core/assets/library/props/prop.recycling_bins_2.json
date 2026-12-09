@@ -1,0 +1,190 @@
+{
+  "id": "prop.recycling_bins_2",
+  "kind": "prop",
+  "names": [
+    "recycling bins",
+    "ری سائیکلنگ بن"
+  ],
+  "tags": [
+    "park",
+    "street",
+    "trash"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 86,
+        "w": 6,
+        "h": 14,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 76,
+        "y": 86,
+        "w": 6,
+        "h": 14,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 84,
+        "w": 72,
+        "h": 6,
+        "c": "grey",
+        "r": 2
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            16,
+            38
+          ],
+          [
+            46,
+            38
+          ],
+          [
+            43,
+            84
+          ],
+          [
+            19,
+            84
+          ]
+        ],
+        "c": "blue"
+      },
+      {
+        "t": "ellipse",
+        "cx": 31,
+        "cy": 36,
+        "rx": 15,
+        "ry": 5,
+        "c": "teal"
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 34,
+        "w": 14,
+        "h": 3,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 31,
+        "cy": 58,
+        "rx": 6,
+        "ry": 6,
+        "c": "white"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            31,
+            54
+          ],
+          [
+            35,
+            61
+          ],
+          [
+            27,
+            61
+          ]
+        ],
+        "c": "blue"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            54,
+            38
+          ],
+          [
+            84,
+            38
+          ],
+          [
+            81,
+            84
+          ],
+          [
+            57,
+            84
+          ]
+        ],
+        "c": "green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 69,
+        "cy": 36,
+        "rx": 15,
+        "ry": 5,
+        "c": "dark_green"
+      },
+      {
+        "t": "rect",
+        "x": 62,
+        "y": 34,
+        "w": 14,
+        "h": 3,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 69,
+        "cy": 58,
+        "rx": 6,
+        "ry": 6,
+        "c": "white"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            69,
+            54
+          ],
+          [
+            73,
+            61
+          ],
+          [
+            65,
+            61
+          ]
+        ],
+        "c": "green"
+      },
+      {
+        "t": "rect",
+        "x": 48,
+        "y": 36,
+        "w": 4,
+        "h": 54,
+        "c": "dark"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: recycling bins"
+}

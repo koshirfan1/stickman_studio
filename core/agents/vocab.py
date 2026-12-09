@@ -17,11 +17,29 @@ if _lib.errors:
     print("WARNING: some asset library files were skipped:\n  " + "\n  ".join(_lib.errors), file=sys.stderr)
 
 # ---- from the library (id -> names) -------------------------------------------------------------------------------
-CAST = _lib.table("character")          # order = engine speaker index (chacha 0, gulu 1, khala 2)
+CAST = _lib.table("character")          # order = stable engine speaker index from each manifest
 CAST_INFO = {m["id"]: m.get("description", m["id"]) for m in _lib.get_by_kind("character")}
 LOCATIONS = _lib.table("location")
 PROPS = _lib.table("prop")
 MAX_PROPS_PER_SHOT = 4
+
+
+def refresh_props():
+    """Pick up props saved since the app started (a prop drawn with AI) without a restart. Updates PROPS in place, so
+    everything that already holds it (the resolver tables) sees the new props too."""
+    _lib.load(force=True)
+    PROPS.update(_lib.table("prop"))
+
+
+def refresh_cast():
+    """Pick up character manifests added while the app is running without invalidating cast references."""
+    _lib.load(force=True)
+    CAST.clear()
+    CAST.update(_lib.table("character"))
+    CAST_INFO.clear()
+    CAST_INFO.update({m["id"]: m.get("description", m["id"]) for m in _lib.get_by_kind("character")})
+
+
 assert DEFAULT_LOCATION in LOCATIONS and DEFAULT_SPEAKER in CAST, "library must contain the default location and speaker"
 
 # ---- language keywords for the scene vocabulary (ids come from core.assets.manifest) -----------------------------------

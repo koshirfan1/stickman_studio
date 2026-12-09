@@ -1,0 +1,231 @@
+{
+  "id": "prop.garbage_truck",
+  "kind": "prop",
+  "names": [
+    "garbage truck",
+    "kuda truck",
+    "کودا ٹرک"
+  ],
+  "tags": [
+    "vehicle",
+    "city",
+    "sanitation"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 26,
+        "cy": 87,
+        "rx": 11,
+        "ry": 11,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 87,
+        "rx": 11,
+        "ry": 11,
+        "c": "dark"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            10,
+            44
+          ],
+          [
+            26,
+            34
+          ],
+          [
+            28,
+            82
+          ],
+          [
+            8,
+            82
+          ]
+        ],
+        "c": "dark_green"
+      },
+      {
+        "t": "rect",
+        "x": 22,
+        "y": 34,
+        "w": 42,
+        "h": 48,
+        "c": "green",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 66,
+        "w": 38,
+        "h": 5,
+        "c": "cream",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 44,
+        "cy": 50,
+        "rx": 7,
+        "ry": 7,
+        "c": "cream"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            44,
+            45
+          ],
+          [
+            49,
+            54
+          ],
+          [
+            39,
+            54
+          ]
+        ],
+        "c": "dark_green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 74,
+        "cy": 37,
+        "rx": 3.5,
+        "ry": 3,
+        "c": "yellow"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            64,
+            40
+          ],
+          [
+            86,
+            40
+          ],
+          [
+            91,
+            58
+          ],
+          [
+            91,
+            84
+          ],
+          [
+            64,
+            84
+          ]
+        ],
+        "c": "orange"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            69,
+            44
+          ],
+          [
+            83,
+            44
+          ],
+          [
+            87,
+            58
+          ],
+          [
+            69,
+            58
+          ]
+        ],
+        "c": "sky"
+      },
+      {
+        "t": "rect",
+        "x": 12,
+        "y": 80,
+        "w": 78,
+        "h": 7,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 90,
+        "cy": 72,
+        "rx": 2.5,
+        "ry": 3,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 86,
+        "rx": 13,
+        "ry": 10,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 86,
+        "rx": 13,
+        "ry": 10,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 88,
+        "rx": 12,
+        "ry": 12,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 88,
+        "rx": 6,
+        "ry": 6,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 88,
+        "rx": 12,
+        "ry": 12,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 88,
+        "rx": 6,
+        "ry": 6,
+        "c": "metal"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: garbage truck"
+}

@@ -108,6 +108,11 @@ Do not add outlines, shadows or text. Every shape automatically gets the same da
 - `ai_props.render_prop(spec_or_manifest, height_px)` returns an RGBA image, trimmed so its bottom edge is the ground line.
 - `ai_props.validate_shapes(shapes)` and `ai_props.quality_problems(shapes)` return lists of problems.
 
+## How a saved prop reaches the video
+- The Assets step of Stickman Studio has a **Draw with AI** button on every prop and a **Draw a new asset with AI** button. They call the same code as this skill (`POST /v2/assets/draw`).
+- A drawing of a built-in prop (chair, tree...) is kept in the person's own folder (`~/.stickman_studio/props/<prop id>.json`) and wins over the library; a brand-new prop is also added to `core/assets/library/props/`. Both are used by `layer_props` in `core/storybook.py`, which stands up to 4 props of a shot in the back row behind the characters, sized by the `size` the AI gave (tiny, small, medium, large).
+- Only props with a drawing change the picture. Redrawing a prop marks videos rendered earlier as out of date.
+
 ## Current limits
-- A saved prop appears in a video only once the renderer's `layer_props` (in `core/storybook.py`) draws props. Until that layer is built, saving works but nothing shows in the video.
 - AI-drawn shapes are simple. Say so honestly if a user expects detailed artwork.
+- Only the bazaar is drawn as a location so far, so props are placed for that picture.

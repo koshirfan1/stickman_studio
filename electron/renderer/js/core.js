@@ -285,7 +285,7 @@ ST.home = function home(root) {
       ? 'Chacha: Assalam o alaikum! Aaj hum bazaar jayenge.\nGulu: Kya hum aam bhi layenge?'
       : 'Why do cats purr? Or in Roman Urdu: bazaar mein ek ajeeb din...';
     hint.textContent = s === 'script'
-      ? 'One line per speaker turn. Start a line with Chacha:, Gulu: or Khala: to choose who talks. Without a name, Chacha narrates.'
+      ? 'One line per speaker turn. Start a line with a character name and a colon to choose who talks. Without a name, Chacha narrates.'
       : (aiReady() ? 'The AI writes the script and picks the scenes. You can change everything afterwards.' : 'Writing a script needs an AI key. Add one in Settings, or paste your own script instead.');
     aiBits.hidden = s === 'script';
   };

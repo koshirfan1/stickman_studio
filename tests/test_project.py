@@ -137,10 +137,10 @@ class StkMigrationTests(unittest.TestCase):
         self.assertGreaterEqual(b["minutes"], .2)
 
     def test_old_numeric_speakers_and_bad_values(self):
-        legacy = {"scenes": [{"text": "a", "speaker": 7}, {"text": "b", "speaker": "x"}, {"text": "c"}]}
+        legacy = {"scenes": [{"text": "a", "speaker": 7}, {"text": "b", "speaker": 99}, {"text": "c", "speaker": "x"}]}
         self.write(legacy)
         s = fmt.read_json(fmt.migrate_stk_file(self.stk), "script.json")
-        self.assertEqual([ln["speaker"] for ln in s["lines"]], ["chacha"] * 3)
+        self.assertEqual([ln["speaker"] for ln in s["lines"]], ["doctor", "chacha", "chacha"])
 
     def test_migrated_shots_are_valid_for_the_agents(self):
         out = fmt.migrate_stk_file(self.stk)

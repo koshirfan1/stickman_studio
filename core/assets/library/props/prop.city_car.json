@@ -1,0 +1,267 @@
+{
+  "id": "prop.city_car",
+  "kind": "prop",
+  "names": [
+    "city car",
+    "car",
+    "gaari",
+    "گاڑی"
+  ],
+  "tags": [
+    "vehicle",
+    "city",
+    "transport"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 25,
+        "cy": 86,
+        "rx": 12,
+        "ry": 12,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 75,
+        "cy": 86,
+        "rx": 12,
+        "ry": 12,
+        "c": "dark"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            22,
+            60
+          ],
+          [
+            34,
+            36
+          ],
+          [
+            64,
+            36
+          ],
+          [
+            78,
+            60
+          ]
+        ],
+        "c": "blue"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            26,
+            58
+          ],
+          [
+            36,
+            40
+          ],
+          [
+            48,
+            40
+          ],
+          [
+            48,
+            58
+          ]
+        ],
+        "c": "sky"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            51,
+            40
+          ],
+          [
+            62,
+            40
+          ],
+          [
+            74,
+            58
+          ],
+          [
+            51,
+            58
+          ]
+        ],
+        "c": "sky"
+      },
+      {
+        "t": "rect",
+        "x": 72,
+        "y": 56,
+        "w": 5,
+        "h": 4,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            8,
+            64
+          ],
+          [
+            14,
+            58
+          ],
+          [
+            84,
+            58
+          ],
+          [
+            92,
+            66
+          ],
+          [
+            92,
+            84
+          ],
+          [
+            8,
+            84
+          ]
+        ],
+        "c": "blue"
+      },
+      {
+        "t": "rect",
+        "x": 12,
+        "y": 70,
+        "w": 76,
+        "h": 4,
+        "c": "teal",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 44,
+        "y": 64,
+        "w": 6,
+        "h": 2.5,
+        "c": "metal",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 90,
+        "cy": 67,
+        "rx": 3,
+        "ry": 3.5,
+        "c": "yellow"
+      },
+      {
+        "t": "rect",
+        "x": 8,
+        "y": 64,
+        "w": 4,
+        "h": 6,
+        "c": "red",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 82,
+        "y": 78,
+        "w": 12,
+        "h": 6,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 6,
+        "y": 78,
+        "w": 10,
+        "h": 6,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 26,
+        "cy": 84,
+        "rx": 14,
+        "ry": 11,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 84,
+        "rx": 14,
+        "ry": 11,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 26,
+        "cy": 87,
+        "rx": 13,
+        "ry": 13,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 26,
+        "cy": 87,
+        "rx": 7,
+        "ry": 7,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 26,
+        "cy": 87,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 87,
+        "rx": 13,
+        "ry": 13,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 87,
+        "rx": 7,
+        "ry": 7,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 87,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "dark"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: city car"
+}

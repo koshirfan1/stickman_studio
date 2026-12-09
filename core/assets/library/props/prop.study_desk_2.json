@@ -1,0 +1,199 @@
+{
+  "id": "prop.study_desk_2",
+  "kind": "prop",
+  "names": [
+    "study desk"
+  ],
+  "tags": [
+    "indoor",
+    "furniture",
+    "school"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "line",
+        "pts": [
+          [
+            24,
+            52
+          ],
+          [
+            20,
+            38
+          ]
+        ],
+        "w": 2.5,
+        "c": "metal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            20,
+            38
+          ],
+          [
+            28,
+            34
+          ]
+        ],
+        "w": 2.5,
+        "c": "metal"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            24,
+            33
+          ],
+          [
+            33,
+            33
+          ],
+          [
+            36,
+            39
+          ],
+          [
+            22,
+            39
+          ]
+        ],
+        "c": "green"
+      },
+      {
+        "t": "rect",
+        "x": 19,
+        "y": 50,
+        "w": 10,
+        "h": 3,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 66,
+        "y": 47,
+        "w": 18,
+        "h": 5,
+        "c": "red",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 68,
+        "y": 42,
+        "w": 15,
+        "h": 5,
+        "c": "blue",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 56,
+        "w": 7,
+        "h": 44,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 60,
+        "y": 56,
+        "w": 26,
+        "h": 44,
+        "c": "wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 63,
+        "y": 60,
+        "w": 20,
+        "h": 10,
+        "c": "sand",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 63,
+        "y": 73,
+        "w": 20,
+        "h": 10,
+        "c": "sand",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 63,
+        "y": 86,
+        "w": 20,
+        "h": 10,
+        "c": "sand",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 73,
+        "cy": 65,
+        "rx": 1.5,
+        "ry": 1.5,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 73,
+        "cy": 78,
+        "rx": 1.5,
+        "ry": 1.5,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 73,
+        "cy": 91,
+        "rx": 1.5,
+        "ry": 1.5,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 21,
+        "y": 56,
+        "w": 39,
+        "h": 10,
+        "c": "dark_wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 40.5,
+        "cy": 61,
+        "rx": 1.5,
+        "ry": 1.5,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 10,
+        "y": 52,
+        "w": 80,
+        "h": 6,
+        "c": "wood",
+        "r": 2
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: study desk"
+}

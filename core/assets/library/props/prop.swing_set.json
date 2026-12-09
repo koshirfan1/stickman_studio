@@ -1,0 +1,204 @@
+{
+  "id": "prop.swing_set",
+  "kind": "prop",
+  "names": [
+    "swing set",
+    "jhula",
+    "جھولا"
+  ],
+  "tags": [
+    "park",
+    "playground",
+    "swing"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "line",
+        "pts": [
+          [
+            22,
+            22
+          ],
+          [
+            12,
+            98
+          ]
+        ],
+        "w": 4,
+        "c": "teal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            78,
+            22
+          ],
+          [
+            88,
+            98
+          ]
+        ],
+        "w": 4,
+        "c": "teal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            38,
+            22
+          ],
+          [
+            38,
+            76
+          ]
+        ],
+        "w": 1.8,
+        "c": "metal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            62,
+            22
+          ],
+          [
+            62,
+            76
+          ]
+        ],
+        "w": 1.8,
+        "c": "metal"
+      },
+      {
+        "t": "rect",
+        "x": 33,
+        "y": 75,
+        "w": 34,
+        "h": 5,
+        "c": "red",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 38,
+        "cy": 75,
+        "rx": 2,
+        "ry": 2,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 62,
+        "cy": 75,
+        "rx": 2,
+        "ry": 2,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 19,
+        "w": 64,
+        "h": 5,
+        "c": "orange",
+        "r": 2
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            22,
+            22
+          ],
+          [
+            28,
+            98
+          ]
+        ],
+        "w": 4,
+        "c": "blue"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            78,
+            22
+          ],
+          [
+            72,
+            98
+          ]
+        ],
+        "w": 4,
+        "c": "blue"
+      },
+      {
+        "t": "ellipse",
+        "cx": 22,
+        "cy": 21.5,
+        "rx": 3.5,
+        "ry": 3.5,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 78,
+        "cy": 21.5,
+        "rx": 3.5,
+        "ry": 3.5,
+        "c": "yellow"
+      },
+      {
+        "t": "rect",
+        "x": 9,
+        "y": 96,
+        "w": 6,
+        "h": 4,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 25,
+        "y": 96,
+        "w": 6,
+        "h": 4,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 69,
+        "y": 96,
+        "w": 6,
+        "h": 4,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 85,
+        "y": 96,
+        "w": 6,
+        "h": 4,
+        "c": "dark",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: swing set"
+}

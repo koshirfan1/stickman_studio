@@ -1,0 +1,165 @@
+{
+  "id": "prop.computer_desk",
+  "kind": "prop",
+  "names": [
+    "computer desk",
+    "کمپیوٹر ڈیسک"
+  ],
+  "tags": [
+    "indoor",
+    "office",
+    "computer"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 62,
+        "w": 5,
+        "h": 38,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 81,
+        "y": 62,
+        "w": 5,
+        "h": 38,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 19,
+        "y": 64,
+        "w": 62,
+        "h": 14,
+        "c": "grey"
+      },
+      {
+        "t": "rect",
+        "x": 66,
+        "y": 70,
+        "w": 13,
+        "h": 30,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 69,
+        "y": 74,
+        "w": 7,
+        "h": 3,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 72.5,
+        "cy": 83,
+        "rx": 1.8,
+        "ry": 1.8,
+        "c": "sky"
+      },
+      {
+        "t": "rect",
+        "x": 10,
+        "y": 58,
+        "w": 80,
+        "h": 6,
+        "c": "wood",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 50,
+        "w": 6,
+        "h": 8,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 35,
+        "y": 56,
+        "w": 20,
+        "h": 2.5,
+        "c": "black",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 26,
+        "w": 42,
+        "h": 26,
+        "c": "black",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 27,
+        "y": 29,
+        "w": 36,
+        "h": 20,
+        "c": "sky",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 31,
+        "y": 33,
+        "w": 18,
+        "h": 12,
+        "c": "white",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 33,
+        "y": 35,
+        "w": 14,
+        "h": 3,
+        "c": "blue"
+      },
+      {
+        "t": "rect",
+        "x": 28,
+        "y": 55,
+        "w": 26,
+        "h": 3,
+        "c": "grey",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 60,
+        "cy": 56.5,
+        "rx": 3,
+        "ry": 1.8,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 49,
+        "w": 6,
+        "h": 9,
+        "c": "teal",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: computer desk"
+}

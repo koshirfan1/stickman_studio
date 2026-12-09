@@ -66,6 +66,12 @@ class TimelineTests(unittest.TestCase):
         self.assertEqual(looks_for(None, ["a"], ["night"]), [scn.from_theme("night")])
         self.assertEqual(looks_for(plan, ["only one"], ["day"]), [scn.from_theme("day")])   # plan does not match: ignored
 
+    def test_cast_for_only_overrides_the_legacy_cast_for_custom_characters(self):
+        from core.timeline import cast_for
+        plan = [{"cast_present": ["doctor", "chacha"]}, {"cast_present": ["chacha", "gulu"]}]
+        self.assertEqual(cast_for(plan, ["a", "b"]), [("doctor", "chacha"), None])
+        self.assertEqual(cast_for(None, ["a"]), [None])
+
 
 if __name__ == "__main__":
     unittest.main()

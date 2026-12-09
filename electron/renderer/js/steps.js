@@ -74,7 +74,7 @@ ST.brief = function brief(root) {
   root.append(h('div', { class: 'page narrow' },
     pageHead('Brief', 'What the video is about. Changing it marks the script as out of date; nothing is rewritten until you ask.', make, save),
     field('Topic or idea', topic),
-    field('Your own script', own, { hint: 'Start a line with Chacha:, Gulu: or Khala: to choose the speaker.' }),
+    field('Your own script', own, { hint: 'Start a line with a character name and a colon to choose the speaker.' }),
     h('div', { class: 'row gap' }, field('Language', lang), field('Style', style), field('Length, minutes', mins)),
     field('Extra instructions', notes)));
 };
@@ -354,6 +354,35 @@ ST.scenes = function scenes(root) {
 };
 
 /* ---------------------------------------------------------------- 4. Assets */
+/* Draw a prop with AI. `target` = an existing prop {id, name} to (re)draw, or null for a new one. */
+function drawPropDialog(target, onSaved) {
+  let propId = target ? target.id : null;
+  let saved = false;
+  const name = h('input', { class: 'input', value: target ? target.name : '', maxlength: '40', placeholder: 'chai stall, bucket, kite...' });
+  const where = h('input', { class: 'input', maxlength: '120', placeholder: 'Optional, for example: street market in Lahore' });
+  const out = h('div', { class: 'draw-result', role: 'status', 'aria-live': 'polite' });
+  const go = h('button', { class: 'btn primary', type: 'button' }, 'Draw with AI');
+  const close = h('button', { class: 'btn quiet', type: 'button', onclick: () => dlg.close() }, 'Close');
+  const dlg = h('dialog', { class: 'modal wide' },
+    h('h2', {}, target ? `Draw ${target.name} with AI` : 'Draw a new prop with AI'),
+    h('p', { class: 'muted small' }, 'The AI draws one simple storybook prop and checks it. It is saved and used in every video that has this prop in a shot, standing behind the characters. Gemini does this when a Gemini key is saved in Settings.'),
+    field('What to draw', name), field('Where is it used', where),
+    out, h('div', { class: 'modal-actions' }, close, go));
+  dlg.addEventListener('close', () => { if (saved && onSaved) onSaved(); dlg.remove(); });
+  go.onclick = () => busy(go, 'Drawing...', async () => {
+    out.replaceChildren(h('p', { class: 'muted small' }, 'Drawing. This usually takes 5 to 30 seconds.'));
+    try {
+      const r = await call('/v2/assets/draw', 'POST', { name: name.value, context: where.value, id: propId || undefined });
+      propId = r.id; saved = true;
+      out.replaceChildren(
+        h('img', { class: 'draw-img', src: r.image, alt: `The drawing of ${r.label}` }),
+        h('p', { class: 'small' }, `${r.new ? 'Added to the library as' : 'Saved as'} ${r.label}${r.attempts > 1 ? ` (it took ${r.attempts} tries)` : ''}. It will show in videos from now on. Not happy with it? Draw again.`));
+    } catch (e) { out.replaceChildren(h('p', { class: 'error-text small' }, e.message)); }
+  });
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
 ST.assets = function assets(root) {
   const p = S.p;
   if (!p.shots) {
@@ -375,12 +404,18 @@ ST.assets = function assets(root) {
       results.replaceChildren(...(r.assets.length ? r.assets.map((a) => h('div', { class: 'asset' },
         h('div', { class: 'asset-top' }, h('strong', {}, titleCase(a.id.split('.').pop())), badge(a.drawn)),
         h('p', { class: 'asset-names', dir: 'auto' }, [...new Set(a.names)].slice(0, 4).join(', ')),
-        h('p', { class: 'muted small' }, `${titleCase(a.kind)}${a.tags && a.tags.length ? `, ${a.tags.slice(0, 3).join(', ')}` : ''}`)))
-        : [h('p', { class: 'muted' }, 'Nothing in the library matches that. A later phase lets the AI draw a new asset for you.')]));
+        h('p', { class: 'muted small' }, `${titleCase(a.kind)}${a.tags && a.tags.length ? `, ${a.tags.slice(0, 3).join(', ')}` : ''}`),
+        a.kind === 'prop' ? h('button', { class: 'btn quiet asset-draw', type: 'button', onclick: () => drawPropDialog({ id: a.id, name: titleCase(a.id.split('.').pop()) }, repaint) }, h('span', { class: 'btn-ico' }, icon('spark')), a.drawn ? 'Redraw with AI' : 'Draw with AI') : null))
+        : [h('p', { class: 'muted' }, 'Nothing in the library matches that. Use "Draw a new asset with AI" below to make a prop.')]));
     } catch (e) { results.replaceChildren(h('p', { class: 'error-text' }, e.message)); }
   }, 200);
   q.addEventListener('input', search);
 
+  const repaint = async () => {                // a prop was drawn: refresh the library, the vocabulary and what this video uses
+    try { S.vocab = await call('/v2/vocab'); } catch (e) { /* the list below still refreshes */ }
+    search();
+    refreshAssets().then(paintUsed);
+  };
   const paintUsed = () => {
     const a = S.projAssets;
     if (!a) return;
@@ -400,8 +435,8 @@ ST.assets = function assets(root) {
     h('div', { class: 'two-col' },
       h('section', {}, h('h2', {}, 'In this video'), used),
       h('section', {}, h('h2', {}, 'Library'), h('div', { class: 'search' }, icon('search'), q), kindBar, results,
-        h('div', { class: 'builder-note' }, h('button', { class: 'btn quiet', type: 'button', disabled: true }, h('span', { class: 'btn-ico' }, icon('spark')), 'Draw a new asset with AI'),
-          h('span', { class: 'muted small' }, 'Planned for a later phase.'))))));
+        h('div', { class: 'builder-note' }, h('button', { class: 'btn quiet', type: 'button', onclick: () => drawPropDialog(null, repaint) }, h('span', { class: 'btn-ico' }, icon('spark')), 'Draw a new asset with AI'),
+          h('span', { class: 'muted small' }, 'Draws a prop (a chair, a stall, a kite...) and keeps it for every video.'))))));
   paintKinds();
   search();
   if (S.projAssets) paintUsed(); else refreshAssets().then(paintUsed);

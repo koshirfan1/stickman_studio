@@ -1,0 +1,48 @@
+{
+  "id": "prop.school_bag",
+  "kind": "prop",
+  "names": [
+    "school bag",
+    "bag",
+    "سکول بیگ"
+  ],
+  "tags": [
+    "school",
+    "bag",
+    "indoor"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "season": [
+      "green",
+      "autumn",
+      "bare"
+    ],
+    "shapes": [
+      {"t": "rect", "x": 22, "y": 36, "w": 8, "h": 48, "c": "dark", "r": 3},
+      {"t": "rect", "x": 70, "y": 36, "w": 8, "h": 48, "c": "dark", "r": 3},
+      {"t": "line", "pts": [[43, 26], [45, 17]], "w": 3.5, "c": "dark"},
+      {"t": "line", "pts": [[45, 17], [55, 17]], "w": 3.5, "c": "dark"},
+      {"t": "line", "pts": [[55, 17], [57, 26]], "w": 3.5, "c": "dark"},
+      {"t": "rect", "x": 16, "y": 62, "w": 12, "h": 30, "c": "teal", "r": 4},
+      {"t": "rect", "x": 72, "y": 62, "w": 12, "h": 30, "c": "teal", "r": 4},
+      {"t": "rect", "x": 22, "y": 32, "w": 56, "h": 68, "c": "blue", "r": 14},
+      {"t": "ellipse", "cx": 50, "cy": 36, "rx": 28, "ry": 14, "c": "blue"},
+      {"t": "rect", "x": 24, "y": 88, "w": 52, "h": 12, "c": "brown", "r": 5},
+      {"t": "rect", "x": 29, "y": 62, "w": 42, "h": 24, "c": "sky", "r": 6},
+      {"t": "line", "pts": [[33, 67], [67, 67]], "w": 2, "c": "dark"},
+      {"t": "rect", "x": 54, "y": 67, "w": 3, "h": 5, "c": "gold", "r": 1},
+      {"t": "line", "pts": [[27, 42], [73, 42]], "w": 2, "c": "dark"},
+      {"t": "rect", "x": 48, "y": 42, "w": 3, "h": 6, "c": "gold", "r": 1},
+      {"t": "ellipse", "cx": 50, "cy": 52, "rx": 5, "ry": 5, "c": "yellow"}
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "Vector prop: school bag"
+}

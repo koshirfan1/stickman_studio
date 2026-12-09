@@ -64,6 +64,8 @@ class SchemaTests(unittest.TestCase):
         self.assertEqual([(ln["speaker"], ln["text"]) for ln in s["lines"]],
                          [("gulu", "Ye kya hai?"), ("gulu", "Batao."), ("chacha", "Ped hai."), ("chacha", "Note: not a speaker")])
         self.assertEqual([ln["id"] for ln in s["lines"]], [1, 2, 3, 4])
+        custom = schemas.parse_script_text("Doctor: Patient theek hai?")
+        self.assertEqual(custom["lines"][0]["speaker"], "doctor")
 
     def test_script_accepts_old_scene_shape_and_numeric_speaker(self):
         s = schemas.normalize_script({"scenes": [{"text": "hi", "speaker": 1}, "plain string"]})
@@ -313,6 +315,14 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(scenes[0]["theme"], "rain")
         self.assertEqual(scenes[1]["pose"], "question")
         self.assertTrue(all(set(s) == {"text", "theme", "pose", "speaker", "location", "time", "weather"} for s in scenes))
+
+    def test_engine_scenes_keep_custom_characters_for_rendering(self):
+        script = {"lines": [{"id": 1, "text": "Doctor:", "speaker": "doctor"}]}
+        shots = {"shots": [{"line_ids": [1], "speaker": "doctor", "cast_present": ["doctor", "chacha"],
+                            "location": "hospital", "time": "day", "weather": "clear", "emotion": "neutral"}]}
+        scenes = pipeline.to_engine_scenes(script, shots)
+        self.assertEqual(scenes[0]["speaker"], list(vocab.CAST).index("doctor"))
+        self.assertEqual(scenes[0]["cast_present"], ["doctor", "chacha"])
 
     def test_cli_offline(self):
         p = os.path.join(self.tmp.name, "s.txt")

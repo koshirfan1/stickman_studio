@@ -1,0 +1,280 @@
+{
+  "id": "prop.motorcycle",
+  "kind": "prop",
+  "names": [
+    "motorcycle",
+    "motor bike",
+    "motorbike",
+    "موٹر سائیکل"
+  ],
+  "tags": [
+    "vehicle",
+    "street",
+    "transport"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 80,
+        "w": 34,
+        "h": 5,
+        "c": "metal",
+        "r": 2
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            24,
+            84
+          ],
+          [
+            36,
+            64
+          ]
+        ],
+        "w": 3,
+        "c": "metal"
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 66,
+        "w": 16,
+        "h": 16,
+        "c": "grey",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 46,
+        "y": 56,
+        "w": 11,
+        "h": 11,
+        "c": "metal",
+        "r": 2
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            34,
+            60
+          ],
+          [
+            66,
+            48
+          ]
+        ],
+        "w": 4,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 24,
+        "cy": 76,
+        "rx": 14,
+        "ry": 9,
+        "c": "red"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            66,
+            44
+          ],
+          [
+            77,
+            84
+          ]
+        ],
+        "w": 4,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 76,
+        "rx": 13,
+        "ry": 8,
+        "c": "red"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            24,
+            52
+          ],
+          [
+            50,
+            54
+          ],
+          [
+            50,
+            62
+          ],
+          [
+            22,
+            60
+          ]
+        ],
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 57,
+        "cy": 53,
+        "rx": 11,
+        "ry": 6.5,
+        "c": "red"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            50,
+            53
+          ],
+          [
+            64,
+            53
+          ]
+        ],
+        "w": 2,
+        "c": "gold"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            66,
+            44
+          ],
+          [
+            61,
+            35
+          ]
+        ],
+        "w": 3,
+        "c": "metal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            57,
+            35
+          ],
+          [
+            63,
+            35
+          ]
+        ],
+        "w": 3.5,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 73,
+        "cy": 47,
+        "rx": 5,
+        "ry": 5,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 47,
+        "rx": 2.5,
+        "ry": 4,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 16,
+        "cy": 62,
+        "rx": 2.5,
+        "ry": 3,
+        "c": "red"
+      },
+      {
+        "t": "ellipse",
+        "cx": 24,
+        "cy": 84,
+        "rx": 16,
+        "ry": 16,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 24,
+        "cy": 84,
+        "rx": 11,
+        "ry": 11,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 24,
+        "cy": 84,
+        "rx": 8,
+        "ry": 8,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 24,
+        "cy": 84,
+        "rx": 3,
+        "ry": 3,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 84,
+        "rx": 16,
+        "ry": 16,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 84,
+        "rx": 11,
+        "ry": 11,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 84,
+        "rx": 8,
+        "ry": 8,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 84,
+        "rx": 3,
+        "ry": 3,
+        "c": "metal"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: motorcycle"
+}

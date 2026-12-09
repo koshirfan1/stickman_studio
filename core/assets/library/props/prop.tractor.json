@@ -1,0 +1,215 @@
+{
+  "id": "prop.tractor",
+  "kind": "prop",
+  "names": [
+    "tractor",
+    "ٹریکٹر"
+  ],
+  "tags": [
+    "vehicle",
+    "farm",
+    "transport"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 66,
+        "y": 28,
+        "w": 4,
+        "h": 24,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            68,
+            28
+          ],
+          [
+            64,
+            25
+          ]
+        ],
+        "w": 3.5,
+        "c": "dark"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            46,
+            48
+          ],
+          [
+            54,
+            40
+          ]
+        ],
+        "w": 2.5,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            51,
+            38
+          ],
+          [
+            57,
+            42
+          ]
+        ],
+        "w": 3,
+        "c": "black"
+      },
+      {
+        "t": "rect",
+        "x": 28,
+        "y": 44,
+        "w": 6,
+        "h": 12,
+        "c": "black",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 28,
+        "y": 53,
+        "w": 12,
+        "h": 5,
+        "c": "black",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 30,
+        "cy": 68,
+        "rx": 20,
+        "ry": 14,
+        "c": "red"
+      },
+      {
+        "t": "rect",
+        "x": 48,
+        "y": 48,
+        "w": 34,
+        "h": 22,
+        "c": "red",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 50,
+        "y": 55,
+        "w": 30,
+        "h": 4,
+        "c": "yellow"
+      },
+      {
+        "t": "rect",
+        "x": 78,
+        "y": 50,
+        "w": 6,
+        "h": 18,
+        "c": "grey",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 84,
+        "cy": 53,
+        "rx": 3,
+        "ry": 3.5,
+        "c": "yellow"
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 68,
+        "w": 44,
+        "h": 10,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 79,
+        "rx": 21,
+        "ry": 21,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 79,
+        "rx": 12,
+        "ry": 12,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 79,
+        "rx": 5,
+        "ry": 5,
+        "c": "red"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 79,
+        "rx": 2,
+        "ry": 2,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 75,
+        "cy": 88,
+        "rx": 12,
+        "ry": 12,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 75,
+        "cy": 88,
+        "rx": 6.5,
+        "ry": 6.5,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 75,
+        "cy": 88,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "red"
+      },
+      {
+        "t": "rect",
+        "x": 52,
+        "y": 78,
+        "w": 10,
+        "h": 4,
+        "c": "metal",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: tractor"
+}

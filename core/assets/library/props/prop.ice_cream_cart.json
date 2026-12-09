@@ -1,0 +1,239 @@
+{
+  "id": "prop.ice_cream_cart",
+  "kind": "prop",
+  "names": [
+    "ice cream cart",
+    "ice cream thela",
+    "آئس کریم تھیلہ"
+  ],
+  "tags": [
+    "street",
+    "cart",
+    "food"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 34,
+        "w": 3.5,
+        "h": 30,
+        "c": "metal"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            16,
+            35
+          ],
+          [
+            74,
+            35
+          ],
+          [
+            58,
+            18
+          ],
+          [
+            32,
+            18
+          ]
+        ],
+        "c": "pink"
+      },
+      {
+        "t": "ellipse",
+        "cx": 45,
+        "cy": 17,
+        "rx": 13,
+        "ry": 4,
+        "c": "yellow"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            38,
+            18
+          ],
+          [
+            52,
+            18
+          ],
+          [
+            54,
+            35
+          ],
+          [
+            36,
+            35
+          ]
+        ],
+        "c": "cream"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            32,
+            18
+          ],
+          [
+            38,
+            18
+          ],
+          [
+            36,
+            35
+          ],
+          [
+            24,
+            35
+          ]
+        ],
+        "c": "sky"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            52,
+            18
+          ],
+          [
+            58,
+            18
+          ],
+          [
+            66,
+            35
+          ],
+          [
+            54,
+            35
+          ]
+        ],
+        "c": "sky"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            74,
+            64
+          ],
+          [
+            86,
+            56
+          ]
+        ],
+        "w": 3,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 87,
+        "cy": 55.5,
+        "rx": 3,
+        "ry": 2.5,
+        "c": "red"
+      },
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 58,
+        "w": 56,
+        "h": 28,
+        "c": "white",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 16,
+        "y": 55,
+        "w": 60,
+        "h": 5,
+        "c": "pink",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 76,
+        "w": 56,
+        "h": 10,
+        "c": "sky"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            42,
+            70
+          ],
+          [
+            50,
+            70
+          ],
+          [
+            46,
+            81
+          ]
+        ],
+        "c": "wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 46,
+        "cy": 67,
+        "rx": 4.5,
+        "ry": 4.5,
+        "c": "pink"
+      },
+      {
+        "t": "rect",
+        "x": 64,
+        "y": 86,
+        "w": 4,
+        "h": 14,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 32,
+        "cy": 88,
+        "rx": 12,
+        "ry": 12,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 32,
+        "cy": 88,
+        "rx": 7,
+        "ry": 7,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 32,
+        "cy": 88,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "pink"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: ice cream cart"
+}

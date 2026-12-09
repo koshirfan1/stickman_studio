@@ -1,0 +1,175 @@
+{
+  "id": "prop.billboard",
+  "kind": "prop",
+  "names": [
+    "billboard",
+    "hoarding",
+    "ہورڈنگ"
+  ],
+  "tags": [
+    "street",
+    "sign",
+    "city"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 38,
+        "y": 93,
+        "w": 24,
+        "h": 7,
+        "c": "grey",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 85,
+        "w": 16,
+        "h": 9,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 45,
+        "y": 56,
+        "w": 10,
+        "h": 30,
+        "c": "metal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            28,
+            22
+          ],
+          [
+            28,
+            16
+          ]
+        ],
+        "w": 2,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 16,
+        "rx": 3,
+        "ry": 2,
+        "c": "yellow"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            72,
+            22
+          ],
+          [
+            72,
+            16
+          ]
+        ],
+        "w": 2,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 72,
+        "cy": 16,
+        "rx": 3,
+        "ry": 2,
+        "c": "yellow"
+      },
+      {
+        "t": "rect",
+        "x": 8,
+        "y": 21,
+        "w": 84,
+        "h": 40,
+        "c": "dark",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 12,
+        "y": 25,
+        "w": 76,
+        "h": 32,
+        "c": "cream",
+        "r": 1
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            12,
+            42
+          ],
+          [
+            88,
+            36
+          ],
+          [
+            88,
+            57
+          ],
+          [
+            12,
+            57
+          ]
+        ],
+        "c": "teal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28,
+        "cy": 37,
+        "rx": 7,
+        "ry": 7,
+        "c": "orange"
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 30,
+        "w": 38,
+        "h": 5,
+        "c": "red",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 38,
+        "w": 26,
+        "h": 4,
+        "c": "gold",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 10,
+        "y": 61,
+        "w": 80,
+        "h": 3,
+        "c": "grey",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: billboard"
+}

@@ -1,0 +1,227 @@
+{
+  "id": "prop.electric_pole",
+  "kind": "prop",
+  "names": [
+    "electric pole",
+    "electricity pole",
+    "bijli ka khamba",
+    "بجلی کا کھمبا"
+  ],
+  "tags": [
+    "street",
+    "city",
+    "utility"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 41,
+        "y": 92,
+        "w": 18,
+        "h": 8,
+        "c": "grey",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 46,
+        "y": 14,
+        "w": 8,
+        "h": 80,
+        "c": "dark_wood",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 20,
+        "y": 22,
+        "w": 60,
+        "h": 4,
+        "c": "wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 26,
+        "y": 34,
+        "w": 48,
+        "h": 4,
+        "c": "wood",
+        "r": 1
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            46,
+            32
+          ],
+          [
+            34,
+            26
+          ]
+        ],
+        "w": 2,
+        "c": "metal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            54,
+            32
+          ],
+          [
+            66,
+            26
+          ]
+        ],
+        "w": 2,
+        "c": "metal"
+      },
+      {
+        "t": "rect",
+        "x": 23,
+        "y": 18,
+        "w": 4,
+        "h": 4,
+        "c": "cream",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 35,
+        "y": 18,
+        "w": 4,
+        "h": 4,
+        "c": "cream",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 61,
+        "y": 18,
+        "w": 4,
+        "h": 4,
+        "c": "cream",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 73,
+        "y": 18,
+        "w": 4,
+        "h": 4,
+        "c": "cream",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 29,
+        "y": 30,
+        "w": 4,
+        "h": 4,
+        "c": "cream",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 67,
+        "y": 30,
+        "w": 4,
+        "h": 4,
+        "c": "cream",
+        "r": 1
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            10,
+            24
+          ],
+          [
+            25,
+            18
+          ]
+        ],
+        "w": 1.2,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            75,
+            18
+          ],
+          [
+            90,
+            24
+          ]
+        ],
+        "w": 1.2,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            12,
+            35
+          ],
+          [
+            31,
+            30
+          ]
+        ],
+        "w": 1.2,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            69,
+            30
+          ],
+          [
+            88,
+            35
+          ]
+        ],
+        "w": 1.2,
+        "c": "black"
+      },
+      {
+        "t": "rect",
+        "x": 38,
+        "y": 44,
+        "w": 24,
+        "h": 18,
+        "c": "metal",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 50,
+        "w": 16,
+        "h": 5,
+        "c": "yellow",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: electric pole"
+}

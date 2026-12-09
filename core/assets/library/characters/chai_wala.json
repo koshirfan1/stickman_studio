@@ -1,0 +1,293 @@
+{
+  "id": "chai_wala",
+  "kind": "character",
+  "names": [
+    "chai wala",
+    "tea seller",
+    "tea vendor",
+    "chai seller",
+    "chai bechnay wala",
+    "چائے والا"
+  ],
+  "tags": [
+    "character",
+    "man",
+    "vendor"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "emotions": [
+      "neutral",
+      "happy",
+      "sad",
+      "angry",
+      "surprised",
+      "scared",
+      "thinking",
+      "shy"
+    ],
+    "engine_index": 5,
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 38.5,
+        "cy": 31,
+        "rx": 2.5,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 61.5,
+        "cy": 31,
+        "rx": 2.5,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 46,
+        "y": 41,
+        "w": 8,
+        "h": 6,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 42,
+        "cy": 97,
+        "rx": 5.5,
+        "ry": 3,
+        "c": "dark_wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 58,
+        "cy": 97,
+        "rx": 5.5,
+        "ry": 3,
+        "c": "dark_wood"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            36,
+            68
+          ],
+          [
+            64,
+            68
+          ],
+          [
+            63,
+            95
+          ],
+          [
+            52,
+            95
+          ],
+          [
+            50,
+            78
+          ],
+          [
+            48,
+            95
+          ],
+          [
+            37,
+            95
+          ]
+        ],
+        "c": "cream"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            36,
+            48
+          ],
+          [
+            29,
+            65
+          ]
+        ],
+        "w": 6,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 28.5,
+        "cy": 66.5,
+        "rx": 3,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            64,
+            48
+          ],
+          [
+            71,
+            62
+          ]
+        ],
+        "w": 6,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 72,
+        "cy": 63,
+        "rx": 3,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 70,
+        "y": 56,
+        "w": 6,
+        "h": 6.5,
+        "c": "white",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 35,
+        "y": 46,
+        "w": 30,
+        "h": 34,
+        "c": "cream",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 35,
+        "y": 46,
+        "w": 12,
+        "h": 24,
+        "c": "brown",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 53,
+        "y": 46,
+        "w": 12,
+        "h": 24,
+        "c": "brown",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 49,
+        "cy": 55,
+        "rx": 1,
+        "ry": 1,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 49,
+        "cy": 62,
+        "rx": 1,
+        "ry": 1,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 30,
+        "rx": 11.5,
+        "ry": 12,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 23,
+        "rx": 11.5,
+        "ry": 6,
+        "c": "grey"
+      },
+      {
+        "t": "rect",
+        "x": 40,
+        "y": 14,
+        "w": 20,
+        "h": 9,
+        "c": "teal",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 40,
+        "y": 20,
+        "w": 20,
+        "h": 2.5,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 45.5,
+        "cy": 29.5,
+        "rx": 1.5,
+        "ry": 1.8,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 54.5,
+        "cy": 29.5,
+        "rx": 1.5,
+        "ry": 1.8,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 47,
+        "cy": 34.5,
+        "rx": 3.5,
+        "ry": 1.5,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 53,
+        "cy": 34.5,
+        "rx": 3.5,
+        "ry": 1.5,
+        "c": "dark"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            47.5,
+            37
+          ],
+          [
+            52.5,
+            37
+          ]
+        ],
+        "w": 1.2,
+        "c": "brown"
+      }
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "Tea seller wearing a traditional cap and vest."
+}

@@ -25,8 +25,24 @@
       "green",
       "autumn",
       "bare"
+    ],
+    "shapes": [
+      {"t": "rect", "x": 36, "y": 93, "w": 28, "h": 7, "c": "dark", "r": 2},
+      {"t": "rect", "x": 40, "y": 85, "w": 20, "h": 9, "c": "metal", "r": 2},
+      {"t": "poly", "pts": [[42, 85], [58, 85], [54, 74], [46, 74]], "c": "dark"},
+      {"t": "rect", "x": 47, "y": 36, "w": 6, "h": 39, "c": "metal"},
+      {"t": "rect", "x": 38, "y": 41, "w": 24, "h": 3, "c": "dark", "r": 1},
+      {"t": "rect", "x": 43, "y": 33, "w": 14, "h": 4, "c": "dark", "r": 1},
+      {"t": "poly", "pts": [[39, 21], [61, 21], [57, 33], [43, 33]], "c": "yellow"},
+      {"t": "ellipse", "cx": 50, "cy": 27, "rx": 3.5, "ry": 4.5, "c": "cream"},
+      {"t": "line", "pts": [[39, 21], [43, 33]], "w": 2, "c": "dark"},
+      {"t": "line", "pts": [[61, 21], [57, 33]], "w": 2, "c": "dark"},
+      {"t": "line", "pts": [[50, 21], [50, 33]], "w": 1.5, "c": "dark"},
+      {"t": "poly", "pts": [[35, 21], [65, 21], [50, 14]], "c": "dark"},
+      {"t": "ellipse", "cx": 50, "cy": 13, "rx": 2, "ry": 2, "c": "gold"}
     ]
   },
-  "source": "procedural",
-  "origin": "builtin"
+  "source": "vector",
+  "origin": "generated",
+  "description": "Vector prop: lamp post"
 }

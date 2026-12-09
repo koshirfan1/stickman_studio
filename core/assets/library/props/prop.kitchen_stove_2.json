@@ -1,0 +1,192 @@
+{
+  "id": "prop.kitchen_stove_2",
+  "kind": "prop",
+  "names": [
+    "kitchen stove",
+    "chulha",
+    "چولہا"
+  ],
+  "tags": [
+    "indoor",
+    "kitchen",
+    "appliance"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 20,
+        "y": 96,
+        "w": 7,
+        "h": 4,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 73,
+        "y": 96,
+        "w": 7,
+        "h": 4,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 26,
+        "w": 64,
+        "h": 14,
+        "c": "metal",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 29,
+        "w": 16,
+        "h": 6,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 36,
+        "w": 18,
+        "h": 4,
+        "c": "black",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 58,
+        "y": 36,
+        "w": 18,
+        "h": 4,
+        "c": "black",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 33,
+        "cy": 37,
+        "rx": 4,
+        "ry": 2,
+        "c": "sky"
+      },
+      {
+        "t": "ellipse",
+        "cx": 67,
+        "cy": 37,
+        "rx": 4,
+        "ry": 2,
+        "c": "sky"
+      },
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 40,
+        "w": 64,
+        "h": 57,
+        "c": "white",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 40,
+        "w": 64,
+        "h": 10,
+        "c": "grey"
+      },
+      {
+        "t": "ellipse",
+        "cx": 27,
+        "cy": 45,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 37,
+        "cy": 45,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 63,
+        "cy": 45,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 73,
+        "cy": 45,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 54,
+        "w": 52,
+        "h": 32,
+        "c": "metal",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 28,
+        "y": 56,
+        "w": 44,
+        "h": 3.5,
+        "c": "dark",
+        "r": 1.5
+      },
+      {
+        "t": "rect",
+        "x": 29,
+        "y": 62,
+        "w": 42,
+        "h": 20,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 33,
+        "y": 65,
+        "w": 34,
+        "h": 14,
+        "c": "orange",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 88,
+        "w": 52,
+        "h": 7,
+        "c": "grey",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: kitchen stove"
+}

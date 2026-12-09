@@ -11,6 +11,7 @@ if ROOT not in sys.path:
 
 from core.agents import vocab
 from core.assets import manifest as mf
+from core.assets import ai_props, character_art
 from core.assets import matching
 from core.assets.registry import KIND_DIR_MAP, AssetRegistry, default_registry
 
@@ -66,7 +67,10 @@ class ShippedLibraryTests(unittest.TestCase):
         self.assertEqual(self.reg.errors, [])
         self.assertEqual(len(self.reg.ids("location")), 13)
         self.assertEqual(len(self.reg.ids("prop")), 10)
-        self.assertEqual(self.reg.ids("character"), ["chacha", "gulu", "khala"])
+        self.assertEqual(self.reg.ids("character"), [
+            "chacha", "gulu", "khala", "school_boy", "school_girl", "chai_wala", "traffic_police", "doctor",
+            "grandmother", "grandfather", "farmer", "chef", "delivery_rider", "firefighter", "construction_worker",
+        ])
 
     def test_no_name_belongs_to_two_assets(self):
         for kind in mf.VALID_KINDS:
@@ -74,9 +78,17 @@ class ShippedLibraryTests(unittest.TestCase):
 
     def test_characters_keep_the_renderers_order(self):
         order = [(m["params"]["engine_index"], m["id"]) for m in self.reg.get_by_kind("character")]
-        self.assertEqual(order, [(0, "chacha"), (1, "gulu"), (2, "khala")])
-        self.assertEqual(list(vocab.CAST), ["chacha", "gulu", "khala"])   # speaker index in the old renderer
+        self.assertEqual(order, list(enumerate(self.reg.ids("character"))))
+        self.assertEqual(list(vocab.CAST), self.reg.ids("character"))
         self.assertTrue(all(vocab.CAST_INFO[c] for c in vocab.CAST))
+
+    def test_added_characters_have_valid_drawings(self):
+        for manifest in self.reg.get_by_kind("character")[3:]:
+            shapes = manifest["params"]["shapes"]
+            self.assertEqual(ai_props.validate_shapes(shapes), [], manifest["id"])
+            self.assertEqual(ai_props.quality_problems(shapes), [], manifest["id"])
+            self.assertEqual(manifest["source"], "vector")
+            self.assertIsNotNone(character_art.image(manifest["id"], 160))
 
     def test_defaults_exist_and_agents_use_the_library(self):
         self.assertIn(mf.DEFAULT_LOCATION, self.reg.ids("location"))

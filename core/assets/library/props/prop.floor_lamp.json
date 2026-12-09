@@ -1,0 +1,139 @@
+{
+  "id": "prop.floor_lamp",
+  "kind": "prop",
+  "names": [
+    "floor lamp",
+    "فلور لیمپ"
+  ],
+  "tags": [
+    "indoor",
+    "light",
+    "home"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 32,
+        "y": 94,
+        "w": 36,
+        "h": 6,
+        "c": "dark_wood",
+        "r": 3
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 93,
+        "rx": 12,
+        "ry": 4,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 48,
+        "y": 34,
+        "w": 4,
+        "h": 59,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 62,
+        "rx": 3.5,
+        "ry": 2.5,
+        "c": "dark_wood"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            56,
+            40
+          ],
+          [
+            56,
+            50
+          ]
+        ],
+        "w": 1.2,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 56,
+        "cy": 51,
+        "rx": 1.8,
+        "ry": 1.8,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 40,
+        "rx": 16,
+        "ry": 4,
+        "c": "yellow"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            34,
+            16
+          ],
+          [
+            66,
+            16
+          ],
+          [
+            74,
+            40
+          ],
+          [
+            26,
+            40
+          ]
+        ],
+        "c": "cream"
+      },
+      {
+        "t": "rect",
+        "x": 34,
+        "y": 16,
+        "w": 32,
+        "h": 3,
+        "c": "orange",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 26,
+        "y": 37,
+        "w": 48,
+        "h": 3.5,
+        "c": "orange",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 14.5,
+        "rx": 3,
+        "ry": 2.5,
+        "c": "gold"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: floor lamp"
+}

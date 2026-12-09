@@ -1,0 +1,154 @@
+{
+  "id": "prop.traffic_cone",
+  "kind": "prop",
+  "names": [
+    "traffic cone",
+    "ٹریفک کوئن"
+  ],
+  "tags": [
+    "street",
+    "traffic",
+    "safety"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 16,
+        "y": 91,
+        "w": 68,
+        "h": 9,
+        "c": "dark",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 20,
+        "y": 86,
+        "w": 60,
+        "h": 6,
+        "c": "orange",
+        "r": 2
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            24,
+            88
+          ],
+          [
+            76,
+            88
+          ],
+          [
+            57,
+            22
+          ],
+          [
+            43,
+            22
+          ]
+        ],
+        "c": "orange"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            29,
+            70
+          ],
+          [
+            71,
+            70
+          ],
+          [
+            68,
+            58
+          ],
+          [
+            32,
+            58
+          ]
+        ],
+        "c": "white"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            36,
+            46
+          ],
+          [
+            64,
+            46
+          ],
+          [
+            61,
+            35
+          ],
+          [
+            39,
+            35
+          ]
+        ],
+        "c": "white"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 22,
+        "rx": 7,
+        "ry": 3,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 22,
+        "rx": 3.5,
+        "ry": 1.5,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 93,
+        "w": 6,
+        "h": 4,
+        "c": "black",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 76,
+        "y": 93,
+        "w": 6,
+        "h": 4,
+        "c": "black",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 93,
+        "w": 28,
+        "h": 3,
+        "c": "grey",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: traffic cone"
+}

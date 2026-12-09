@@ -1,0 +1,184 @@
+{
+  "id": "prop.cctv_camera_pole",
+  "kind": "prop",
+  "names": [
+    "cctv camera pole",
+    "cctv pole",
+    "سی سی ٹی وی کھمبا"
+  ],
+  "tags": [
+    "street",
+    "city",
+    "security"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 26,
+        "y": 93,
+        "w": 24,
+        "h": 7,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 31,
+        "y": 85,
+        "w": 14,
+        "h": 9,
+        "c": "grey",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 35,
+        "y": 18,
+        "w": 6,
+        "h": 68,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 38,
+        "cy": 17,
+        "rx": 4,
+        "ry": 2.5,
+        "c": "dark"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            38,
+            24
+          ],
+          [
+            56,
+            28
+          ]
+        ],
+        "w": 3.5,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 56,
+        "cy": 28,
+        "rx": 3.5,
+        "ry": 3.5,
+        "c": "grey"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            48,
+            24
+          ],
+          [
+            78,
+            30
+          ],
+          [
+            76,
+            34
+          ],
+          [
+            46,
+            28
+          ]
+        ],
+        "c": "dark"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            46,
+            27
+          ],
+          [
+            74,
+            33
+          ],
+          [
+            71,
+            44
+          ],
+          [
+            43,
+            38
+          ]
+        ],
+        "c": "white"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            72,
+            34
+          ],
+          [
+            79,
+            36
+          ],
+          [
+            77,
+            43
+          ],
+          [
+            70,
+            41
+          ]
+        ],
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77.5,
+        "cy": 39,
+        "rx": 1.5,
+        "ry": 2.5,
+        "c": "sky"
+      },
+      {
+        "t": "ellipse",
+        "cx": 67,
+        "cy": 36,
+        "rx": 1.8,
+        "ry": 1.8,
+        "c": "red"
+      },
+      {
+        "t": "rect",
+        "x": 31,
+        "y": 52,
+        "w": 14,
+        "h": 16,
+        "c": "grey",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 38,
+        "cy": 57,
+        "rx": 1.8,
+        "ry": 1.8,
+        "c": "green"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: CCTV camera pole"
+}

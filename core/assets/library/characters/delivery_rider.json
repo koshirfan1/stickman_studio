@@ -1,0 +1,221 @@
+{
+  "id": "delivery_rider",
+  "kind": "character",
+  "names": [
+    "delivery rider",
+    "delivery man",
+    "courier rider",
+    "food delivery rider",
+    "delivery wala",
+    "ڈیلیوری رائڈر"
+  ],
+  "tags": [
+    "character",
+    "delivery",
+    "city"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "emotions": [
+      "neutral",
+      "happy",
+      "sad",
+      "angry",
+      "surprised",
+      "scared",
+      "thinking",
+      "shy"
+    ],
+    "engine_index": 12,
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 42,
+        "cy": 97,
+        "rx": 5,
+        "ry": 3,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 58,
+        "cy": 97,
+        "rx": 5,
+        "ry": 3,
+        "c": "black"
+      },
+      {
+        "t": "rect",
+        "x": 39,
+        "y": 72,
+        "w": 8,
+        "h": 23,
+        "c": "blue",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 53,
+        "y": 72,
+        "w": 8,
+        "h": 23,
+        "c": "blue",
+        "r": 2
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            36,
+            48
+          ],
+          [
+            31,
+            64
+          ]
+        ],
+        "w": 5.5,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 31,
+        "cy": 65,
+        "rx": 3,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 46,
+        "w": 28,
+        "h": 28,
+        "c": "orange",
+        "r": 4
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 56,
+        "w": 28,
+        "h": 4,
+        "c": "yellow"
+      },
+      {
+        "t": "rect",
+        "x": 46.5,
+        "y": 41,
+        "w": 7,
+        "h": 6,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 56,
+        "y": 54,
+        "w": 18,
+        "h": 16,
+        "c": "wood",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 63,
+        "y": 54,
+        "w": 4,
+        "h": 16,
+        "c": "sand"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            64,
+            48
+          ],
+          [
+            68,
+            61
+          ]
+        ],
+        "w": 5.5,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 68,
+        "cy": 62,
+        "rx": 3,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 30,
+        "rx": 11,
+        "ry": 11,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 24,
+        "rx": 13.5,
+        "ry": 10,
+        "c": "red"
+      },
+      {
+        "t": "rect",
+        "x": 48,
+        "y": 14,
+        "w": 4,
+        "h": 10,
+        "c": "white",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 40,
+        "y": 24,
+        "w": 20,
+        "h": 7,
+        "c": "sky",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 38,
+        "w": 16,
+        "h": 2.5,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            47,
+            35
+          ],
+          [
+            53,
+            35
+          ]
+        ],
+        "w": 1.5,
+        "c": "brown"
+      }
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "Delivery rider wearing a helmet and carrying a delivery bag."
+}

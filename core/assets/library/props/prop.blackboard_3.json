@@ -1,0 +1,177 @@
+{
+  "id": "prop.blackboard_3",
+  "kind": "prop",
+  "names": [
+    "blackboard",
+    "بلاك بورڈ"
+  ],
+  "tags": [
+    "indoor",
+    "school",
+    "classroom"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 16,
+        "w": 6,
+        "h": 84,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 76,
+        "y": 16,
+        "w": 6,
+        "h": 84,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 20,
+        "y": 82,
+        "w": 60,
+        "h": 5,
+        "c": "dark_wood"
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 95,
+        "w": 14,
+        "h": 5,
+        "c": "brown",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 72,
+        "y": 95,
+        "w": 14,
+        "h": 5,
+        "c": "brown",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 12,
+        "y": 18,
+        "w": 76,
+        "h": 52,
+        "c": "wood",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 16,
+        "y": 22,
+        "w": 68,
+        "h": 44,
+        "c": "dark_green",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 34,
+        "cy": 38,
+        "rx": 6,
+        "ry": 6,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 34,
+        "cy": 38,
+        "rx": 4,
+        "ry": 4,
+        "c": "dark_green"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            48,
+            34
+          ],
+          [
+            66,
+            34
+          ]
+        ],
+        "w": 1.5,
+        "c": "yellow"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            48,
+            42
+          ],
+          [
+            62,
+            42
+          ]
+        ],
+        "w": 1.5,
+        "c": "white"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            48,
+            50
+          ],
+          [
+            68,
+            50
+          ]
+        ],
+        "w": 1.5,
+        "c": "pink"
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 67,
+        "w": 72,
+        "h": 5,
+        "c": "brown",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 26,
+        "y": 64,
+        "w": 10,
+        "h": 3,
+        "c": "white",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 56,
+        "y": 62,
+        "w": 14,
+        "h": 5,
+        "c": "orange",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: blackboard"
+}

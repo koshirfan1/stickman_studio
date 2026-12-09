@@ -13,6 +13,7 @@ and editing script.json re-plans the shots but does not re-write the script.
 import os
 
 from core.agents import SCHEMA_VERSION, director, llm, offline, reviewer, schemas, script_writer, vocab
+from core.assets import prop_art
 from core.project import format as fmt
 
 STEPS = ("script", "shots", "review")
@@ -195,9 +196,16 @@ def to_engine_scenes(script, shots_doc):
         if sh is None:
             raise RuntimeError("The shot plan does not match the script any more (a line has no shot). "
                                "Run the 'shots' step again.")
-        scenes.append({"text": ln["text"], "theme": vocab.to_engine_theme(sh["time"], sh["weather"]),
-                       "pose": vocab.to_engine_pose(sh["emotion"]), "speaker": order.index(ln["speaker"]),
-                       "location": sh["location"], "time": sh["time"], "weather": sh["weather"]})
+        scene = {"text": ln["text"], "theme": vocab.to_engine_theme(sh["time"], sh["weather"]),
+                 "pose": vocab.to_engine_pose(sh["emotion"]), "speaker": order.index(ln["speaker"]),
+                 "location": sh["location"], "time": sh["time"], "weather": sh["weather"]}
+        cast_present = sh.get("cast_present") or []
+        if any(cid not in ("chacha", "gulu", "khala") for cid in cast_present):
+            scene["cast_present"] = cast_present
+        drawn = [p for p in sh.get("props") or [] if prop_art.has_art(p)]
+        if drawn:   # only props with a drawing change the picture; `prop_art` makes a redrawn prop count as a change
+            scene["props"], scene["prop_art"] = drawn, prop_art.fingerprint(drawn)
+        scenes.append(scene)
     return scenes
 
 

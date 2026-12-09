@@ -1,0 +1,248 @@
+{
+  "id": "prop.stack_of_three_clay_pots",
+  "kind": "prop",
+  "names": [
+    "stack of three clay pots",
+    "teen mitti ke bartan",
+    "مٹی کے تین برتن"
+  ],
+  "tags": [
+    "village",
+    "pottery",
+    "household"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 97,
+        "rx": 13,
+        "ry": 3,
+        "c": "sand"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 81,
+        "rx": 22,
+        "ry": 17,
+        "c": "brown"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            30,
+            80
+          ],
+          [
+            70,
+            80
+          ]
+        ],
+        "w": 3,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 38,
+        "cy": 75,
+        "rx": 2,
+        "ry": 2,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 75,
+        "rx": 2,
+        "ry": 2,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 62,
+        "cy": 75,
+        "rx": 2,
+        "ry": 2,
+        "c": "cream"
+      },
+      {
+        "t": "rect",
+        "x": 40,
+        "y": 61,
+        "w": 20,
+        "h": 7,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 62,
+        "rx": 13,
+        "ry": 3.5,
+        "c": "dark_wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 61.5,
+        "rx": 10,
+        "ry": 2,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 50,
+        "rx": 16.5,
+        "ry": 13.5,
+        "c": "brown"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            35,
+            48
+          ],
+          [
+            65,
+            48
+          ]
+        ],
+        "w": 2.5,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 41,
+        "cy": 44,
+        "rx": 1.8,
+        "ry": 1.8,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 44,
+        "rx": 1.8,
+        "ry": 1.8,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 59,
+        "cy": 44,
+        "rx": 1.8,
+        "ry": 1.8,
+        "c": "cream"
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 34,
+        "w": 16,
+        "h": 6,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 35,
+        "rx": 10,
+        "ry": 3,
+        "c": "dark_wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 34.5,
+        "rx": 7.5,
+        "ry": 1.8,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 27,
+        "rx": 12,
+        "ry": 10,
+        "c": "brown"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            39,
+            26
+          ],
+          [
+            61,
+            26
+          ]
+        ],
+        "w": 2,
+        "c": "orange"
+      },
+      {
+        "t": "ellipse",
+        "cx": 43,
+        "cy": 23,
+        "rx": 1.5,
+        "ry": 1.5,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 23,
+        "rx": 1.5,
+        "ry": 1.5,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 57,
+        "cy": 23,
+        "rx": 1.5,
+        "ry": 1.5,
+        "c": "cream"
+      },
+      {
+        "t": "rect",
+        "x": 44,
+        "y": 14,
+        "w": 12,
+        "h": 5,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 14.5,
+        "rx": 8,
+        "ry": 2.5,
+        "c": "dark_wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 14,
+        "rx": 5.5,
+        "ry": 1.5,
+        "c": "dark"
+      }
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: stack of three clay pots"
+}

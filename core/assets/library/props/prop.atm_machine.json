@@ -1,0 +1,153 @@
+{
+  "id": "prop.atm_machine",
+  "kind": "prop",
+  "names": [
+    "atm machine",
+    "atm",
+    "ای ٹی ایم"
+  ],
+  "tags": [
+    "street",
+    "bank",
+    "city"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 93,
+        "w": 52,
+        "h": 7,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 28,
+        "y": 22,
+        "w": 44,
+        "h": 72,
+        "c": "blue",
+        "r": 4
+      },
+      {
+        "t": "rect",
+        "x": 26,
+        "y": 16,
+        "w": 48,
+        "h": 10,
+        "c": "teal",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 32,
+        "y": 19,
+        "w": 36,
+        "h": 4,
+        "c": "white",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 32,
+        "y": 30,
+        "w": 36,
+        "h": 38,
+        "c": "grey",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 35,
+        "y": 33,
+        "w": 22,
+        "h": 16,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 37,
+        "y": 35,
+        "w": 18,
+        "h": 12,
+        "c": "sky"
+      },
+      {
+        "t": "rect",
+        "x": 59,
+        "y": 35,
+        "w": 6,
+        "h": 12,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 59,
+        "y": 52,
+        "w": 7,
+        "h": 4,
+        "c": "green",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 35,
+        "y": 52,
+        "w": 20,
+        "h": 10,
+        "c": "metal",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 37,
+        "y": 54,
+        "w": 16,
+        "h": 6,
+        "c": "white",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 35,
+        "y": 72,
+        "w": 30,
+        "h": 8,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 41,
+        "y": 75,
+        "w": 18,
+        "h": 4,
+        "c": "green",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 34,
+        "y": 83,
+        "w": 32,
+        "h": 7,
+        "c": "teal",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: ATM machine"
+}

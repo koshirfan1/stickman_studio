@@ -1,0 +1,276 @@
+{
+  "id": "school_girl",
+  "kind": "character",
+  "names": [
+    "school girl",
+    "schoolgirl",
+    "student girl",
+    "school ki larki",
+    "اسکول کی لڑکی"
+  ],
+  "tags": [
+    "character",
+    "girl",
+    "school"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "emotions": [
+      "neutral",
+      "happy",
+      "sad",
+      "angry",
+      "surprised",
+      "scared",
+      "thinking",
+      "shy"
+    ],
+    "engine_index": 4,
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 34,
+        "cy": 33,
+        "rx": 4.5,
+        "ry": 8,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 66,
+        "cy": 33,
+        "rx": 4.5,
+        "ry": 8,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 37,
+        "cy": 25,
+        "rx": 3,
+        "ry": 2.5,
+        "c": "pink"
+      },
+      {
+        "t": "ellipse",
+        "cx": 63,
+        "cy": 25,
+        "rx": 3,
+        "ry": 2.5,
+        "c": "pink"
+      },
+      {
+        "t": "ellipse",
+        "cx": 38.5,
+        "cy": 31,
+        "rx": 2.2,
+        "ry": 2.8,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 61.5,
+        "cy": 31,
+        "rx": 2.2,
+        "ry": 2.8,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 47,
+        "y": 41,
+        "w": 6,
+        "h": 6,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 43,
+        "cy": 97,
+        "rx": 4.5,
+        "ry": 3,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 57,
+        "cy": 97,
+        "rx": 4.5,
+        "ry": 3,
+        "c": "black"
+      },
+      {
+        "t": "rect",
+        "x": 41,
+        "y": 74,
+        "w": 5,
+        "h": 21,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 54,
+        "y": 74,
+        "w": 5,
+        "h": 21,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 41,
+        "y": 88,
+        "w": 5,
+        "h": 7,
+        "c": "white"
+      },
+      {
+        "t": "rect",
+        "x": 54,
+        "y": 88,
+        "w": 5,
+        "h": 7,
+        "c": "white"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            37,
+            48
+          ],
+          [
+            31,
+            65
+          ]
+        ],
+        "w": 5,
+        "c": "white"
+      },
+      {
+        "t": "ellipse",
+        "cx": 30.5,
+        "cy": 66.5,
+        "rx": 2.8,
+        "ry": 2.8,
+        "c": "skin"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            63,
+            48
+          ],
+          [
+            69,
+            65
+          ]
+        ],
+        "w": 5,
+        "c": "white"
+      },
+      {
+        "t": "ellipse",
+        "cx": 69.5,
+        "cy": 66.5,
+        "rx": 2.8,
+        "ry": 2.8,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 37,
+        "y": 46,
+        "w": 26,
+        "h": 14,
+        "c": "white",
+        "r": 3
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            38,
+            54
+          ],
+          [
+            62,
+            54
+          ],
+          [
+            68,
+            78
+          ],
+          [
+            32,
+            78
+          ]
+        ],
+        "c": "teal"
+      },
+      {
+        "t": "rect",
+        "x": 37,
+        "y": 56,
+        "w": 26,
+        "h": 3.5,
+        "c": "pink"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 30,
+        "rx": 11,
+        "ry": 11.5,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 21,
+        "rx": 11.5,
+        "ry": 6,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 45.5,
+        "cy": 30.5,
+        "rx": 1.5,
+        "ry": 1.8,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 54.5,
+        "cy": 30.5,
+        "rx": 1.5,
+        "ry": 1.8,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            47,
+            35.5
+          ],
+          [
+            53,
+            35.5
+          ]
+        ],
+        "w": 1.5,
+        "c": "red"
+      }
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "School girl in a white and teal uniform."
+}

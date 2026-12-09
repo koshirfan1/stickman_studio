@@ -1,0 +1,214 @@
+{
+  "id": "prop.park_fountain",
+  "kind": "prop",
+  "names": [
+    "park fountain",
+    "fountain",
+    "fawwara",
+    "فوارہ"
+  ],
+  "tags": [
+    "park",
+    "city",
+    "water"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 88,
+        "w": 72,
+        "h": 12,
+        "c": "grey",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 10,
+        "y": 82,
+        "w": 80,
+        "h": 7,
+        "c": "sand",
+        "r": 3
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 82,
+        "rx": 36,
+        "ry": 3.5,
+        "c": "sky"
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 56,
+        "w": 16,
+        "h": 28,
+        "c": "grey"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            24,
+            52
+          ],
+          [
+            76,
+            52
+          ],
+          [
+            66,
+            62
+          ],
+          [
+            34,
+            62
+          ]
+        ],
+        "c": "sand"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 52,
+        "rx": 26,
+        "ry": 4,
+        "c": "sky"
+      },
+      {
+        "t": "rect",
+        "x": 45,
+        "y": 36,
+        "w": 10,
+        "h": 17,
+        "c": "grey"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            36,
+            34
+          ],
+          [
+            64,
+            34
+          ],
+          [
+            57,
+            40
+          ],
+          [
+            43,
+            40
+          ]
+        ],
+        "c": "sand"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            50,
+            34
+          ],
+          [
+            50,
+            18
+          ]
+        ],
+        "w": 3.5,
+        "c": "sky"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            50,
+            20
+          ],
+          [
+            38,
+            30
+          ]
+        ],
+        "w": 2,
+        "c": "white"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            50,
+            20
+          ],
+          [
+            62,
+            30
+          ]
+        ],
+        "w": 2,
+        "c": "white"
+      },
+      {
+        "t": "ellipse",
+        "cx": 34,
+        "cy": 42,
+        "rx": 2,
+        "ry": 3.5,
+        "c": "sky"
+      },
+      {
+        "t": "ellipse",
+        "cx": 66,
+        "cy": 42,
+        "rx": 2,
+        "ry": 3.5,
+        "c": "sky"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            27,
+            54
+          ],
+          [
+            24,
+            78
+          ]
+        ],
+        "w": 2,
+        "c": "sky"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            73,
+            54
+          ],
+          [
+            76,
+            78
+          ]
+        ],
+        "w": 2,
+        "c": "sky"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: park fountain"
+}

@@ -1,0 +1,282 @@
+{
+  "id": "school_boy",
+  "kind": "character",
+  "names": [
+    "school boy",
+    "schoolboy",
+    "student boy",
+    "school ka ladka",
+    "اسکول کا لڑکا"
+  ],
+  "tags": [
+    "character",
+    "boy",
+    "school"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "emotions": [
+      "neutral",
+      "happy",
+      "sad",
+      "angry",
+      "surprised",
+      "scared",
+      "thinking",
+      "shy"
+    ],
+    "engine_index": 3,
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 38.5,
+        "cy": 31,
+        "rx": 2.5,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 61.5,
+        "cy": 31,
+        "rx": 2.5,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 46.5,
+        "y": 41,
+        "w": 7,
+        "h": 6,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 42,
+        "cy": 97,
+        "rx": 5,
+        "ry": 3,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 58,
+        "cy": 97,
+        "rx": 5,
+        "ry": 3,
+        "c": "black"
+      },
+      {
+        "t": "rect",
+        "x": 39,
+        "y": 70,
+        "w": 8,
+        "h": 25,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 53,
+        "y": 70,
+        "w": 8,
+        "h": 25,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            36,
+            48
+          ],
+          [
+            30,
+            66
+          ]
+        ],
+        "w": 5.5,
+        "c": "sky"
+      },
+      {
+        "t": "ellipse",
+        "cx": 29.5,
+        "cy": 67.5,
+        "rx": 3,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            64,
+            48
+          ],
+          [
+            70,
+            66
+          ]
+        ],
+        "w": 5.5,
+        "c": "sky"
+      },
+      {
+        "t": "ellipse",
+        "cx": 70.5,
+        "cy": 67.5,
+        "rx": 3,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 46,
+        "w": 28,
+        "h": 26,
+        "c": "sky",
+        "r": 4
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 69,
+        "w": 28,
+        "h": 3.5,
+        "c": "brown"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            48,
+            47
+          ],
+          [
+            52,
+            47
+          ],
+          [
+            53,
+            60
+          ],
+          [
+            50,
+            63
+          ],
+          [
+            47,
+            60
+          ]
+        ],
+        "c": "red"
+      },
+      {
+        "t": "rect",
+        "x": 39,
+        "y": 46,
+        "w": 3.5,
+        "h": 22,
+        "c": "blue",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 57.5,
+        "y": 46,
+        "w": 3.5,
+        "h": 22,
+        "c": "blue",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 30,
+        "rx": 11.5,
+        "ry": 12,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 21,
+        "rx": 12,
+        "ry": 6.5,
+        "c": "dark_wood"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            38,
+            24
+          ],
+          [
+            46,
+            18
+          ],
+          [
+            56,
+            19
+          ],
+          [
+            62,
+            24
+          ],
+          [
+            55,
+            25
+          ],
+          [
+            46,
+            23
+          ]
+        ],
+        "c": "dark_wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 45.5,
+        "cy": 30.5,
+        "rx": 1.5,
+        "ry": 1.8,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 54.5,
+        "cy": 30.5,
+        "rx": 1.5,
+        "ry": 1.8,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            47,
+            36
+          ],
+          [
+            53,
+            36
+          ]
+        ],
+        "w": 1.5,
+        "c": "brown"
+      }
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "School boy in a blue uniform and tie."
+}

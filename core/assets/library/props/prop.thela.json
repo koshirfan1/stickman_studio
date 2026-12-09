@@ -1,0 +1,55 @@
+{
+  "id": "prop.thela",
+  "kind": "prop",
+  "names": [
+    "thela cart",
+    "rehri wala",
+    "تھیلا"
+  ],
+  "tags": [
+    "street",
+    "cart",
+    "outdoor"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "season": [
+      "green",
+      "autumn",
+      "bare"
+    ],
+    "shapes": [
+      {"t": "ellipse", "cx": 28, "cy": 84, "rx": 15, "ry": 15, "c": "dark"},
+      {"t": "ellipse", "cx": 67, "cy": 84, "rx": 15, "ry": 15, "c": "dark"},
+      {"t": "line", "pts": [[16, 58], [8, 32]], "w": 3.5, "c": "dark_wood"},
+      {"t": "ellipse", "cx": 8, "cy": 32, "rx": 3, "ry": 3, "c": "red"},
+      {"t": "rect", "x": 22, "y": 68, "w": 60, "h": 6, "c": "dark_wood"},
+      {"t": "rect", "x": 16, "y": 60, "w": 70, "h": 9, "c": "wood", "r": 1},
+      {"t": "rect", "x": 18, "y": 40, "w": 5, "h": 21, "c": "dark_wood"},
+      {"t": "rect", "x": 48, "y": 40, "w": 5, "h": 21, "c": "dark_wood"},
+      {"t": "rect", "x": 78, "y": 40, "w": 5, "h": 21, "c": "dark_wood"},
+      {"t": "rect", "x": 17, "y": 42, "w": 67, "h": 6, "c": "wood", "r": 1},
+      {"t": "rect", "x": 17, "y": 51, "w": 67, "h": 6, "c": "wood", "r": 1},
+      {"t": "ellipse", "cx": 31, "cy": 84, "rx": 16, "ry": 16, "c": "black"},
+      {"t": "ellipse", "cx": 31, "cy": 84, "rx": 13, "ry": 13, "c": "wood"},
+      {"t": "ellipse", "cx": 31, "cy": 84, "rx": 10, "ry": 10, "c": "dark"},
+      {"t": "line", "pts": [[31, 73], [31, 95]], "w": 2, "c": "wood"},
+      {"t": "line", "pts": [[20, 84], [42, 84]], "w": 2, "c": "wood"},
+      {"t": "ellipse", "cx": 31, "cy": 84, "rx": 3.5, "ry": 3.5, "c": "metal"},
+      {"t": "ellipse", "cx": 70, "cy": 84, "rx": 16, "ry": 16, "c": "black"},
+      {"t": "ellipse", "cx": 70, "cy": 84, "rx": 13, "ry": 13, "c": "wood"},
+      {"t": "ellipse", "cx": 70, "cy": 84, "rx": 10, "ry": 10, "c": "dark"},
+      {"t": "line", "pts": [[70, 73], [70, 95]], "w": 2, "c": "wood"},
+      {"t": "line", "pts": [[59, 84], [81, 84]], "w": 2, "c": "wood"},
+      {"t": "ellipse", "cx": 70, "cy": 84, "rx": 3.5, "ry": 3.5, "c": "metal"}
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "Vector prop: thela"
+}

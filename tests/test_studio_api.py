@@ -39,7 +39,10 @@ class StudioApi(unittest.TestCase):
     # ---- projects
     def test_vocab_lists_what_is_drawn_and_what_is_only_planned(self):
         v = self.c.get("/v2/vocab").get_json()
-        self.assertEqual([c["id"] for c in v["cast"]], ["chacha", "gulu", "khala"])
+        self.assertEqual([c["id"] for c in v["cast"]], [
+            "chacha", "gulu", "khala", "school_boy", "school_girl", "chai_wala", "traffic_police", "doctor",
+            "grandmother", "grandfather", "farmer", "chef", "delivery_rider", "firefighter", "construction_worker",
+        ])
         drawn = {l["id"]: l["drawn"] for l in v["locations"]}
         self.assertTrue(drawn["bazaar"])
         self.assertFalse(drawn["school"])

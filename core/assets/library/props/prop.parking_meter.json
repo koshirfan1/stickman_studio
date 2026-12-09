@@ -1,0 +1,148 @@
+{
+  "id": "prop.parking_meter",
+  "kind": "prop",
+  "names": [
+    "parking meter",
+    "پारکنگ میٹر"
+  ],
+  "tags": [
+    "street",
+    "city",
+    "traffic"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 93,
+        "w": 28,
+        "h": 7,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 85,
+        "w": 16,
+        "h": 9,
+        "c": "grey",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 46,
+        "y": 52,
+        "w": 8,
+        "h": 34,
+        "c": "metal"
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 48,
+        "w": 16,
+        "h": 6,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 29,
+        "rx": 16,
+        "ry": 13,
+        "c": "grey"
+      },
+      {
+        "t": "rect",
+        "x": 34,
+        "y": 29,
+        "w": 32,
+        "h": 20,
+        "c": "grey",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 38,
+        "y": 22,
+        "w": 24,
+        "h": 15,
+        "c": "dark",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 40,
+        "y": 24,
+        "w": 20,
+        "h": 11,
+        "c": "cream",
+        "r": 2
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            42,
+            35
+          ],
+          [
+            42,
+            27
+          ],
+          [
+            49,
+            35
+          ]
+        ],
+        "c": "red"
+      },
+      {
+        "t": "ellipse",
+        "cx": 55,
+        "cy": 29,
+        "rx": 2.2,
+        "ry": 2.2,
+        "c": "green"
+      },
+      {
+        "t": "rect",
+        "x": 40,
+        "y": 40,
+        "w": 10,
+        "h": 6,
+        "c": "metal",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 44,
+        "y": 41.5,
+        "w": 2,
+        "h": 3,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 56,
+        "cy": 43,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "blue"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: parking meter"
+}

@@ -1,0 +1,50 @@
+{
+  "id": "prop.chai_stall",
+  "kind": "prop",
+  "names": [
+    "chai stall",
+    "chai thela",
+    "قیم ٹھیلا"
+  ],
+  "tags": [
+    "outdoor",
+    "street",
+    "shop"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "season": [
+      "green",
+      "autumn",
+      "bare"
+    ],
+    "shapes": [
+      {"t": "rect", "x": 16, "y": 28, "w": 68, "h": 70, "c": "cream"},
+      {"t": "rect", "x": 12, "y": 26, "w": 6, "h": 74, "c": "dark_wood"},
+      {"t": "rect", "x": 82, "y": 26, "w": 6, "h": 74, "c": "dark_wood"},
+      {"t": "rect", "x": 10, "y": 62, "w": 80, "h": 38, "c": "wood", "r": 1},
+      {"t": "rect", "x": 14, "y": 68, "w": 72, "h": 26, "c": "brown", "r": 1},
+      {"t": "rect", "x": 8, "y": 58, "w": 84, "h": 6, "c": "dark_wood", "r": 2},
+      {"t": "line", "pts": [[40, 52], [46, 47]], "w": 2.5, "c": "metal"},
+      {"t": "line", "pts": [[28, 48], [24, 52]], "w": 2, "c": "dark"},
+      {"t": "ellipse", "cx": 34, "cy": 52, "rx": 8, "ry": 6, "c": "metal"},
+      {"t": "ellipse", "cx": 34, "cy": 46, "rx": 4, "ry": 2, "c": "grey"},
+      {"t": "rect", "x": 56, "y": 51, "w": 6, "h": 7, "c": "white", "r": 1},
+      {"t": "rect", "x": 66, "y": 51, "w": 6, "h": 7, "c": "white", "r": 1},
+      {"t": "poly", "pts": [[14, 17], [86, 17], [94, 30], [6, 30]], "c": "red"},
+      {"t": "poly", "pts": [[22, 17], [32, 17], [27, 30], [15, 30]], "c": "cream"},
+      {"t": "poly", "pts": [[45, 17], [55, 17], [55, 30], [45, 30]], "c": "cream"},
+      {"t": "poly", "pts": [[68, 17], [78, 17], [85, 30], [73, 30]], "c": "cream"},
+      {"t": "rect", "x": 6, "y": 30, "w": 88, "h": 4, "c": "orange", "r": 1},
+      {"t": "rect", "x": 13, "y": 14, "w": 74, "h": 4, "c": "dark_wood", "r": 1}
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "Vector prop: chai stall"
+}

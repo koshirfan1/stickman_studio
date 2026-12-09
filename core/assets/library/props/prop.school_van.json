@@ -1,0 +1,228 @@
+{
+  "id": "prop.school_van",
+  "kind": "prop",
+  "names": [
+    "school van",
+    "school gaari",
+    "سکل گاڑی"
+  ],
+  "tags": [
+    "vehicle",
+    "school",
+    "transport"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 30,
+        "w": 44,
+        "h": 5,
+        "c": "metal",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 74,
+        "cy": 33,
+        "rx": 3.5,
+        "ry": 3,
+        "c": "orange"
+      },
+      {
+        "t": "rect",
+        "x": 8,
+        "y": 35,
+        "w": 64,
+        "h": 52,
+        "c": "yellow",
+        "r": 4
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            70,
+            40
+          ],
+          [
+            82,
+            40
+          ],
+          [
+            92,
+            62
+          ],
+          [
+            92,
+            87
+          ],
+          [
+            70,
+            87
+          ]
+        ],
+        "c": "yellow"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            73,
+            44
+          ],
+          [
+            81,
+            44
+          ],
+          [
+            88,
+            60
+          ],
+          [
+            73,
+            60
+          ]
+        ],
+        "c": "sky"
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 43,
+        "w": 14,
+        "h": 16,
+        "c": "sky",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 32,
+        "y": 43,
+        "w": 14,
+        "h": 16,
+        "c": "sky",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 50,
+        "y": 43,
+        "w": 14,
+        "h": 16,
+        "c": "sky",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 8,
+        "y": 64,
+        "w": 84,
+        "h": 5,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 67,
+        "cy": 66,
+        "rx": 4.5,
+        "ry": 4.5,
+        "c": "red"
+      },
+      {
+        "t": "ellipse",
+        "cx": 90,
+        "cy": 72,
+        "rx": 2.5,
+        "ry": 3.5,
+        "c": "cream"
+      },
+      {
+        "t": "rect",
+        "x": 8,
+        "y": 69,
+        "w": 3,
+        "h": 6,
+        "c": "red",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 83,
+        "y": 81,
+        "w": 11,
+        "h": 6,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 6,
+        "y": 81,
+        "w": 10,
+        "h": 6,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "ellipse",
+        "cx": 26,
+        "cy": 86,
+        "rx": 13,
+        "ry": 10,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 86,
+        "rx": 13,
+        "ry": 10,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 26,
+        "cy": 88,
+        "rx": 12,
+        "ry": 12,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 26,
+        "cy": 88,
+        "rx": 6,
+        "ry": 6,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 88,
+        "rx": 12,
+        "ry": 12,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 76,
+        "cy": 88,
+        "rx": 6,
+        "ry": 6,
+        "c": "metal"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: school van"
+}

@@ -1,0 +1,146 @@
+{
+  "id": "prop.birdhouse",
+  "kind": "prop",
+  "names": [
+    "birdhouse",
+    "parindon ka ghar",
+    "پرندوں کا گھر"
+  ],
+  "tags": [
+    "park",
+    "nature",
+    "garden"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 96,
+        "rx": 18,
+        "ry": 4,
+        "c": "green"
+      },
+      {
+        "t": "rect",
+        "x": 46,
+        "y": 56,
+        "w": 8,
+        "h": 42,
+        "c": "dark_wood"
+      },
+      {
+        "t": "rect",
+        "x": 38,
+        "y": 54,
+        "w": 24,
+        "h": 4,
+        "c": "brown",
+        "r": 1
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            26,
+            32
+          ],
+          [
+            74,
+            32
+          ],
+          [
+            50,
+            15
+          ]
+        ],
+        "c": "red"
+      },
+      {
+        "t": "rect",
+        "x": 32,
+        "y": 31,
+        "w": 36,
+        "h": 24,
+        "c": "cream"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            32,
+            32
+          ],
+          [
+            68,
+            32
+          ],
+          [
+            50,
+            20
+          ]
+        ],
+        "c": "cream"
+      },
+      {
+        "t": "rect",
+        "x": 32,
+        "y": 31,
+        "w": 5,
+        "h": 24,
+        "c": "teal"
+      },
+      {
+        "t": "rect",
+        "x": 63,
+        "y": 31,
+        "w": 5,
+        "h": 24,
+        "c": "teal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 39,
+        "rx": 6,
+        "ry": 6,
+        "c": "wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 39,
+        "rx": 4.5,
+        "ry": 4.5,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 46,
+        "y": 48,
+        "w": 8,
+        "h": 3,
+        "c": "wood",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 26,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "gold"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: birdhouse"
+}

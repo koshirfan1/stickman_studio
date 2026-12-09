@@ -1,0 +1,208 @@
+{
+  "id": "prop.pine_tree",
+  "kind": "prop",
+  "names": [
+    "pine tree",
+    "pine ka darakht",
+    "پائن کا درخت"
+  ],
+  "tags": [
+    "tree",
+    "nature",
+    "park"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "poly",
+        "pts": [
+          [
+            43,
+            92
+          ],
+          [
+            57,
+            92
+          ],
+          [
+            62,
+            100
+          ],
+          [
+            38,
+            100
+          ]
+        ],
+        "c": "dark_wood"
+      },
+      {
+        "t": "rect",
+        "x": 44,
+        "y": 74,
+        "w": 12,
+        "h": 22,
+        "c": "brown"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            14,
+            80
+          ],
+          [
+            86,
+            80
+          ],
+          [
+            50,
+            48
+          ]
+        ],
+        "c": "dark_green"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            16,
+            78
+          ],
+          [
+            84,
+            78
+          ],
+          [
+            50,
+            48
+          ]
+        ],
+        "c": "green"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            20,
+            62
+          ],
+          [
+            80,
+            62
+          ],
+          [
+            50,
+            34
+          ]
+        ],
+        "c": "dark_green"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            22,
+            60
+          ],
+          [
+            78,
+            60
+          ],
+          [
+            50,
+            34
+          ]
+        ],
+        "c": "green"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            26,
+            45
+          ],
+          [
+            74,
+            45
+          ],
+          [
+            50,
+            21
+          ]
+        ],
+        "c": "dark_green"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            28,
+            43
+          ],
+          [
+            72,
+            43
+          ],
+          [
+            50,
+            21
+          ]
+        ],
+        "c": "green"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            33,
+            29
+          ],
+          [
+            67,
+            29
+          ],
+          [
+            50,
+            12
+          ]
+        ],
+        "c": "green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 36,
+        "cy": 68,
+        "rx": 2,
+        "ry": 2.5,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 62,
+        "cy": 54,
+        "rx": 2,
+        "ry": 2.5,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 46,
+        "cy": 37,
+        "rx": 2,
+        "ry": 2.5,
+        "c": "brown"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: pine tree"
+}

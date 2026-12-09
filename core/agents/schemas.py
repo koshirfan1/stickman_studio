@@ -136,6 +136,9 @@ def normalize_shots(data, script, repairs=None):
                 present.append(cid)
         if speaker not in present:
             present.insert(0, speaker)
+        if len(present) > 3:
+            repairs.append(f"{label}: at most three characters can appear; extra characters dropped")
+            present = present[:3]
         props = []
         for p in sh.get("props") or []:
             pid = vocab.resolve("prop", p)

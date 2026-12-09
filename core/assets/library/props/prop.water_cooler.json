@@ -1,0 +1,180 @@
+{
+  "id": "prop.water_cooler",
+  "kind": "prop",
+  "names": [
+    "water cooler",
+    "واٹر کولر"
+  ],
+  "tags": [
+    "street",
+    "park",
+    "water"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 28,
+        "y": 76,
+        "w": 6,
+        "h": 24,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 66,
+        "y": 76,
+        "w": 6,
+        "h": 24,
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 30,
+        "y": 88,
+        "w": 40,
+        "h": 4,
+        "c": "grey"
+      },
+      {
+        "t": "rect",
+        "x": 26,
+        "y": 30,
+        "w": 48,
+        "h": 48,
+        "c": "metal",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 26,
+        "y": 36,
+        "w": 48,
+        "h": 12,
+        "c": "blue"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 42,
+        "rx": 3.5,
+        "ry": 4.5,
+        "c": "sky"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 28,
+        "rx": 24,
+        "ry": 6,
+        "c": "grey"
+      },
+      {
+        "t": "rect",
+        "x": 43,
+        "y": 19,
+        "w": 14,
+        "h": 5,
+        "c": "blue",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 28,
+        "y": 66,
+        "w": 44,
+        "h": 7,
+        "c": "grey",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 32,
+        "y": 66,
+        "w": 36,
+        "h": 3,
+        "c": "dark"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            39,
+            55
+          ],
+          [
+            39,
+            61
+          ]
+        ],
+        "w": 2.5,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 53,
+        "w": 6,
+        "h": 2.5,
+        "c": "red",
+        "r": 1
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            61,
+            55
+          ],
+          [
+            61,
+            61
+          ]
+        ],
+        "w": 2.5,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 58,
+        "y": 53,
+        "w": 6,
+        "h": 2.5,
+        "c": "blue",
+        "r": 1
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            47,
+            59
+          ],
+          [
+            53,
+            59
+          ],
+          [
+            52,
+            66
+          ],
+          [
+            48,
+            66
+          ]
+        ],
+        "c": "white"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: water cooler"
+}

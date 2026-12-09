@@ -1,0 +1,242 @@
+{
+  "id": "prop.park_gate",
+  "kind": "prop",
+  "names": [
+    "park gate",
+    "park ka darwaza",
+    "پारک کا دروازہ"
+  ],
+  "tags": [
+    "park",
+    "outdoor",
+    "gate"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "line",
+        "pts": [
+          [
+            24,
+            38
+          ],
+          [
+            34,
+            24
+          ]
+        ],
+        "w": 4.5,
+        "c": "dark_green"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            34,
+            24
+          ],
+          [
+            50,
+            18
+          ]
+        ],
+        "w": 4.5,
+        "c": "dark_green"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            50,
+            18
+          ],
+          [
+            66,
+            24
+          ]
+        ],
+        "w": 4.5,
+        "c": "dark_green"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            66,
+            24
+          ],
+          [
+            76,
+            38
+          ]
+        ],
+        "w": 4.5,
+        "c": "dark_green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 19,
+        "rx": 6,
+        "ry": 5,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 16,
+        "y": 36,
+        "w": 14,
+        "h": 64,
+        "c": "sand",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 70,
+        "y": 36,
+        "w": 14,
+        "h": 64,
+        "c": "sand",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 33,
+        "w": 18,
+        "h": 5,
+        "c": "brown",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 68,
+        "y": 33,
+        "w": 18,
+        "h": 5,
+        "c": "brown",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 23,
+        "cy": 29,
+        "rx": 4,
+        "ry": 4,
+        "c": "yellow"
+      },
+      {
+        "t": "ellipse",
+        "cx": 77,
+        "cy": 29,
+        "rx": 4,
+        "ry": 4,
+        "c": "yellow"
+      },
+      {
+        "t": "rect",
+        "x": 29,
+        "y": 56,
+        "w": 12,
+        "h": 38,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 59,
+        "y": 56,
+        "w": 12,
+        "h": 38,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            33,
+            58
+          ],
+          [
+            33,
+            92
+          ]
+        ],
+        "w": 1.5,
+        "c": "metal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            37,
+            58
+          ],
+          [
+            37,
+            92
+          ]
+        ],
+        "w": 1.5,
+        "c": "metal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            63,
+            58
+          ],
+          [
+            63,
+            92
+          ]
+        ],
+        "w": 1.5,
+        "c": "metal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            67,
+            58
+          ],
+          [
+            67,
+            92
+          ]
+        ],
+        "w": 1.5,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 14,
+        "cy": 94,
+        "rx": 8,
+        "ry": 6,
+        "c": "green"
+      },
+      {
+        "t": "ellipse",
+        "cx": 86,
+        "cy": 94,
+        "rx": 8,
+        "ry": 6,
+        "c": "green"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: park gate"
+}

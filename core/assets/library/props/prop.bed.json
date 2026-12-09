@@ -1,0 +1,159 @@
+{
+  "id": "prop.bed",
+  "kind": "prop",
+  "names": [
+    "bed",
+    "khatiya",
+    "کھٹیا"
+  ],
+  "tags": [
+    "indoor",
+    "furniture",
+    "bedroom"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 34,
+        "w": 7,
+        "h": 66,
+        "c": "dark_wood",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 79,
+        "y": 34,
+        "w": 7,
+        "h": 66,
+        "c": "dark_wood",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 38,
+        "w": 64,
+        "h": 30,
+        "c": "wood",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 43,
+        "w": 52,
+        "h": 16,
+        "c": "brown",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 16,
+        "y": 62,
+        "w": 68,
+        "h": 18,
+        "c": "white",
+        "r": 3
+      },
+      {
+        "t": "ellipse",
+        "cx": 34,
+        "cy": 60,
+        "rx": 12,
+        "ry": 5,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 66,
+        "cy": 60,
+        "rx": 12,
+        "ry": 5,
+        "c": "cream"
+      },
+      {
+        "t": "rect",
+        "x": 15,
+        "y": 68,
+        "w": 70,
+        "h": 18,
+        "c": "purple",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 15,
+        "y": 66,
+        "w": 70,
+        "h": 5,
+        "c": "pink",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 76,
+        "w": 64,
+        "h": 4,
+        "c": "gold",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 12,
+        "y": 82,
+        "w": 76,
+        "h": 10,
+        "c": "dark_wood",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 90,
+        "w": 8,
+        "h": 10,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 78,
+        "y": 90,
+        "w": 8,
+        "h": 10,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 17.5,
+        "cy": 33,
+        "rx": 3,
+        "ry": 2.5,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 82.5,
+        "cy": 33,
+        "rx": 3,
+        "ry": 2.5,
+        "c": "gold"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: bed"
+}

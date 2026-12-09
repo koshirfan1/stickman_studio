@@ -46,6 +46,8 @@ PALETTE = {
     "metal": (170, 176, 182), "skin": (205, 150, 112),
 }
 
+SIZES = ("tiny", "small", "medium", "large")      # the same list prop_art uses to scale a prop in the picture
+
 SYSTEM_PROMPT = (
     "You draw simple flat storybook props as vector shapes for a cartoon video. Reply with ONE JSON object and nothing else.\n"
     "Canvas: 100 x 100 units, y grows downward, the ground is y=100 and the prop must stand on it (lowest point near 100).\n"
@@ -53,8 +55,9 @@ SYSTEM_PROMPT = (
     "Shapes: rect {t,x,y,w,h,c,r?}  ellipse {t,cx,cy,rx,ry,c}  poly {t,pts:[[x,y],...],c}  line {t,pts:[[x,y],[x,y]],w,c}\n"
     "c is a colour NAME from: " + ", ".join(PALETTE) + ".\n"
     "Do not add outlines, shadows or text; they are added for you.\n"
-    'Format: {"name": "...", "tags": ["..."], "shapes": [...]}\n'
-    'Example, a bench: {"name":"bench","tags":["outdoor"],"shapes":['
+    "size is how big the real object is next to a person: tiny (fits in a hand), small (below the waist), medium (about as tall as a person), large (taller than a person).\n"
+    'Format: {"name": "...", "tags": ["..."], "size": "small", "shapes": [...]}\n'
+    'Example, a bench: {"name":"bench","tags":["outdoor"],"size":"small","shapes":['
     '{"t":"rect","x":8,"y":38,"w":84,"h":10,"c":"wood"},{"t":"rect","x":8,"y":22,"w":84,"h":8,"c":"dark_wood"},'
     '{"t":"rect","x":14,"y":48,"w":7,"h":50,"c":"dark_wood"},{"t":"rect","x":79,"y":48,"w":7,"h":50,"c":"dark_wood"},'
     '{"t":"rect","x":14,"y":30,"w":7,"h":10,"c":"dark_wood"},{"t":"rect","x":79,"y":30,"w":7,"h":10,"c":"dark_wood"}]}'
@@ -246,8 +249,9 @@ def generate_prop(ask_fn, name, context="", max_attempts=3):
         if not problems:
             raw_tags = data.get("tags")
             tags = [str(t)[:24] for t in raw_tags[:6] if isinstance(t, str)] if isinstance(raw_tags, list) else []
+            size = data.get("size") if data.get("size") in SIZES else "medium"
             return {"ok": True, "attempts": attempt,
-                    "spec": {"name": str(data.get("name") or name)[:60], "tags": tags, "shapes": shapes}}
+                    "spec": {"name": str(data.get("name") or name)[:60], "tags": tags, "size": size, "shapes": shapes}}
         last = problems
     return {"ok": False, "spec": None, "attempts": max(1, int(max_attempts)), "errors": last, "fallback": _label_card(name)}
 
@@ -277,7 +281,8 @@ def save_prop(library_root, spec, names=None, tags=None):
     nm = list(dict.fromkeys(re.sub(r"\s+", " ", str(x).strip().lower())
                             for x in (names or [spec.get("name", "")]) if str(x).strip()))
     m = mf.make_manifest(id=pid, kind="prop", names=nm, tags=list(tags or spec.get("tags") or []),
-                         params={"scale": [0.5, 2.0], "shapes": spec["shapes"]},
+                         params={"scale": [0.5, 2.0], "shapes": spec["shapes"],
+                                 "size": spec.get("size") if spec.get("size") in SIZES else "medium"},
                          source="vector", origin="generated",
                          description=f"AI-drawn prop: {spec.get('name', '')}")
     tmp = path + ".part"

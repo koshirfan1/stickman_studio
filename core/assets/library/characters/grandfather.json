@@ -1,0 +1,272 @@
+{
+  "id": "grandfather",
+  "kind": "character",
+  "names": [
+    "grandfather",
+    "grandpa",
+    "grandad",
+    "nana",
+    "dada",
+    "نانا",
+    "دادا"
+  ],
+  "tags": [
+    "character",
+    "elder",
+    "man"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "emotions": [
+      "neutral",
+      "happy",
+      "sad",
+      "angry",
+      "surprised",
+      "scared",
+      "thinking",
+      "shy"
+    ],
+    "engine_index": 9,
+    "shapes": [
+      {
+        "t": "ellipse",
+        "cx": 38.5,
+        "cy": 31,
+        "rx": 2.5,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 61.5,
+        "cy": 31,
+        "rx": 2.5,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 46,
+        "y": 41,
+        "w": 8,
+        "h": 6,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 42,
+        "cy": 97,
+        "rx": 5,
+        "ry": 3,
+        "c": "dark_wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 58,
+        "cy": 97,
+        "rx": 5,
+        "ry": 3,
+        "c": "dark_wood"
+      },
+      {
+        "t": "rect",
+        "x": 38,
+        "y": 72,
+        "w": 24,
+        "h": 23,
+        "c": "white",
+        "r": 2
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            36,
+            48
+          ],
+          [
+            30,
+            66
+          ]
+        ],
+        "w": 5.5,
+        "c": "white"
+      },
+      {
+        "t": "ellipse",
+        "cx": 29.5,
+        "cy": 67.5,
+        "rx": 3,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            64,
+            48
+          ],
+          [
+            72,
+            64
+          ]
+        ],
+        "w": 5.5,
+        "c": "white"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            74,
+            64
+          ],
+          [
+            74,
+            99
+          ]
+        ],
+        "w": 2.5,
+        "c": "wood"
+      },
+      {
+        "t": "rect",
+        "x": 70,
+        "y": 62,
+        "w": 6,
+        "h": 3,
+        "c": "dark_wood",
+        "r": 1.5
+      },
+      {
+        "t": "ellipse",
+        "cx": 73,
+        "cy": 64.5,
+        "rx": 3,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 46,
+        "w": 28,
+        "h": 32,
+        "c": "white",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 36,
+        "y": 46,
+        "w": 28,
+        "h": 24,
+        "c": "grey",
+        "r": 3
+      },
+      {
+        "t": "rect",
+        "x": 47,
+        "y": 46,
+        "w": 6,
+        "h": 18,
+        "c": "white"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 30,
+        "rx": 11,
+        "ry": 11.5,
+        "c": "skin"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            40,
+            32
+          ],
+          [
+            60,
+            32
+          ],
+          [
+            56,
+            44
+          ],
+          [
+            44,
+            44
+          ]
+        ],
+        "c": "white"
+      },
+      {
+        "t": "rect",
+        "x": 40,
+        "y": 15,
+        "w": 20,
+        "h": 8,
+        "c": "cream",
+        "r": 3
+      },
+      {
+        "t": "ellipse",
+        "cx": 45.5,
+        "cy": 29,
+        "rx": 1.5,
+        "ry": 1.7,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 54.5,
+        "cy": 29,
+        "rx": 1.5,
+        "ry": 1.7,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            48.5,
+            29
+          ],
+          [
+            51.5,
+            29
+          ]
+        ],
+        "w": 1.2,
+        "c": "dark"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            47.5,
+            35.5
+          ],
+          [
+            52.5,
+            35.5
+          ]
+        ],
+        "w": 1.2,
+        "c": "brown"
+      }
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "Elderly man wearing a cap and using a walking stick."
+}

@@ -1,0 +1,158 @@
+{
+  "id": "prop.wardrobe_2",
+  "kind": "prop",
+  "names": [
+    "wardrobe",
+    "almari",
+    "الماری"
+  ],
+  "tags": [
+    "indoor",
+    "furniture",
+    "bedroom"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 24,
+        "y": 94,
+        "w": 7,
+        "h": 6,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 69,
+        "y": 94,
+        "w": 7,
+        "h": 6,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 20,
+        "y": 14,
+        "w": 60,
+        "h": 81,
+        "c": "wood",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 11,
+        "w": 64,
+        "h": 5,
+        "c": "dark_wood",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 23,
+        "y": 19,
+        "w": 26,
+        "h": 55,
+        "c": "brown",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 51,
+        "y": 19,
+        "w": 26,
+        "h": 55,
+        "c": "brown",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 27,
+        "y": 24,
+        "w": 18,
+        "h": 44,
+        "c": "wood",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 55,
+        "y": 24,
+        "w": 18,
+        "h": 44,
+        "c": "sky",
+        "r": 2
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            58,
+            34
+          ],
+          [
+            70,
+            26
+          ]
+        ],
+        "w": 2,
+        "c": "white"
+      },
+      {
+        "t": "rect",
+        "x": 44,
+        "y": 44,
+        "w": 2.5,
+        "h": 8,
+        "c": "gold",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 53,
+        "y": 44,
+        "w": 2.5,
+        "h": 8,
+        "c": "gold",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 23,
+        "y": 77,
+        "w": 54,
+        "h": 13,
+        "c": "brown",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 38,
+        "cy": 83.5,
+        "rx": 2,
+        "ry": 2,
+        "c": "gold"
+      },
+      {
+        "t": "ellipse",
+        "cx": 62,
+        "cy": 83.5,
+        "rx": 2,
+        "ry": 2,
+        "c": "gold"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: wardrobe"
+}

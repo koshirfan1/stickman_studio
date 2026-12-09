@@ -1,0 +1,161 @@
+{
+  "id": "prop.modern_street_light",
+  "kind": "prop",
+  "names": [
+    "modern street light",
+    "street light",
+    "سٹریٹ لائٹ"
+  ],
+  "tags": [
+    "street",
+    "city",
+    "light"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 22,
+        "y": 93,
+        "w": 24,
+        "h": 7,
+        "c": "dark",
+        "r": 2
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            27,
+            93
+          ],
+          [
+            41,
+            93
+          ],
+          [
+            38,
+            78
+          ],
+          [
+            30,
+            78
+          ]
+        ],
+        "c": "grey"
+      },
+      {
+        "t": "rect",
+        "x": 31.5,
+        "y": 24,
+        "w": 5,
+        "h": 55,
+        "c": "metal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            34,
+            25
+          ],
+          [
+            44,
+            16
+          ]
+        ],
+        "w": 4.5,
+        "c": "metal"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            44,
+            16
+          ],
+          [
+            66,
+            16
+          ]
+        ],
+        "w": 4.5,
+        "c": "metal"
+      },
+      {
+        "t": "ellipse",
+        "cx": 44,
+        "cy": 16,
+        "rx": 2.5,
+        "ry": 2.5,
+        "c": "grey"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            58,
+            13
+          ],
+          [
+            82,
+            15
+          ],
+          [
+            80,
+            21
+          ],
+          [
+            56,
+            20
+          ]
+        ],
+        "c": "dark"
+      },
+      {
+        "t": "rect",
+        "x": 59,
+        "y": 20,
+        "w": 19,
+        "h": 3,
+        "c": "yellow",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 68.5,
+        "cy": 22,
+        "rx": 7,
+        "ry": 2,
+        "c": "cream"
+      },
+      {
+        "t": "rect",
+        "x": 32,
+        "y": 62,
+        "w": 4,
+        "h": 10,
+        "c": "dark",
+        "r": 1
+      },
+      {
+        "t": "ellipse",
+        "cx": 34,
+        "cy": 24,
+        "rx": 3,
+        "ry": 2,
+        "c": "dark"
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: modern street light"
+}

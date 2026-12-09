@@ -1,0 +1,54 @@
+{
+  "id": "prop.auto_rickshaw",
+  "kind": "prop",
+  "names": [
+    "auto rickshaw",
+    "oato riksha",
+    "auto rikshaw"
+  ],
+  "tags": [
+    "vehicle",
+    "street",
+    "transport"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "season": [
+      "green",
+      "autumn",
+      "bare"
+    ],
+    "shapes": [
+      {"t": "ellipse", "cx": 41, "cy": 30, "rx": 25, "ry": 4, "c": "dark"},
+      {"t": "poly", "pts": [[16, 30], [66, 30], [72, 44], [12, 48]], "c": "dark"},
+      {"t": "poly", "pts": [[16, 44], [68, 44], [68, 68], [16, 68]], "c": "grey"},
+      {"t": "rect", "x": 20, "y": 50, "w": 8, "h": 18, "c": "brown", "r": 2},
+      {"t": "rect", "x": 20, "y": 62, "w": 18, "h": 6, "c": "brown", "r": 2},
+      {"t": "rect", "x": 50, "y": 58, "w": 10, "h": 10, "c": "brown", "r": 2},
+      {"t": "rect", "x": 13, "y": 42, "w": 4, "h": 24, "c": "dark"},
+      {"t": "line", "pts": [[66, 31], [76, 58]], "w": 3.5, "c": "dark"},
+      {"t": "line", "pts": [[67, 33], [75, 55]], "w": 2, "c": "sky"},
+      {"t": "poly", "pts": [[10, 64], [46, 64], [46, 86], [12, 86]], "c": "green"},
+      {"t": "rect", "x": 44, "y": 72, "w": 24, "h": 14, "c": "green"},
+      {"t": "poly", "pts": [[64, 56], [82, 58], [88, 78], [64, 84]], "c": "green"},
+      {"t": "rect", "x": 12, "y": 64, "w": 34, "h": 6, "c": "yellow"},
+      {"t": "poly", "pts": [[65, 61], [82, 62], [84, 68], [65, 68]], "c": "yellow"},
+      {"t": "ellipse", "cx": 85, "cy": 66, "rx": 3, "ry": 4, "c": "cream"},
+      {"t": "line", "pts": [[75, 68], [78, 88]], "w": 4, "c": "metal"},
+      {"t": "ellipse", "cx": 25, "cy": 84, "rx": 14, "ry": 9, "c": "dark_green"},
+      {"t": "ellipse", "cx": 78, "cy": 83, "rx": 13, "ry": 8, "c": "dark_green"},
+      {"t": "ellipse", "cx": 25, "cy": 88, "rx": 12, "ry": 12, "c": "black"},
+      {"t": "ellipse", "cx": 25, "cy": 88, "rx": 6, "ry": 6, "c": "metal"},
+      {"t": "ellipse", "cx": 78, "cy": 88, "rx": 12, "ry": 12, "c": "black"},
+      {"t": "ellipse", "cx": 78, "cy": 88, "rx": 6, "ry": 6, "c": "metal"}
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "Vector prop: auto rickshaw"
+}

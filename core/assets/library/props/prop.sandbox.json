@@ -1,0 +1,165 @@
+{
+  "id": "prop.sandbox",
+  "kind": "prop",
+  "names": [
+    "sandbox",
+    "سینڈ باکس"
+  ],
+  "tags": [
+    "park",
+    "playground",
+    "kids"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "shapes": [
+      {
+        "t": "rect",
+        "x": 18,
+        "y": 26,
+        "w": 5,
+        "h": 60,
+        "c": "wood"
+      },
+      {
+        "t": "rect",
+        "x": 77,
+        "y": 26,
+        "w": 5,
+        "h": 60,
+        "c": "wood"
+      },
+      {
+        "t": "rect",
+        "x": 14,
+        "y": 74,
+        "w": 72,
+        "h": 16,
+        "c": "wood"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 78,
+        "rx": 32,
+        "ry": 10,
+        "c": "sand"
+      },
+      {
+        "t": "rect",
+        "x": 42,
+        "y": 67,
+        "w": 16,
+        "h": 11,
+        "c": "gold",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 44,
+        "y": 64,
+        "w": 4,
+        "h": 4,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 52,
+        "y": 64,
+        "w": 4,
+        "h": 4,
+        "c": "gold"
+      },
+      {
+        "t": "rect",
+        "x": 12,
+        "y": 82,
+        "w": 76,
+        "h": 18,
+        "c": "brown",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 10,
+        "y": 80,
+        "w": 80,
+        "h": 5,
+        "c": "wood",
+        "r": 2
+      },
+      {
+        "t": "rect",
+        "x": 10,
+        "y": 78,
+        "w": 16,
+        "h": 5,
+        "c": "red",
+        "r": 1
+      },
+      {
+        "t": "rect",
+        "x": 74,
+        "y": 78,
+        "w": 16,
+        "h": 5,
+        "c": "blue",
+        "r": 1
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            10,
+            28
+          ],
+          [
+            90,
+            28
+          ],
+          [
+            50,
+            15
+          ]
+        ],
+        "c": "blue"
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            36,
+            28
+          ],
+          [
+            64,
+            28
+          ],
+          [
+            50,
+            15
+          ]
+        ],
+        "c": "yellow"
+      },
+      {
+        "t": "rect",
+        "x": 10,
+        "y": 27,
+        "w": 80,
+        "h": 4,
+        "c": "orange",
+        "r": 1
+      }
+    ],
+    "size": "medium"
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "AI-drawn prop: sandbox"
+}

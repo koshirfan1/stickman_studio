@@ -1,0 +1,260 @@
+{
+  "id": "grandmother",
+  "kind": "character",
+  "names": [
+    "grandmother",
+    "grandma",
+    "granny",
+    "nani",
+    "dadi",
+    "نانی",
+    "دادی"
+  ],
+  "tags": [
+    "character",
+    "elder",
+    "woman"
+  ],
+  "anchor": "bottom-center",
+  "size": null,
+  "params": {
+    "scale": [
+      0.5,
+      2.0
+    ],
+    "emotions": [
+      "neutral",
+      "happy",
+      "sad",
+      "angry",
+      "surprised",
+      "scared",
+      "thinking",
+      "shy"
+    ],
+    "engine_index": 8,
+    "shapes": [
+      {
+        "t": "poly",
+        "pts": [
+          [
+            34,
+            20
+          ],
+          [
+            66,
+            20
+          ],
+          [
+            72,
+            72
+          ],
+          [
+            28,
+            72
+          ]
+        ],
+        "c": "pink"
+      },
+      {
+        "t": "ellipse",
+        "cx": 42.5,
+        "cy": 97,
+        "rx": 4.8,
+        "ry": 3,
+        "c": "brown"
+      },
+      {
+        "t": "ellipse",
+        "cx": 57.5,
+        "cy": 97,
+        "rx": 4.8,
+        "ry": 3,
+        "c": "brown"
+      },
+      {
+        "t": "rect",
+        "x": 38,
+        "y": 74,
+        "w": 24,
+        "h": 21,
+        "c": "cream",
+        "r": 2
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            36,
+            50
+          ],
+          [
+            30,
+            66
+          ]
+        ],
+        "w": 5.5,
+        "c": "purple"
+      },
+      {
+        "t": "ellipse",
+        "cx": 29.5,
+        "cy": 67.5,
+        "rx": 3,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            64,
+            50
+          ],
+          [
+            70,
+            66
+          ]
+        ],
+        "w": 5.5,
+        "c": "purple"
+      },
+      {
+        "t": "ellipse",
+        "cx": 70.5,
+        "cy": 67.5,
+        "rx": 3,
+        "ry": 3,
+        "c": "skin"
+      },
+      {
+        "t": "rect",
+        "x": 35,
+        "y": 47,
+        "w": 30,
+        "h": 33,
+        "c": "purple",
+        "r": 4
+      },
+      {
+        "t": "poly",
+        "pts": [
+          [
+            36,
+            46
+          ],
+          [
+            46,
+            46
+          ],
+          [
+            52,
+            70
+          ],
+          [
+            35,
+            66
+          ]
+        ],
+        "c": "pink"
+      },
+      {
+        "t": "rect",
+        "x": 47,
+        "y": 41,
+        "w": 6,
+        "h": 6,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 30,
+        "rx": 11,
+        "ry": 11.5,
+        "c": "skin"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 22,
+        "rx": 10,
+        "ry": 4.5,
+        "c": "grey"
+      },
+      {
+        "t": "ellipse",
+        "cx": 50,
+        "cy": 19,
+        "rx": 12,
+        "ry": 4,
+        "c": "pink"
+      },
+      {
+        "t": "ellipse",
+        "cx": 45.5,
+        "cy": 30.5,
+        "rx": 3.5,
+        "ry": 3.5,
+        "c": "cream"
+      },
+      {
+        "t": "ellipse",
+        "cx": 54.5,
+        "cy": 30.5,
+        "rx": 3.5,
+        "ry": 3.5,
+        "c": "cream"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            49,
+            30.5
+          ],
+          [
+            51,
+            30.5
+          ]
+        ],
+        "w": 1.2,
+        "c": "dark"
+      },
+      {
+        "t": "ellipse",
+        "cx": 45.5,
+        "cy": 30.5,
+        "rx": 1.3,
+        "ry": 1.5,
+        "c": "black"
+      },
+      {
+        "t": "ellipse",
+        "cx": 54.5,
+        "cy": 30.5,
+        "rx": 1.3,
+        "ry": 1.5,
+        "c": "black"
+      },
+      {
+        "t": "line",
+        "pts": [
+          [
+            47,
+            36.5
+          ],
+          [
+            53,
+            36.5
+          ]
+        ],
+        "w": 1.4,
+        "c": "brown"
+      }
+    ]
+  },
+  "source": "vector",
+  "origin": "generated",
+  "description": "Elderly woman wearing glasses and a pink dupatta."
+}
