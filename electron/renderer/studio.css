@@ -138,6 +138,10 @@ body.no-project .body { grid-template-columns: minmax(0, 1fr); }
 .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; min-width: 0; flex: 1 1 200px; }
 .field-label { font-weight: 650; font-size: 0.9rem; display: flex; align-items: center; }
 .hint { font-size: 0.82rem; color: var(--ink-2); }
+.key-list { display: grid; gap: 6px; margin: 8px 0; }
+.key-list:empty { display: none; }
+.key-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 6px 4px 11px; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--white); font-size: 0.85rem; }
+.key-row .btn { padding: 4px 11px; font-size: 0.85rem; }
 .input, .select, .textarea { width: 100%; border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--white); padding: 9px 11px; min-width: 0; }
 .select { padding-right: 8px; }
 .textarea { resize: vertical; line-height: 1.55; }

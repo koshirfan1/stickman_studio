@@ -479,6 +479,26 @@
             </div>
 
             <div class="subcard">
+              <h3 class="subcard-title">Gemini (draws props only)</h3>
+              <div class="form-row">
+                <label class="form-label">API Keys <span id="cfg-gemini-key-status" class="hint-inline"></span></label>
+                <div class="input-group" style="margin-bottom:0;">
+                  <input type="password" id="cfg-gemini-key" class="input-field" placeholder="AIza... (one or more, comma separated)" />
+                  <button type="button" id="btn-clear-gemini-key" class="btn btn-secondary btn-sm">Clear All</button>
+                </div>
+                <div id="cfg-gemini-keys" class="key-list"></div>
+              </div>
+              <div class="form-row">
+                <label class="form-label">Gemini Model</label>
+                <input type="text" id="cfg-gemini-model" class="input-field" value="gemini-flash-latest" />
+              </div>
+              <div class="btn-row">
+                <button type="button" id="btn-test-gemini" class="btn btn-secondary">Test Gemini keys</button>
+              </div>
+              <p class="hint" style="margin-top:10px;">Gemini draws missing props (chairs, stalls, lamp posts) and nothing else: scripts and scenes keep using the AI chosen above. Get a free key at aistudio.google.com/apikey. Each Save adds the new key(s) to the list; separate several with commas (up to 10). If one key is limited or rejected, the next is tried. Remove a single key with its Remove button.</p>
+            </div>
+
+            <div class="subcard">
               <h3 class="subcard-title">ElevenLabs (premium voices)</h3>
               <div class="form-row">
                 <label class="form-label">API Keys <span id="cfg-eleven-key-status" class="hint-inline"></span></label>

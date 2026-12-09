@@ -97,16 +97,22 @@ def _ask_groq(cfg, system, user, max_tokens):
     if not text.strip(): raise RuntimeError("AI returned an empty answer. Try again or shorten the video.")
     return text
 
+# Gemini (Google AI Studio) draws PROPS only. It is deliberately not a `provider` for scripts and scenes:
+# core.assets.ai_props.props_ask_fn() is the one place that calls it.
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_GEMINI_MODEL = "gemini-flash-latest"
 GEMINI_MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")  # the model id goes into the URL path, so keep it plain
+MAX_GEMINI_KEYS = 10
 
-def _ask_gemini(cfg, system, user, max_tokens):
-    key = (cfg.get("gemini_api_key") or "").strip()
-    if not key: raise RuntimeError("No Gemini API key. Open Settings and paste your key from aistudio.google.com/apikey.")
+_gemini_next = 0  # index of the key that worked last, so a limited key is not retried first every time
+
+def gemini_model_name(cfg):
     model = (cfg.get("gemini_model") or "").strip() or DEFAULT_GEMINI_MODEL
     if model.startswith("models/"): model = model[len("models/"):]
     if not GEMINI_MODEL_RE.fullmatch(model): raise RuntimeError("The Gemini model name contains invalid characters.")
+    return model
+
+def _gemini_once(key, model, system, user, max_tokens):
     # thinking tokens count toward maxOutputTokens on current Gemini models, so leave room like the Claude path does
     gen = {"temperature": .7, "maxOutputTokens": min(max_tokens + 4000, 32000)}
     if "JSON" in system: gen["responseMimeType"] = "application/json"
@@ -126,9 +132,33 @@ def _ask_gemini(cfg, system, user, max_tokens):
         raise RuntimeError("AI returned an empty answer. Try again.")
     return text
 
+def gemini_key_problem(err):
+    """True when another key could fix this error: key rejected, quota/limit reached, or Gemini's 400 for a bad or expired key."""
+    if not isinstance(err, AIError): return False
+    if err.status in (401, 403, 429): return True
+    return err.status == 400 and ("API_KEY_INVALID" in str(err) or "API key not valid" in str(err) or "API key expired" in str(err))
+
+def ask_gemini(cfg, system, user, max_tokens=1500):
+    """Ask Gemini with the saved keys (cfg["gemini_api_key"], one or many). When a key is rejected or out of quota the
+    next one is used; any other error (blocked text, server error, bad request) is NOT passed on to other keys."""
+    global _gemini_next
+    keys = split_keys(cfg.get("gemini_api_key"))
+    if not keys: raise RuntimeError("No Gemini API key. Open Settings and paste your key from aistudio.google.com/apikey.")
+    model = gemini_model_name(cfg)
+    start, last = _gemini_next % len(keys), None
+    for step in range(len(keys)):
+        i = (start + step) % len(keys)
+        try:
+            text = _gemini_once(keys[i], model, system, user, max_tokens)
+            _gemini_next = i
+            return text
+        except AIError as e:
+            if not gemini_key_problem(e): raise
+            last = e
+    if len(keys) == 1: raise last
+    raise AIError(f"All {len(keys)} Gemini keys failed. Last error: {last}", last.status)
+
 def ask(cfg, system, user, max_tokens=4096):
-    if cfg.get("provider") == "gemini":
-        return _ask_gemini(cfg, system, user, max_tokens)
     if cfg.get("provider") == "groq":
         return _ask_groq(cfg, system, user, max_tokens)
     if cfg.get("provider") == "ollama":

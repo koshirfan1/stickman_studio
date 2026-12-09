@@ -125,6 +125,12 @@ const els = {
   cfgElevenModel: $('cfg-eleven-model'),
   cfgElevenVoice: $('cfg-eleven-voice'),
   btnTestEleven: $('btn-test-eleven'),
+  cfgGeminiKey: $('cfg-gemini-key'),
+  cfgGeminiKeyStatus: $('cfg-gemini-key-status'),
+  btnClearGeminiKey: $('btn-clear-gemini-key'),
+  cfgGeminiKeys: $('cfg-gemini-keys'),
+  cfgGeminiModel: $('cfg-gemini-model'),
+  btnTestGemini: $('btn-test-gemini'),
 
   // Paste modal
   pasteModal: $('paste-modal'),
@@ -163,6 +169,7 @@ function setBusy(on, labelEl = null, busyText = 'Working...') {
     els.btnCreate,
     els.btnTestAi,
     els.btnTestEleven,
+    els.btnTestGemini,
     els.btnElevenRefresh,
   ];
   btns.forEach((b) => {
@@ -720,6 +727,12 @@ function applyConfigView(cfg) {
   els.cfgOllamaUrl.value = cfg.ollama_url || 'http://localhost:11434';
   els.cfgWhisperModel.value = cfg.whisper_model || 'small';
   els.whisperModelScenes.value = cfg.whisper_model || 'small';
+  els.cfgGeminiKey.value = '';
+  const geminiCount = cfg.gemini_key_count || 0;
+  els.cfgGeminiKey.placeholder = geminiCount ? `${geminiCount} saved - paste another key to add it` : 'AIza... (one or more, comma separated)';
+  els.cfgGeminiKeyStatus.textContent = geminiCount ? `(${geminiCount} saved)` : '(Not set)';
+  els.cfgGeminiModel.value = cfg.gemini_model || 'gemini-flash-latest';
+  renderGeminiKeys(cfg.gemini_keys_masked || []);
   els.cfgElevenKey.value = '';
   const elevenCount = cfg.eleven_key_count || 0;
   els.cfgElevenKey.placeholder = elevenCount ? `${elevenCount} saved - paste another key to add it` : 'sk_... (one or more, comma separated)';
@@ -727,6 +740,32 @@ function applyConfigView(cfg) {
   renderElevenKeys(cfg.eleven_keys_masked || []);
   setElevenModel(cfg.eleven_model);
   els.cfgElevenVoice.value = cfg.eleven_voice_id || '';
+}
+
+// ===== Gemini (props only) =====
+function renderGeminiKeys(masked) {
+  els.cfgGeminiKeys.replaceChildren();
+  masked.forEach((label, idx) => {
+    const row = document.createElement('div');
+    row.className = 'key-row';
+    const code = document.createElement('code');
+    code.textContent = `Key ${idx + 1}: ${label}`; // textContent only
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary btn-sm';
+    btn.textContent = 'Remove';
+    btn.addEventListener('click', async () => {
+      const res = await api.saveConfig({ remove_gemini_key_index: idx });
+      if (res.status === 200) {
+        applyConfigView(res.data);
+        log(`Removed Gemini key ${idx + 1}.`, 'info');
+      } else {
+        alert(`Could not remove the key: ${(res.data && res.data.error) || 'unknown error'}`);
+      }
+    });
+    row.append(code, btn);
+    els.cfgGeminiKeys.appendChild(row);
+  });
 }
 
 // ===== ElevenLabs =====
@@ -882,6 +921,31 @@ els.btnTestEleven.addEventListener('click', async () => {
   }
 });
 
+els.btnClearGeminiKey.addEventListener('click', async () => {
+  const res = await api.saveConfig({ clear_gemini_api_key: true, gemini_api_key: '' });
+  if (res.status === 200) {
+    applyConfigView(res.data);
+    log('Cleared all saved Gemini API keys.', 'info');
+  }
+});
+
+els.btnTestGemini.addEventListener('click', async () => {
+  setBusy(true, els.btnTestGemini, 'Testing...');
+  try {
+    const body = { gemini_model: els.cfgGeminiModel.value.trim() };
+    if (els.cfgGeminiKey.value.trim()) body.gemini_api_key = els.cfgGeminiKey.value.trim();
+    const res = await api.testGemini(body);
+    if (res.status !== 200) throw new Error((res.data && res.data.error) || 'Test failed');
+    const d = res.data;
+    alert(`${d.working} of ${d.keys.length} Gemini keys work (model ${d.model}).\n\n`
+      + d.keys.map((k, i) => `Key ${i + 1} ${k.key}: ${k.ok ? 'works' : `NOT WORKING - ${String(k.error).split('\n')[0]}`}`).join('\n'));
+  } catch (err) {
+    alert(`Gemini test failed: ${err.message}`);
+  } finally {
+    setBusy(false, els.btnTestGemini);
+  }
+});
+
 els.btnClearKey.addEventListener('click', async () => {
   const res = await api.saveConfig({ clear_api_key: true, api_key: '' });
   if (res.status === 200) {
@@ -908,7 +972,9 @@ els.btnSaveCfg.addEventListener('click', async () => {
     whisper_model: els.cfgWhisperModel.value,
     eleven_model: els.cfgElevenModel.value,
     eleven_voice_id: els.cfgElevenVoice.value.trim(),
+    gemini_model: els.cfgGeminiModel.value.trim(),
   };
+  if (els.cfgGeminiKey.value.trim()) body.gemini_api_key = els.cfgGeminiKey.value.trim();
   if (els.cfgElevenKey.value.trim()) body.eleven_api_key = els.cfgElevenKey.value.trim();
   if (els.cfgApiKey.value.trim()) {
     body.api_key = els.cfgApiKey.value.trim();

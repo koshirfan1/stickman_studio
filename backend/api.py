@@ -59,11 +59,15 @@ def load_cfg():
             cfg.update(json.load(f))
     except Exception:
         pass
+    if cfg.get("provider") == "gemini":      # Gemini only draws props; it is not a provider for scripts
+        cfg["provider"] = "claude"
     return cfg
 
 
 def save_cfg(data):
     cur = load_cfg()
+    if str(data.get("provider") or "").strip() == "gemini":      # Gemini only draws props, it is no script provider
+        data = {**data, "provider": "claude"}
     for k in ("provider", "model", "groq_model", "gemini_model", "ollama_model", "ollama_url", "whisper_model", "eleven_model", "eleven_voice_id"):
         if k in data and data[k] is not None:
             cur[k] = str(data[k]).strip()
@@ -79,7 +83,7 @@ def save_cfg(data):
             # Preserve stored key when UI sends blank or masked placeholder
             if key and not key.startswith("••"):
                 # Groq keys accumulate (add one at a time); the Claude key is replaced
-                cur[field] = "\n".join(ai.split_keys(f"{cur.get(field, '')} {key}")) if field in ("groq_api_key", "eleven_api_key") else key
+                cur[field] = "\n".join(ai.split_keys(f"{cur.get(field, '')} {key}")) if field in ("groq_api_key", "gemini_api_key", "eleven_api_key") else key
             elif data.get("clear_" + field):
                 cur[field] = ""
     if data.get("remove_eleven_key_index") is not None:
@@ -88,6 +92,14 @@ def save_cfg(data):
         if 0 <= idx < len(keys):
             del keys[idx]
         cur["eleven_api_key"] = "\n".join(keys)
+    if data.get("remove_gemini_key_index") is not None:
+        keys = ai.split_keys(cur.get("gemini_api_key"))
+        idx = int(data["remove_gemini_key_index"])
+        if 0 <= idx < len(keys):
+            del keys[idx]
+        cur["gemini_api_key"] = "\n".join(keys)
+    if len(ai.split_keys(cur.get("gemini_api_key"))) > ai.MAX_GEMINI_KEYS:
+        raise ValueError(f"Too many Gemini keys (maximum {ai.MAX_GEMINI_KEYS}). Remove one first.")
     if len(ai.split_keys(cur.get("eleven_api_key"))) > tts_eleven.MAX_KEYS:
         raise ValueError(f"Too many ElevenLabs keys (maximum {tts_eleven.MAX_KEYS}). Remove one first.")
     if not cur.get("model"):
@@ -112,7 +124,7 @@ def _mask(key):
 def safe_cfg_view(cfg):
     key = (cfg.get("api_key") or "").strip()
     groq_keys = ai.split_keys(cfg.get("groq_api_key"))
-    gemini_key = (cfg.get("gemini_api_key") or "").strip()
+    gemini_keys = ai.split_keys(cfg.get("gemini_api_key"))
     eleven_keys = ai.split_keys(cfg.get("eleven_api_key"))
     return {
         "provider": cfg.get("provider", "claude"),
@@ -122,8 +134,10 @@ def safe_cfg_view(cfg):
         "groq_key_count": len(groq_keys),
         "groq_api_key_masked": ", ".join(_mask(k) for k in groq_keys),
         "groq_model": cfg.get("groq_model") or ai.DEFAULT_GROQ_MODEL,
-        "has_gemini_api_key": bool(gemini_key),
-        "gemini_api_key_masked": _mask(gemini_key),
+        "has_gemini_api_key": bool(gemini_keys),
+        "gemini_key_count": len(gemini_keys),
+        "gemini_keys_masked": [_mask(k) for k in gemini_keys],
+        "gemini_api_key_masked": ", ".join(_mask(k) for k in gemini_keys),
         "gemini_model": cfg.get("gemini_model") or ai.DEFAULT_GEMINI_MODEL,
         "model": ai.resolve_model(cfg.get("model")),
         "ollama_model": cfg.get("ollama_model", "llama3.1"),
@@ -335,10 +349,10 @@ def ai_test():
     data = request.get_json() or {}
     cfg = load_cfg()
     if data:
-        for k in ("provider", "model", "groq_model", "gemini_model", "ollama_model", "ollama_url"):
+        for k in ("provider", "model", "groq_model", "ollama_model", "ollama_url"):
             if data.get(k):
                 cfg[k] = str(data[k]).strip()
-        for k in ("api_key", "groq_api_key", "gemini_api_key"):
+        for k in ("api_key", "groq_api_key"):
             if data.get(k) and not str(data[k]).startswith("••"):
                 cfg[k] = str(data[k]).strip()
     try:
@@ -346,6 +360,30 @@ def ai_test():
         return jsonify({"ok": True, "reply": reply.strip()[:120]}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 400
+
+
+@app.route("/gemini/test", methods=["POST"])
+def gemini_test():
+    """Tries every Gemini key on its own (the keys typed in the box if there are any, else the saved ones) with a tiny request."""
+    data = request.get_json() or {}
+    cfg = load_cfg()
+    typed = [k for k in ai.split_keys(data.get("gemini_api_key")) if not k.startswith("••")]
+    keys = typed or ai.split_keys(cfg.get("gemini_api_key"))
+    if not keys:
+        return jsonify({"error": "No Gemini API key yet. Paste one from aistudio.google.com/apikey."}), 400
+    model = (str(data.get("gemini_model") or "").strip()) or cfg.get("gemini_model") or ai.DEFAULT_GEMINI_MODEL
+    try:
+        ai.gemini_model_name({"gemini_model": model})
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 400
+    results = []
+    for k in keys[:ai.MAX_GEMINI_KEYS]:
+        try:
+            reply = ai.ask_gemini({"gemini_api_key": k, "gemini_model": model}, "Reply with the single word OK.", "Test", 200)
+            results.append({"key": _mask(k), "ok": True, "reply": reply.strip()[:60]})
+        except Exception as e:
+            results.append({"key": _mask(k), "ok": False, "error": str(e)[:300]})
+    return jsonify({"ok": all(r["ok"] for r in results), "working": sum(r["ok"] for r in results), "model": model, "keys": results}), 200
 
 
 @app.route("/ai/direct", methods=["POST"])

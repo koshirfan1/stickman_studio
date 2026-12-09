@@ -49,12 +49,13 @@ Everything runs through `core/assets/ai_props.py`. You draw the prop as **data**
 8. **If all 3 attempts fail:** do not save anything. Say what went wrong and offer a label card (a plain card showing the prop's name) or the closest existing prop. A shot must never be left without something to show.
 
 ## Drawing with Gemini (one command)
-When a Gemini key is saved in Stickman Studio's Settings (`gemini_api_key`, from aistudio.google.com/apikey), the code can draw the prop itself. It checks, redraws up to 3 times, and saves:
+Gemini is used for **props only**. When one or more Gemini keys are saved in Stickman Studio's Settings (free keys from aistudio.google.com/apikey; up to 10), the code can draw the prop itself. It checks, redraws up to 3 times, and saves:
 ```bash
 python -m core.assets.ai_props generate "chai stall" --context "street market" --names "chai ka stall" "چائے کا اسٹال" --preview prop_preview.png
 ```
+- With several keys, the next key is used when one is limited, expired or rejected. Other errors (blocked text, server errors) are reported, not retried on other keys.
 - It skips props the library already has (add `--redraw` to force another drawing) and saves nothing if all attempts fail (exit code 1). A missing key, no internet or a rejected key prints `ERROR: ...` (exit code 2).
-- The model is `gemini_model` in the same settings (default `gemini-flash-latest`). Without a Gemini key the saved script provider (Claude, Groq or Ollama) is used.
+- The model is `gemini_model` in the same settings (default `gemini-flash-latest`). Without a Gemini key the saved script provider (Claude, Groq or Ollama) draws the prop instead. Scripts and scenes never use Gemini.
 - Still look at the preview and judge it with the checklist below; Gemini's drawing can pass the check and look wrong.
 
 ## Spec format
@@ -102,7 +103,7 @@ Do not add outlines, shadows or text. Every shape automatically gets the same da
 - Keep requests small: draw only the props the script actually needs.
 
 ## Programmatic API (for backend code and the Assets tab)
-- `ai_props.generate_prop(ask_fn, name, context="", max_attempts=3)` runs the whole draw, check and redraw loop. `ask_fn(system, user) -> str` is the AI call; use `ai_props.props_ask_fn(cfg)`, which picks Gemini when a Gemini key is saved. It returns `{"ok": True, "spec": ..., "attempts": n}` or `{"ok": False, "errors": [...], "fallback": <label card image>}`.
+- `ai_props.generate_prop(ask_fn, name, context="", max_attempts=3)` runs the whole draw, check and redraw loop. `ask_fn(system, user) -> str` is the AI call; use `ai_props.props_ask_fn(cfg)`, which uses the saved Gemini keys when there are any. It returns `{"ok": True, "spec": ..., "attempts": n}` or `{"ok": False, "errors": [...], "fallback": <label card image>}`.
 - `ai_props.save_prop(library_root, spec, names=None, tags=None)` returns the new prop id.
 - `ai_props.render_prop(spec_or_manifest, height_px)` returns an RGBA image, trimmed so its bottom edge is the ground line.
 - `ai_props.validate_shapes(shapes)` and `ai_props.quality_problems(shapes)` return lists of problems.

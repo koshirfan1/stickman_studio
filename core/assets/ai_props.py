@@ -254,10 +254,11 @@ def generate_prop(ask_fn, name, context="", max_attempts=3):
 
 def props_ask_fn(cfg, max_tokens=1500):
     """The AI call for props, as generate_prop expects it: ask_fn(system, user) -> str.
-    Props use Gemini whenever a Gemini key is saved (whatever provider the scripts use); otherwise the saved provider."""
+    Gemini is used for props whenever a Gemini key is saved (it is used for nothing else); with no Gemini key the
+    saved script provider (Claude, Groq or Ollama) draws the prop instead."""
     c = dict(cfg or {})
-    if (c.get("gemini_api_key") or "").strip():
-        c["provider"] = "gemini"
+    if ai.split_keys(c.get("gemini_api_key")):
+        return lambda system, user: ai.ask_gemini(c, system, user, max_tokens)
     return lambda system, user: ai.ask(c, system, user, max_tokens)
 
 
@@ -309,10 +310,13 @@ def _generate_cmd(a):
         if have:
             print("already in the library:", have, "(use --redraw to draw another)")
             return 0
+    cfg = _load_config()
     try:
-        res = generate_prop(props_ask_fn(_load_config()), a.name, a.context)
+        res = generate_prop(props_ask_fn(cfg), a.name, a.context)
     except Exception as e:                                  # no key, no internet, key rejected...
         print("ERROR:", e)
+        if not ai.split_keys(cfg.get("gemini_api_key")):
+            print("Tip: add a Gemini key in Stickman Studio's Settings (Gemini draws props), then run this again.")
         return 2
     if not res["ok"]:
         print(f"FAILED after {res['attempts']} attempts, nothing saved:\n- " + "\n- ".join(res["errors"]))

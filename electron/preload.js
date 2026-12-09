@@ -58,6 +58,9 @@ contextBridge.exposeInMainWorld('api', {
   testEleven: (payload) =>
     ipcRenderer.invoke('python-request', { endpoint: '/eleven/test', method: 'POST', body: payload }),
 
+  testGemini: (payload) =>
+    ipcRenderer.invoke('python-request', { endpoint: '/gemini/test', method: 'POST', body: payload }),
+
   getStatus: (jobId) =>
     ipcRenderer.invoke('python-request', { endpoint: `/status/${jobId}`, method: 'GET' }),
 
