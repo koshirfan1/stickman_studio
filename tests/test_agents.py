@@ -4,6 +4,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -365,6 +366,28 @@ class RenderTests(unittest.TestCase):
         pipeline._write(self.dir, "shots.json", shots)
         self.assertEqual(pipeline.render(self.dir, look="stickman", **self.OPTS)["status"], "done")
         self.assertEqual(pipeline.render(self.dir, look="stickman", force=True, **self.OPTS)["status"], "done")
+
+    def test_changing_character_voice_assignments_invalidates_render_cache(self):
+        routes = {
+            "chacha": {"voice_id": "VoiceA12345", "model": "eleven_v3"},
+            "gulu": {"voice_id": "VoiceB12345", "model": "eleven_v3"},
+        }
+
+        def fake_generate(script, out, **kwargs):
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with open(out, "wb") as f:
+                f.write(b"video")
+            return out, "done"
+
+        with patch("core.engine.generate", side_effect=fake_generate) as generate:
+            cfg = {"api_key": "test-key", "model": "eleven_v3", "speaker_voices": routes}
+            first = pipeline.render(self.dir, voice="eleven:VoiceA12345", tts_cfg=cfg, **self.OPTS)
+            unchanged = pipeline.render(self.dir, voice="eleven:VoiceA12345", tts_cfg=cfg, **self.OPTS)
+            routes["gulu"] = {"voice_id": "VoiceC12345", "model": "eleven_v3"}
+            changed = pipeline.render(self.dir, voice="eleven:VoiceA12345", tts_cfg=cfg, **self.OPTS)
+
+        self.assertEqual((first["status"], unchanged["status"], changed["status"]), ("done", "cached", "done"))
+        self.assertEqual(generate.call_count, 2)
 
     def test_render_needs_a_plan_and_custom_output_path(self):
         empty = os.path.join(self.tmp.name, "empty")

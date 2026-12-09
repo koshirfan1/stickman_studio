@@ -240,8 +240,10 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
         duration = max(6.0, round(sum(len(sc["text"].split()) for sc in scenes) / 2.5, 1))
     out = os.path.abspath(out or os.path.join(project_dir, "out", "video.mp4"))
     size = (int(size[0]), int(size[1]))
+    tts_cfg = tts_cfg or {}
     h = _hash(scenes, script.get("title"), script.get("subtitle"),
-              [voice, float(duration), size, int(fps), look, bool(captions), music, float(music_vol), float(cap_scale)])
+              [voice, float(duration), size, int(fps), look, bool(captions), music, float(music_vol), float(cap_scale),
+               tts_cfg.get("model"), tts_cfg.get("speaker_voices", {})])
     last = fmt.get_step_status(project_dir, "render")
     if not force and last.get("hash") == h and last.get("out") == out and os.path.exists(out):
         return {"status": "cached", "output": out, "message": last.get("message", "")}
