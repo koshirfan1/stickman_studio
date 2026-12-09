@@ -18,6 +18,8 @@ from core.agents.schemas import SchemaError
 from core.assets import prop_art
 from core.assets.registry import LIBRARY_ROOT, AssetRegistry
 from core.project import format as pfmt
+from core import tts_eleven
+from core.character_profiles import load_profiles
 
 bp = Blueprint("studio", __name__, url_prefix="/v2")
 _host = None                 # backend.api module: config, job table (set by register())
@@ -491,6 +493,49 @@ def _run_render(job_id, d, kw):
         host.JOBS[job_id] = done
         host._prune_jobs()
 
+@bp.post("/projects/<pid>/voice-estimate")
+def voice_estimate(pid):
+    d, data = _dir(pid), request.get_json() or {}
+    script = _rd(d, "script.json")
+    if not script:
+        raise ValueError("Write the script before estimating voice usage.")
+    routes = {
+        p["id"]: {"voice_id": p["voice_id"], "model": p["model"]}
+        for p in load_profiles()
+        if p["voice_id"]
+    }
+    if isinstance(data.get("speaker_voices"), dict):
+        for sid, route in data["speaker_voices"].items():
+            if isinstance(route, dict) and str(route.get("voice_id") or "").strip():
+                routes[str(sid)] = {
+                    "voice_id": str(route["voice_id"]).strip(),
+                    "model": str(route.get("model") or "").strip(),
+                }
+    voice = str(data.get("voice") or "")
+    global_voice = voice.split(":", 1)[1] if voice.startswith("eleven:") else ""
+    cfg = _host._eleven_cfg(_host.load_cfg())
+    lines = []
+    characters = {}
+    for line in script.get("lines") or []:
+        text = str(line.get("text") or "").strip()
+        if not text:
+            continue
+        speaker = str(line.get("speaker") or "")
+        route = routes.get(speaker) if isinstance(routes.get(speaker), dict) else {}
+        vid = str(route.get("voice_id") or global_voice or "").strip()
+        model = str(route.get("model") or cfg.get("model") or "").strip()
+        if vid:
+            lines.append((vid, text, model))
+        characters[speaker] = characters.get(speaker, 0) + len(text)
+    estimate = tts_eleven.cache_status(cfg, lines)
+    estimate.update({
+        "total_characters": sum(len(str(line.get("text") or "")) for line in script.get("lines") or []),
+        "character_characters": characters,
+        "credit_rate": "unknown",
+        "note": "Exact credit use varies by ElevenLabs model and plan.",
+    })
+    return jsonify(estimate)
+
 
 @bp.post("/projects/<pid>/render")
 def render(pid):
@@ -513,11 +558,43 @@ def render(pid):
               cap_scale=min(2.0, max(.5, float(data.get("cap_scale", 1.0)))), force=bool(data.get("force")))
     if data.get("duration"):
         kw["duration"] = float(data["duration"])
+    # Auto mode may start with an Edge-TTS voice because the user never visits the
+    # Audio screen. Saved character profiles still mean the render must use ElevenLabs.
+    saved_routes = {
+        p["id"]: {"voice_id": p["voice_id"], "model": p["model"]}
+        for p in load_profiles()
+        if p["voice_id"]
+    }
+    if isinstance(data.get("speaker_voices"), dict):
+        for sid, route in data["speaker_voices"].items():
+            if isinstance(route, dict) and str(route.get("voice_id") or "").strip():
+                saved_routes[str(sid)] = {
+                    "voice_id": str(route["voice_id"]).strip(),
+                    "model": str(route.get("model") or "").strip(),
+                }
+    if saved_routes and not voice.startswith("eleven:"):
+        voice = "eleven:" + next(iter(saved_routes.values()))["voice_id"]
+        kw["voice"] = voice
     if voice.startswith("eleven:"):
         cfg = _host.load_cfg()
         if not (cfg.get("eleven_api_key") or "").strip():
             raise ValueError("No ElevenLabs API key. Add one in Settings or choose another voice.")
         kw["tts_cfg"] = _host._eleven_cfg(cfg)
+        speaker_voices = saved_routes
+        if isinstance(speaker_voices, dict):
+            safe_routes = {}
+            for sid, route in speaker_voices.items():
+                if not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", str(sid)) or not isinstance(route, dict):
+                    continue
+                vid = str(route.get("voice_id") or "").strip()
+                if vid:
+                    try:
+                        vid = tts_eleven.check_voice_id(vid)
+                    except Exception:
+                        continue
+                model = str(route.get("model") or "").strip()
+                safe_routes[str(sid)] = {"voice_id": vid, "model": model}
+            kw["tts_cfg"]["speaker_voices"] = safe_routes
     job_id = str(uuid.uuid4())
     with _host.JOBS_LOCK:
         _host.JOBS[job_id] = {"status": "processing", "progress": 0, "message": "Starting...", "error": None, "output": None}

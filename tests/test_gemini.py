@@ -1,4 +1,4 @@
-"""Gemini (Google AI Studio) draws props only: request shape, several keys, settings and the props helpers.
+"""Gemini (Google AI Studio) planning, request shape, several keys, settings and props helpers.
 Fake network, no key needed."""
 import io
 import json
@@ -85,12 +85,23 @@ class Request(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "aistudio.google.com"):
             ai.ask_gemini({}, "s", "u")
 
-    def test_gemini_is_not_a_script_provider(self):
-        # provider "gemini" must not route scripts to Gemini: it falls through to the Claude path like any unknown value
-        with self.assertRaisesRegex(RuntimeError, "Claude API key"):
-            ai.ask({"provider": "gemini", "gemini_api_key": "k"}, "s", "u")
+    def test_gemini_provider_uses_gemini_and_falls_back_to_groq(self):
+        cfg = {"provider": "gemini", "gemini_api_key": "k", "groq_api_key": "gsk_fallback"}
+        with patch.object(ai, "ask_gemini", return_value="Gemini answer") as gemini:
+            self.assertEqual(ai.ask(cfg, "s", "u"), "Gemini answer")
+            gemini.assert_called_once()
+        with patch.object(ai, "ask_gemini", side_effect=ai.AIError("quota", 429)), \
+                patch.object(ai, "_ask_groq", return_value="Groq answer") as groq:
+            self.assertEqual(ai.ask(cfg, "s", "u"), "Groq answer")
+            groq.assert_called_once()
         self.assertTrue(llm.ai_available({"provider": "claude", "api_key": "k", "gemini_api_key": "g"}))
         self.assertFalse(llm.ai_available({"provider": "claude", "gemini_api_key": "g"}))
+        self.assertTrue(llm.ai_available({"provider": "gemini", "groq_api_key": "gsk_fallback"}))
+
+    def test_gemini_without_key_uses_available_groq_fallback(self):
+        with patch.object(ai, "_ask_groq", return_value="Groq answer") as groq:
+            self.assertEqual(ai.ask({"provider": "gemini", "groq_api_key": "gsk_fallback"}, "s", "u"), "Groq answer")
+            groq.assert_called_once()
 
 
 class Answer(unittest.TestCase):
@@ -207,11 +218,11 @@ class Settings(unittest.TestCase):
     def test_bad_model_name_is_refused(self):
         self.assertGreaterEqual(self.client.post("/config", json={"gemini_model": "a/b?c"}).status_code, 400)
 
-    def test_gemini_cannot_be_chosen_as_the_script_provider(self):
-        self.assertEqual(self.post(provider="gemini", gemini_api_key="k")["provider"], "claude")
+    def test_gemini_can_be_chosen_as_the_planning_provider(self):
+        self.assertEqual(self.post(provider="gemini", gemini_api_key="k")["provider"], "gemini")
         with open(api.CFG_FILE, "w", encoding="utf-8") as f:                       # an old config saved by an earlier build
             json.dump({"provider": "gemini"}, f)
-        self.assertEqual(api.load_cfg()["provider"], "claude")
+        self.assertEqual(api.load_cfg()["provider"], "gemini")
 
     def test_test_route_checks_every_key_on_its_own(self):
         self.post(gemini_api_key="good__1111 bad___2222")

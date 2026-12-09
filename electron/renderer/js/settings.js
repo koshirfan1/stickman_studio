@@ -1,5 +1,5 @@
 'use strict';
-/* Settings drawer: the AI provider, Gemini keys (props only) and the ElevenLabs key. Whisper models and the rest stay in the Classic editor. */
+/* Settings drawer: AI providers, Gemini keys and the ElevenLabs key. Whisper models and the rest stay in the Classic editor. */
 
 ST.openSettings = function openSettings() {
   const c = S.cfg || {};
@@ -53,10 +53,11 @@ ST.openSettings = function openSettings() {
   const panes = {
     claude: h('div', {}, field('Claude API key', claudeKey), field('Model', claudeModel)),
     groq: h('div', {}, field('Groq API key', groqKey, { hint: 'Free keys work. Add several and Studio rotates when one runs out.' }), field('Model', groqModel)),
+    gemini: h('div', {}, field('Gemini model', gemModel, { hint: 'Gemini plans scripts and scenes. If it fails or reaches quota, Studio tries your saved Groq keys.' })),
     ollama: h('div', {}, field('Ollama address', ollamaUrl), field('Model', ollamaModel, { hint: 'Small local models often struggle with Roman Urdu. Claude or Groq give better scenes.' })),
   };
   const seg = h('div', { class: 'seg', role: 'group', 'aria-label': 'AI provider' },
-    [['claude', 'Claude'], ['groq', 'Groq'], ['ollama', 'Ollama, on this computer']].map(([id, label]) => h('button', { class: 'seg-btn', type: 'button', 'data-p': id, onclick: () => setP(id) }, label)));
+    [['claude', 'Claude'], ['groq', 'Groq'], ['gemini', 'Gemini + Groq fallback'], ['ollama', 'Ollama, on this computer']].map(([id, label]) => h('button', { class: 'seg-btn', type: 'button', 'data-p': id, onclick: () => setP(id) }, label)));
   const setP = (id) => {
     provider = id;
     $$('.seg-btn', seg).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === id)));
@@ -80,10 +81,10 @@ ST.openSettings = function openSettings() {
   const saveBtn = h('button', { class: 'btn primary', type: 'button' }, 'Save settings');
   const dlg = h('dialog', { class: 'drawer', 'aria-label': 'Settings' },
     h('div', { class: 'drawer-head' }, h('h2', {}, 'Settings'), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close settings', onclick: () => dlg.close() }, icon('close'))),
-    h('h3', {}, 'AI for scripts and scenes'), seg, panes.claude, panes.groq, panes.ollama,
+    h('h3', {}, 'AI for scripts and scenes'), seg, panes.claude, panes.groq, panes.gemini, panes.ollama,
     h('div', { class: 'row gap center' }, test), result,
-    h('h3', {}, 'Gemini: draws props only'),
-    h('p', { class: 'muted small' }, 'Gemini draws missing props (chairs, stalls, lamp posts) and nothing else. Scripts and scenes keep using the AI chosen above. Free keys from aistudio.google.com/apikey work. Add several keys: when one is limited or rejected, the next one is used.'),
+    h('h3', {}, 'Gemini keys (planning and props)'),
+    h('p', { class: 'muted small' }, 'Gemini can plan scripts and scenes, and draw missing props. When planning hits a Gemini error or quota, Studio falls back to your saved Groq keys. Free keys from aistudio.google.com/apikey work.'),
     gemList, field('API key', gemKey),
     h('div', { class: 'row gap center' }, gemAdd, gemTest), gemResult,
     field('Model', gemModel, { hint: 'Leave empty for gemini-flash-latest.' }),

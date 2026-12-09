@@ -314,7 +314,10 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual([s["speaker"] for s in scenes], [0, 1, 2])
         self.assertEqual(scenes[0]["theme"], "rain")
         self.assertEqual(scenes[1]["pose"], "question")
-        self.assertTrue(all(set(s) == {"text", "theme", "pose", "speaker", "location", "time", "weather"} for s in scenes))
+        self.assertTrue(all(set(s) in (
+            {"text", "theme", "pose", "speaker", "speaker_id", "location", "time", "weather"},
+            {"text", "theme", "pose", "speaker", "speaker_id", "location", "time", "weather", "cast_present"},
+        ) for s in scenes))
 
     def test_engine_scenes_keep_custom_characters_for_rendering(self):
         script = {"lines": [{"id": 1, "text": "Doctor:", "speaker": "doctor"}]}

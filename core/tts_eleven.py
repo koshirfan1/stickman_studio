@@ -241,6 +241,24 @@ def synth_cached(cfg, voice_id, text, model=None):
     return path, False
 
 
+def cache_status(cfg, lines):
+    """Return cache hit/new character counts for [(voice_id,text,model)] without making network requests."""
+    new_chars = cached_chars = 0
+    for voice_id, text, model in lines:
+        try:
+            model = model or resolve_model(cfg)
+            voice_id = check_voice_id(voice_id)
+        except ElevenError:
+            continue
+        name = hashlib.sha256("\x1f".join([OUTPUT_FORMAT, model, voice_id, text]).encode("utf-8")).hexdigest() + ".mp3"
+        path = os.path.join(CACHE_DIR, name)
+        if os.path.isfile(path) and os.path.getsize(path) > 0:
+            cached_chars += len(text)
+        else:
+            new_chars += len(text)
+    return {"new_characters": new_chars, "cached_characters": cached_chars}
+
+
 # ------------------------------------------------------------------ account info
 def _list_voices_one(key):
     out, token = [], None

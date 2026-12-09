@@ -12,7 +12,7 @@ def ai_available(cfg):
     cfg = cfg or {}
     p = cfg.get("provider", "claude")
     if p == "gemini":
-        return bool((cfg.get("gemini_api_key") or "").strip())
+        return bool(ai.split_keys(cfg.get("gemini_api_key")) or ai.split_keys(cfg.get("groq_api_key")))
     if p == "groq":
         return bool(ai.split_keys(cfg.get("groq_api_key")))
     if p == "ollama":

@@ -97,8 +97,7 @@ def _ask_groq(cfg, system, user, max_tokens):
     if not text.strip(): raise RuntimeError("AI returned an empty answer. Try again or shorten the video.")
     return text
 
-# Gemini (Google AI Studio) draws PROPS only. It is deliberately not a `provider` for scripts and scenes:
-# core.assets.ai_props.props_ask_fn() is the one place that calls it.
+# Gemini is used for planning and prop drawings. Planning can fall back to Groq when Gemini is unavailable.
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 DEFAULT_GEMINI_MODEL = "gemini-flash-latest"
 GEMINI_MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")  # the model id goes into the URL path, so keep it plain
@@ -159,6 +158,16 @@ def ask_gemini(cfg, system, user, max_tokens=1500):
     raise AIError(f"All {len(keys)} Gemini keys failed. Last error: {last}", last.status)
 
 def ask(cfg, system, user, max_tokens=4096):
+    if cfg.get("provider") == "gemini":
+        try:
+            return ask_gemini(cfg, system, user, max_tokens)
+        except (AIError, RuntimeError, urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError) as gemini_error:
+            import logging
+            logging.getLogger(__name__).warning("Gemini failed; trying Groq fallback: %s", gemini_error)
+            try:
+                return _ask_groq(cfg, system, user, max_tokens)
+            except (AIError, RuntimeError, urllib.error.URLError, TimeoutError, ValueError, KeyError) as groq_error:
+                raise RuntimeError(f"Gemini failed ({gemini_error}); Groq fallback also failed ({groq_error}).") from groq_error
     if cfg.get("provider") == "groq":
         return _ask_groq(cfg, system, user, max_tokens)
     if cfg.get("provider") == "ollama":

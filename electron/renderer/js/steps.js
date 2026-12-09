@@ -450,9 +450,10 @@ ST.audio = function audio(root) {
   }
   const r = renderSettings();
   const edgeVoices = S.voices.map((v) => [v.id, v.name]);
+  if (S.cfg && S.cfg.has_eleven_api_key) edgeVoices.push(['eleven:auto', 'ElevenLabs automatic (premade)']);
   const voice = select(edgeVoices, r.voice);
   const elevenNote = h('p', { class: 'hint' }, '');
-  voice.onchange = () => { saveRenderSettings({ voice: voice.value }); renderRail(); };
+  voice.onchange = () => { saveRenderSettings({ voice: voice.value, voice_manual: true }); renderRail(); };
   if (S.cfg && S.cfg.has_eleven_api_key) {
     call('/eleven/voices').then((e) => {
       const grp = h('optgroup', { label: 'ElevenLabs' }, e.voices.map((v) => h('option', { value: `eleven:${v.voice_id || v.id}` }, v.name)));
@@ -475,17 +476,72 @@ ST.audio = function audio(root) {
   const capSize = select([[0.8, 'Small'], [1, 'Medium'], [1.25, 'Large']], r.cap_scale);
   capSize.onchange = () => saveRenderSettings({ cap_scale: Number(capSize.value) });
   const speakers = [...new Set(S.p.script.lines.map((l) => l.speaker))];
+  const characterPanel = h('div', { class: 'character-voices' });
+  const estimate = h('p', { class: 'muted small', role: 'status' }, '');
+  const auditionText = 'Main is kahani mein apni awaaz sun raha hoon.';
+  const updateEstimate = () => {
+    const routes = renderSettings().speaker_voices || {};
+    call(`/v2/projects/${S.pid}/voice-estimate`, 'POST', { voice: renderSettings().voice, speaker_voices: routes })
+      .then((v) => { estimate.textContent = `${v.total_characters} total characters; ${v.new_characters} not cached, ${v.cached_characters} reused from cache. Exact credits depend on the model.`; })
+      .catch((e) => { estimate.textContent = e.message; });
+  };
+  call('/characters').then((p) => {
+    const profiles = Object.fromEntries(p.characters.map((c) => [c.id, c]));
+    call('/eleven/voices').then((ev) => {
+      characterPanel.replaceChildren(...speakers.map((sid) => {
+        const profile = profiles[sid] || { name: castName(sid), locked: false, voice_id: '' };
+        const route = (renderSettings().speaker_voices || {})[sid] || {};
+        const voiceOptions = [['', 'Use whole-video voice'], ...ev.voices.map((v) => [`${v.voice_id || v.id}`, v.name])];
+        const speakerVoice = select(voiceOptions, route.voice_id || profile.voice_id || '');
+        const lock = h('input', { type: 'checkbox', checked: !!profile.locked });
+        const audition = h('button', { class: 'btn quiet', type: 'button' }, 'Audition');
+        const save = h('button', { class: 'btn quiet', type: 'button' }, 'Save and lock');
+        const auditionResult = h('div', {});
+        speakerVoice.onchange = () => {
+          call(`/characters/${sid}`, 'POST', { voice_id: speakerVoice.value, locked: lock.checked })
+            .then((saved) => {
+              const routes = { ...(renderSettings().speaker_voices || {}) };
+              routes[sid] = { voice_id: speakerVoice.value, model: saved.character.model };
+              saveRenderSettings({ speaker_voices: routes });
+              updateEstimate();
+            })
+            .catch((e) => toast(e.message, 'error'));
+        };
+        audition.onclick = () => busy(audition, 'Auditioning...', async () => {
+          if (!speakerVoice.value) { toast('Choose an ElevenLabs voice first.', 'error'); return; }
+          const r = await call('/eleven/audition', 'POST', { voice_id: speakerVoice.value, text: auditionText });
+          auditionResult.replaceChildren(h('audio', { controls: true, src: fileUrl(r.path), 'aria-label': `${castName(sid)} voice audition` }));
+          toast(r.cached ? 'Audition reused from cache.' : 'Audition generated.');
+        });
+        save.onclick = () => busy(save, 'Saving...', async () => {
+          const saved = await call(`/characters/${sid}`, 'POST', { voice_id: speakerVoice.value, locked: lock.checked });
+          const routes = { ...(renderSettings().speaker_voices || {}) };
+          routes[sid] = { voice_id: speakerVoice.value, model: saved.character.model };
+          saveRenderSettings({ speaker_voices: routes });
+          lock.checked = !!saved.character.locked;
+          updateEstimate();
+          toast(`${castName(sid)} voice ${lock.checked ? 'locked' : 'saved'}.`);
+        });
+        return h('div', { class: 'character-voice-row' },
+          h('strong', {}, profile.name || castName(sid)),
+          speakerVoice,
+          h('label', { class: 'check' }, lock, 'Locked'),
+          h('div', { class: 'row gap center' }, audition, save),
+          auditionResult);
+      }));
+      updateEstimate();
+    }).catch((e) => { characterPanel.append(h('p', { class: 'error-text small' }, e.message)); });
+  }).catch((e) => { characterPanel.append(h('p', { class: 'error-text small' }, e.message)); });
   root.append(h('div', { class: 'page narrow' },
     pageHead('Audio', 'The voice, background music and captions for the final video.', h('button', { class: 'btn primary', type: 'button', onclick: () => go('preview') }, 'Continue to preview')),
-    field('Voice', voice, { hint: 'No voice makes a silent video, which is the quickest way to check the scenes.' }), elevenNote,
+    field('Voice', voice, { hint: 'With an ElevenLabs key, Auto uses a premade ElevenLabs voice by default. Choose an Edge voice here to use it instead.' }), elevenNote,
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Background music'), h('div', { class: 'row gap center' }, pickMusic, musicName, clearBtn),
       h('div', { class: 'row gap center' }, h('span', { class: 'muted small' }, 'Volume'), vol, volOut)),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Captions'),
       h('div', { class: 'row gap center' }, h('label', { class: 'check' }, caps, 'Show captions'), field('Size', capSize))),
-    h('section', { class: 'cast-voices' }, h('h2', {}, 'Who speaks in this video'),
-      h('ul', {}, speakers.map((s) => h('li', {}, h('span', { class: `dot-sp sp-${s}`, 'aria-hidden': 'true' }), h('strong', {}, castName(s)),
-        h('span', { class: 'muted' }, `${plural(S.p.script.lines.filter((l) => l.speaker === s).length, 'line')}, uses the voice above`)))),
-      h('p', { class: 'muted small' }, 'A separate voice for each character is planned for a later phase.'))));
+    h('section', { class: 'cast-voices' }, h('h2', {}, 'Character voices'),
+      h('p', { class: 'muted small' }, 'Assign ElevenLabs voices by speaker. Choosing a voice saves it automatically; Auto mode uses those assignments instead of Edge-TTS. Auditions use cached 30-50 character clips.'),
+      characterPanel, estimate)));
 };
 
 /* ---------------------------------------------------------------- 6. Preview and render */

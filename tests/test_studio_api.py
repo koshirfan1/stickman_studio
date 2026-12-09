@@ -4,6 +4,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from backend import api, studio
@@ -241,6 +242,28 @@ class StudioApi(unittest.TestCase):
         for bad in ({"size": [10, 10]}, {"fps": 500}, {"look": "oil-painting"}, {"voice": "../../x"}, {"music": "/nope/none.mp3"},
                     {"voice": "eleven:abc123"}):
             self.assertEqual(self.c.post(url, json=bad).status_code, 400, bad)
+
+    def test_auto_voice_assignments_force_elevenlabs_instead_of_edge_voice(self):
+        p = self.planned()
+        api.save_cfg({"eleven_api_key": "sk_test_auto_voice"})
+        with patch.object(studio.pipeline, "render",
+                          return_value={"status": "done", "output": os.path.join(tempfile.gettempdir(), "x.mp4"),
+                                        "message": "done"}) as render:
+            r = self.c.post(
+                f"/v2/projects/{p['id']}/render",
+                json={"voice": "ur-PK-AsadNeural",
+                      "speaker_voices": {
+                          "chacha": {"voice_id": "VoiceA12345", "model": "eleven_v3"},
+                          "gulu": {"voice_id": "VoiceB12345", "model": "eleven_v3"},
+                      }},
+            )
+            self.assertEqual(r.status_code, 200, r.get_json())
+            job = r.get_json()["job_id"]
+            self.wait(job)
+        kwargs = render.call_args.kwargs
+        self.assertTrue(kwargs["voice"].startswith("eleven:"))
+        self.assertEqual(set(kwargs["tts_cfg"]["speaker_voices"]), {"chacha", "gulu"})
+        self.assertEqual(kwargs["tts_cfg"]["speaker_voices"]["gulu"]["voice_id"], "VoiceB12345")
 
     def test_render_needs_a_plan(self):
         p = self.make()

@@ -198,6 +198,7 @@ def to_engine_scenes(script, shots_doc):
                                "Run the 'shots' step again.")
         scene = {"text": ln["text"], "theme": vocab.to_engine_theme(sh["time"], sh["weather"]),
                  "pose": vocab.to_engine_pose(sh["emotion"]), "speaker": order.index(ln["speaker"]),
+                 "speaker_id": ln["speaker"],
                  "location": sh["location"], "time": sh["time"], "weather": sh["weather"]}
         cast_present = sh.get("cast_present") or []
         if any(cid not in ("chacha", "gulu", "khala") for cid in cast_present):

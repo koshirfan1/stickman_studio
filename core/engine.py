@@ -84,7 +84,7 @@ def tts_build(sents, voice, speed, tmp):
     parts.append(np.zeros(int(SR * 0.35), dtype=np.float32))
     return np.concatenate(parts), timings
 
-def tts_eleven_build(sents, voice_id, duration, tmp, cfg, progress=None):
+def tts_eleven_build(sents, voice_id, duration, tmp, cfg, progress=None, scenes=None):
     """ElevenLabs voice: each sentence is billed once (cached afterwards). The video length is
     matched by speeding up / slowing down the audio locally with ffmpeg, never by speaking again."""
     from core import tts_eleven
@@ -92,9 +92,17 @@ def tts_eleven_build(sents, voice_id, duration, tmp, cfg, progress=None):
     lead, gap_s, tail = 0.4, 0.25, 0.35
     natural, chars = [], {"new": 0, "cached": 0}
     tts_eleven.pop_notes()  # forget messages of earlier renders
+    routes = cfg.get("speaker_voices") if isinstance(cfg.get("speaker_voices"), dict) else {}
     for i, s in enumerate(sents):
         P(.03 + .15 * i / max(1, len(sents)), f"ElevenLabs voice {i + 1}/{len(sents)}...")
-        path, cached = tts_eleven.synth_cached(cfg, voice_id, s)
+        scene = scenes[i] if scenes and i < len(scenes) else {}
+        speaker_id = scene.get("speaker_id")
+        route = routes.get(str(speaker_id), {}) if speaker_id is not None else {}
+        if not isinstance(route, dict):
+            route = {}
+        line_voice = tts_eleven.check_voice_id(str(route.get("voice_id") or voice_id))
+        line_model = str(route.get("model") or "").strip() or None
+        path, cached = tts_eleven.synth_cached(cfg, line_voice, s, line_model)
         chars["cached" if cached else "new"] += len(s)
         w = os.path.join(tmp, f"e{i}.wav"); to_wav(path, w)
         natural.append(read_wav(w)[1])
@@ -456,7 +464,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         else:
             extra = ""
             if str(voice).startswith("eleven:"):
-                x, timings, f_, chars = tts_eleven_build(sents, voice.split(":", 1)[1], duration, tmp, tts_cfg or {}, P)
+                x, timings, f_, chars = tts_eleven_build(sents, voice.split(":", 1)[1], duration, tmp, tts_cfg or {}, P, plan)
                 total = len(x) / SR
                 extra = f" ElevenLabs: {chars['new']} new characters billed, {chars['cached']} reused from cache."
                 if chars.get("notes"): extra += " " + " ".join(chars["notes"])

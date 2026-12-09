@@ -20,7 +20,9 @@ SIZES = ("tiny", "small", "medium", "large")
 SIZE_HEIGHT = {"tiny": .07, "small": .13, "medium": .21, "large": .33}      # prop height as a fraction of the frame height
 BUILTIN_SIZE = {"prop.book": "tiny", "prop.chai": "tiny", "prop.chair": "small", "prop.bench": "small", "prop.table": "small",
                 "prop.cart": "medium", "prop.blackboard": "medium", "prop.lamp_post": "large", "prop.rickshaw": "large",
-                "prop.tree": "large"}
+                "prop.tree": "large",
+                "prop.wall_clock": "medium", "prop.bucket": "small", "prop.chai_stall": "large",
+                "prop.auto_rickshaw": "large", "prop.charpai": "large", "prop.thela": "large", "prop.school_bag": "small"}
 
 _cache = {}   # prop id -> (file stamp, art)
 

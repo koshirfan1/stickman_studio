@@ -40,8 +40,12 @@ function renderSettings() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('studio.render') || '{}'); } catch { /* start fresh */ }
   const lang = S.p && S.p.brief ? S.p.brief.language : '';
-  return { size: '720x1280', fps: 30, look: 'storybook', captions: true, cap_scale: 1, voice: saved.voice || defaultVoice(lang),
-    music: '', music_vol: 0.15, ...saved };
+  const defaultEleven = S.cfg && S.cfg.has_eleven_api_key
+  ? (S.cfg.eleven_voice_id ? `eleven:${S.cfg.eleven_voice_id}` : 'eleven:auto')
+  : defaultVoice(lang);
+  const voice = saved.voice_manual ? saved.voice : (S.cfg && S.cfg.has_eleven_api_key ? defaultEleven : (saved.voice || defaultVoice(lang)));
+  return { size: '720x1280', fps: 30, look: 'storybook', captions: true, cap_scale: 1,
+  music: '', music_vol: 0.15, ...saved, voice, speaker_voices: saved.speaker_voices || {} };
 }
 function saveRenderSettings(patch) {
   localStorage.setItem('studio.render', JSON.stringify({ ...renderSettings(), ...patch }));
@@ -50,6 +54,7 @@ function saveRenderSettings(patch) {
 /* ---------------------------------------------------------------- small facts about the current state */
 const aiReady = () => {
   const c = S.cfg || {};
+  if (c.provider === 'gemini') return c.has_gemini_api_key || c.has_groq_api_key;
   return c.provider === 'ollama' || (c.provider === 'groq' ? c.has_groq_api_key : c.has_api_key);
 };
 const castName = (id) => (S.vocab.cast.find((c) => c.id === id) || { name: titleCase(id) }).name;
@@ -198,7 +203,16 @@ async function runStep(step, force = false) {
 async function startRender(force = false) {
   const r = renderSettings();
   const size = (SIZES.find((x) => x.id === r.size) || SIZES[0]).size;
-  const body = { voice: r.voice, size, fps: r.fps, look: r.look, captions: r.captions, cap_scale: r.cap_scale, music_vol: r.music_vol, force };
+  let voice = r.voice;
+  if (voice === 'eleven:auto') {
+    const result = await call('/eleven/voices');
+    const picked = result.default_voice_id || (result.voices.find((v) => v.category === 'premade') || result.voices[0] || {}).id;
+    if (!picked) throw new Error('ElevenLabs returned no available voices. Choose a voice in Audio or check your ElevenLabs account.');
+    voice = `eleven:${picked}`;
+    saveRenderSettings({ voice, voice_manual: true });
+  }
+  const body = { voice, size, fps: r.fps, look: r.look, captions: r.captions, cap_scale: r.cap_scale, music_vol: r.music_vol,
+    speaker_voices: r.speaker_voices || {}, force };
   if (r.music) body.music = r.music;
   return (await call(`/v2/projects/${S.pid}/render`, 'POST', body)).job_id;
 }

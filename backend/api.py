@@ -17,6 +17,7 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT_DIR)
 
 from core import ai, tts_eleven
+from core.character_profiles import load_profiles, save_profile
 from core.engine import (
     WHISPER_MODELS,
     cached_whisper_models,
@@ -32,7 +33,7 @@ app = Flask(__name__)
 CFG_DIR = os.path.join(os.path.expanduser("~"), ".stickman_studio")
 CFG_FILE = os.path.join(CFG_DIR, "config.json")
 DEFAULT_CFG = {
-    "provider": "claude",
+    "provider": "gemini",
     "api_key": "",
     "model": ai.DEFAULT_CLAUDE_MODEL,
     "groq_api_key": "",
@@ -59,15 +60,11 @@ def load_cfg():
             cfg.update(json.load(f))
     except Exception:
         pass
-    if cfg.get("provider") == "gemini":      # Gemini only draws props; it is not a provider for scripts
-        cfg["provider"] = "claude"
     return cfg
 
 
 def save_cfg(data):
     cur = load_cfg()
-    if str(data.get("provider") or "").strip() == "gemini":      # Gemini only draws props, it is no script provider
-        data = {**data, "provider": "claude"}
     for k in ("provider", "model", "groq_model", "gemini_model", "ollama_model", "ollama_url", "whisper_model", "eleven_model", "eleven_voice_id"):
         if k in data and data[k] is not None:
             cur[k] = str(data[k]).strip()
@@ -319,6 +316,38 @@ def eleven_models():
         return jsonify({"models": tts_eleven.STATIC_MODELS, "live": False, "error": str(e)}), 200
 
 
+@app.route("/characters", methods=["GET"])
+def character_profiles():
+    return jsonify({"characters": load_profiles()}), 200
+
+
+@app.route("/characters/<character_id>", methods=["POST"])
+def character_profile(character_id):
+    try:
+        return jsonify({"character": save_profile(character_id, request.get_json() or {})}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+
+@app.route("/eleven/audition", methods=["POST"])
+def eleven_audition():
+    data = request.get_json() or {}
+    cfg = _eleven_cfg(load_cfg(), data)
+    voice_id = str(data.get("voice_id") or "").strip()
+    text = str(data.get("text") or "").strip()
+    model = str(data.get("model") or cfg.get("model") or "").strip()
+    if not (cfg.get("api_key") or "").strip():
+        return jsonify({"error": "No ElevenLabs API key. Open Settings and add a key."}), 400
+    if not 30 <= len(text) <= 50:
+        return jsonify({"error": "Audition text must be 30 to 50 characters."}), 400
+    try:
+        tts_eleven.check_voice_id(voice_id)
+        path, cached = tts_eleven.synth_cached(cfg, voice_id, text, model or None)
+        return jsonify({"ok": True, "path": path, "cached": cached}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+
 @app.route("/eleven/test", methods=["POST"])
 def eleven_test():
     data = request.get_json() or {}
@@ -349,10 +378,10 @@ def ai_test():
     data = request.get_json() or {}
     cfg = load_cfg()
     if data:
-        for k in ("provider", "model", "groq_model", "ollama_model", "ollama_url"):
+        for k in ("provider", "model", "groq_model", "gemini_model", "ollama_model", "ollama_url"):
             if data.get(k):
                 cfg[k] = str(data[k]).strip()
-        for k in ("api_key", "groq_api_key"):
+        for k in ("api_key", "groq_api_key", "gemini_api_key"):
             if data.get(k) and not str(data[k]).startswith("••"):
                 cfg[k] = str(data[k]).strip()
     try:

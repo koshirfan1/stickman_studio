@@ -76,6 +76,33 @@ class ElevenTestBase(unittest.TestCase):
 
 
 class SpeechTests(ElevenTestBase):
+    def test_per_speaker_routes_use_their_voice_and_model(self):
+        self.net.mp3 = make_mp3(.5)
+        cfg = {**self.cfg, "speaker_voices": {
+            "chacha": {"voice_id": "VoiceA12345", "model": "eleven_v3"},
+            "gulu": {"voice_id": "VoiceB12345", "model": "eleven_flash_v2_5"},
+        }}
+        with tempfile.TemporaryDirectory() as tmp:
+            engine.tts_eleven_build(
+                ["First speaker line.", "Second speaker line."],
+                "VoiceA12345", 6, tmp, cfg,
+                scenes=[{"speaker_id": "chacha"}, {"speaker_id": "gulu"}],
+            )
+        speech_calls = [c for c in self.net.calls if "/text-to-speech/" in c["url"]]
+        self.assertEqual(len(speech_calls), 2)
+        self.assertIn("/VoiceA12345?", speech_calls[0]["url"])
+        self.assertIn("/VoiceB12345?", speech_calls[1]["url"])
+        self.assertEqual(speech_calls[0]["body"]["model_id"], "eleven_v3")
+        self.assertEqual(speech_calls[1]["body"]["model_id"], "eleven_flash_v2_5")
+
+    def test_cache_status_counts_new_and_cached_characters(self):
+        lines = [("VoiceA12345", "Hello there.", "eleven_v3")]
+        first = tts_eleven.cache_status(self.cfg, lines)
+        self.assertEqual((first["new_characters"], first["cached_characters"]), (12, 0))
+        tts_eleven.synth_cached(self.cfg, "VoiceA12345", "Hello there.", "eleven_v3")
+        second = tts_eleven.cache_status(self.cfg, lines)
+        self.assertEqual((second["new_characters"], second["cached_characters"]), (0, 12))
+
     def test_request_has_key_voice_text_and_model(self):
         tts_eleven.synth(self.cfg, "VoiceA12345", "Hello there.")
         call = self.net.calls[0]
