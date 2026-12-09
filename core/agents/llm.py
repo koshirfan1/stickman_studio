@@ -11,6 +11,8 @@ def ai_available(cfg):
     """True when the saved settings are enough to call the chosen provider."""
     cfg = cfg or {}
     p = cfg.get("provider", "claude")
+    if p == "gemini":
+        return bool((cfg.get("gemini_api_key") or "").strip())
     if p == "groq":
         return bool(ai.split_keys(cfg.get("groq_api_key")))
     if p == "ollama":

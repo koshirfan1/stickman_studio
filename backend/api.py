@@ -37,6 +37,8 @@ DEFAULT_CFG = {
     "model": ai.DEFAULT_CLAUDE_MODEL,
     "groq_api_key": "",
     "groq_model": ai.DEFAULT_GROQ_MODEL,
+    "gemini_api_key": "",
+    "gemini_model": ai.DEFAULT_GEMINI_MODEL,
     "ollama_model": "llama3.1",
     "ollama_url": "http://localhost:11434",
     "whisper_model": "small",
@@ -62,14 +64,16 @@ def load_cfg():
 
 def save_cfg(data):
     cur = load_cfg()
-    for k in ("provider", "model", "groq_model", "ollama_model", "ollama_url", "whisper_model", "eleven_model", "eleven_voice_id"):
+    for k in ("provider", "model", "groq_model", "gemini_model", "ollama_model", "ollama_url", "whisper_model", "eleven_model", "eleven_voice_id"):
         if k in data and data[k] is not None:
             cur[k] = str(data[k]).strip()
+    if cur.get("gemini_model") and not ai.GEMINI_MODEL_RE.fullmatch(cur["gemini_model"].removeprefix("models/")):
+        raise ValueError("Gemini model name contains invalid characters")
     if cur.get("eleven_model") and not tts_eleven.MODEL_RE.fullmatch(cur["eleven_model"]):
         raise ValueError("ElevenLabs model id contains invalid characters")
     if cur.get("eleven_voice_id") and not tts_eleven.ID_RE.fullmatch(cur["eleven_voice_id"]):
         raise ValueError("ElevenLabs voice id contains invalid characters")
-    for field in ("api_key", "groq_api_key", "eleven_api_key"):
+    for field in ("api_key", "groq_api_key", "gemini_api_key", "eleven_api_key"):
         if field in data:
             key = str(data[field] or "").strip()
             # Preserve stored key when UI sends blank or masked placeholder
@@ -88,6 +92,8 @@ def save_cfg(data):
         raise ValueError(f"Too many ElevenLabs keys (maximum {tts_eleven.MAX_KEYS}). Remove one first.")
     if not cur.get("model"):
         cur["model"] = ai.DEFAULT_CLAUDE_MODEL
+    if not cur.get("gemini_model"):
+        cur["gemini_model"] = ai.DEFAULT_GEMINI_MODEL
     if not cur.get("eleven_model"):
         cur["eleven_model"] = tts_eleven.DEFAULT_MODEL
     if not cur.get("whisper_model"):
@@ -106,6 +112,7 @@ def _mask(key):
 def safe_cfg_view(cfg):
     key = (cfg.get("api_key") or "").strip()
     groq_keys = ai.split_keys(cfg.get("groq_api_key"))
+    gemini_key = (cfg.get("gemini_api_key") or "").strip()
     eleven_keys = ai.split_keys(cfg.get("eleven_api_key"))
     return {
         "provider": cfg.get("provider", "claude"),
@@ -115,6 +122,9 @@ def safe_cfg_view(cfg):
         "groq_key_count": len(groq_keys),
         "groq_api_key_masked": ", ".join(_mask(k) for k in groq_keys),
         "groq_model": cfg.get("groq_model") or ai.DEFAULT_GROQ_MODEL,
+        "has_gemini_api_key": bool(gemini_key),
+        "gemini_api_key_masked": _mask(gemini_key),
+        "gemini_model": cfg.get("gemini_model") or ai.DEFAULT_GEMINI_MODEL,
         "model": ai.resolve_model(cfg.get("model")),
         "ollama_model": cfg.get("ollama_model", "llama3.1"),
         "ollama_url": cfg.get("ollama_url", "http://localhost:11434"),
@@ -325,10 +335,10 @@ def ai_test():
     data = request.get_json() or {}
     cfg = load_cfg()
     if data:
-        for k in ("provider", "model", "groq_model", "ollama_model", "ollama_url"):
+        for k in ("provider", "model", "groq_model", "gemini_model", "ollama_model", "ollama_url"):
             if data.get(k):
                 cfg[k] = str(data[k]).strip()
-        for k in ("api_key", "groq_api_key"):
+        for k in ("api_key", "groq_api_key", "gemini_api_key"):
             if data.get(k) and not str(data[k]).startswith("••"):
                 cfg[k] = str(data[k]).strip()
     try:

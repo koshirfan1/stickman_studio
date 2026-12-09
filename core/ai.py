@@ -97,7 +97,38 @@ def _ask_groq(cfg, system, user, max_tokens):
     if not text.strip(): raise RuntimeError("AI returned an empty answer. Try again or shorten the video.")
     return text
 
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+DEFAULT_GEMINI_MODEL = "gemini-flash-latest"
+GEMINI_MODEL_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")  # the model id goes into the URL path, so keep it plain
+
+def _ask_gemini(cfg, system, user, max_tokens):
+    key = (cfg.get("gemini_api_key") or "").strip()
+    if not key: raise RuntimeError("No Gemini API key. Open Settings and paste your key from aistudio.google.com/apikey.")
+    model = (cfg.get("gemini_model") or "").strip() or DEFAULT_GEMINI_MODEL
+    if model.startswith("models/"): model = model[len("models/"):]
+    if not GEMINI_MODEL_RE.fullmatch(model): raise RuntimeError("The Gemini model name contains invalid characters.")
+    # thinking tokens count toward maxOutputTokens on current Gemini models, so leave room like the Claude path does
+    gen = {"temperature": .7, "maxOutputTokens": min(max_tokens + 4000, 32000)}
+    if "JSON" in system: gen["responseMimeType"] = "application/json"
+    body = {"systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": user}]}], "generationConfig": gen}
+    # the key travels in a header, never in the URL, so it cannot end up in an error message or a log
+    r = _post(GEMINI_URL.format(model=model), {"x-goog-api-key": key, "content-type": "application/json"}, body, timeout=300)
+    cand = (r.get("candidates") or [{}])[0]
+    parts = (cand.get("content") or {}).get("parts") or []
+    text = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought"))
+    if not text.strip():
+        block = (r.get("promptFeedback") or {}).get("blockReason")
+        if block: raise RuntimeError(f"Gemini blocked this request ({block}). Try different wording.")
+        why = cand.get("finishReason")
+        if why == "MAX_TOKENS": raise RuntimeError("Gemini ran out of room before it finished the answer. Try again or shorten the request.")
+        if why and why != "STOP": raise RuntimeError(f"Gemini did not answer ({why}). Try different wording.")
+        raise RuntimeError("AI returned an empty answer. Try again.")
+    return text
+
 def ask(cfg, system, user, max_tokens=4096):
+    if cfg.get("provider") == "gemini":
+        return _ask_gemini(cfg, system, user, max_tokens)
     if cfg.get("provider") == "groq":
         return _ask_groq(cfg, system, user, max_tokens)
     if cfg.get("provider") == "ollama":
