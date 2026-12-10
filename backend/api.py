@@ -17,6 +17,11 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT_DIR)
 
 from core import ai, tts_eleven, voice_casting
+
+
+def voice_caster_delivery(emotion, profile, strength):
+    from core.agents import voice_caster
+    return voice_caster.line_delivery(emotion, profile, voice_caster.strength_of(strength) or 0.0)
 from core.character_profiles import load_profiles, save_profile
 from core.engine import (
     WHISPER_MODELS,
@@ -367,8 +372,12 @@ def eleven_audition():
         return jsonify({"error": "Audition text must be 30 to 50 characters."}), 400
     try:
         tts_eleven.check_voice_id(voice_id)
-        path, cached = tts_eleven.synth_cached(cfg, voice_id, text, model or None)
-        return jsonify({"ok": True, "path": path, "cached": cached}), 200
+        settings = None
+        if data.get("emotion"):               # hear a feeling before using it in a video: same settings the render would use
+            profile = next((p for p in load_profiles() if p["id"] == data.get("speaker")), None)
+            settings = voice_caster_delivery(str(data["emotion"]), profile, data.get("strength", "full")) or None
+        path, cached = tts_eleven.synth_cached(cfg, voice_id, text, model or None, settings)
+        return jsonify({"ok": True, "path": path, "cached": cached, "settings": settings or {}}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 

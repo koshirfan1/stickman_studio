@@ -19,6 +19,7 @@ from core.assets import prop_art
 from core.assets.registry import LIBRARY_ROOT, AssetRegistry
 from core.project import format as pfmt
 from core import tts_eleven
+from core.agents import voice_caster
 from core.character_profiles import load_profiles, voice_route
 
 bp = Blueprint("studio", __name__, url_prefix="/v2")
@@ -462,6 +463,32 @@ def preview_shot(pid):
     return jsonify({"image": pics[sid], "thumb": thumb[sid]})
 
 
+# ------------------------------------------------------------------ VoiceCaster: cast sheet check and line delivery
+@bp.get("/projects/<pid>/voice-cast")
+def voice_cast(pid):
+    """Cast sheet problems (no voice, wrong gender, shared voice, Urdu on a model without Urdu) and, for ?delivery=light|full,
+    the voice settings each line would get. Free: it never speaks anything. Voice names need the saved ElevenLabs key."""
+    d = _dir(pid)
+    script, shots = _rd(d, "script.json"), _rd(d, "shots.json")
+    if not script:
+        raise ValueError("Write the script before checking the cast.")
+    cfg = _host.load_cfg()
+    ecfg = _host._eleven_cfg(cfg)
+    voices = None
+    if (ecfg.get("api_key") or "").strip():
+        try:
+            voices = tts_eleven.list_voices(ecfg)
+        except Exception:
+            voices = None                 # offline or key rejected: the report still works, without gender checks
+    profiles = load_profiles()
+    out = voice_caster.cast_report(script, profiles, voices, tts_eleven.resolve_model(ecfg))
+    out["voices_checked"] = voices is not None
+    strength = voice_caster.strength_of(request.args.get("delivery"))
+    if strength > 0 and shots:
+        out["delivery"] = voice_caster.plan_delivery(script, shots, profiles, strength)
+    return jsonify(out)
+
+
 # ------------------------------------------------------------------ AssetPlanner: what the plan still needs, and how to get it
 def _can_build():
     from core import ai
@@ -605,12 +632,17 @@ def voice_estimate(pid):
     global_voice = "" if global_voice == "auto" else global_voice
     cfg = _host._eleven_cfg(_host.load_cfg())
     lines, characters, unassigned = [], {}, []
+    strength = voice_caster.strength_of(data.get("delivery"))
+    delivery = {e["line_id"]: e["settings"] for e in voice_caster.plan_delivery(
+        script, _rd(d, "shots.json") or {"shots": []}, load_profiles(), strength)} if strength > 0 else {}
     for line in script.get("lines") or []:
         text = str(line.get("text") or "").strip()
         if not text:
             continue
         speaker = str(line.get("speaker") or "")
-        route = routes.get(speaker) or {}
+        route = dict(routes.get(speaker) or {})
+        if line.get("id") in delivery:
+            route["settings"] = delivery[line["id"]]
         vid = str(route.get("voice_id") or global_voice or "").strip()
         model = str(route.get("model") or cfg.get("model") or "").strip()
         if vid:
@@ -693,6 +725,11 @@ def render(pid):
         kw["voice"] = voice
         kw["tts_cfg"] = ecfg
         kw["tts_cfg"]["speaker_voices"] = routes
+        strength = voice_caster.strength_of(data.get("delivery"))
+        if strength > 0:                       # opt-in: the feeling of each shot shapes how its line is spoken
+            shots_doc = _rd(d, "shots.json") or {}
+            kw["tts_cfg"]["line_settings"] = [e["settings"] for e in
+                                              voice_caster.plan_delivery(script, shots_doc, load_profiles(), strength)]
     job_id = str(uuid.uuid4())
     with _host.JOBS_LOCK:
         _host.JOBS[job_id] = {"status": "processing", "progress": 0, "message": "Starting...", "error": None, "output": None}

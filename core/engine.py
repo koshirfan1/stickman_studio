@@ -103,6 +103,9 @@ def tts_eleven_build(sents, voice_id, duration, tmp, cfg, progress=None, scenes=
         line_voice = tts_eleven.check_voice_id(str(route.get("voice_id") or voice_id))
         line_model = str(route.get("model") or "").strip() or None
         line_settings = route.get("settings") if isinstance(route.get("settings"), dict) else None
+        per_line = cfg.get("line_settings")           # VoiceCaster's delivery for this line (already includes the character's own)
+        if isinstance(per_line, list) and i < len(per_line) and isinstance(per_line[i], dict):
+            line_settings = per_line[i]
         path, cached = tts_eleven.synth_cached(cfg, line_voice, s, line_model, line_settings or None)
         chars["cached" if cached else "new"] += len(s)
         w = os.path.join(tmp, f"e{i}.wav"); to_wav(path, w)

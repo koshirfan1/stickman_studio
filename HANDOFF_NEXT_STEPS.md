@@ -75,13 +75,8 @@
   Palette, canvas, shape-count and quality checks with up to 3 AI retries already existed. Not done: outfits and
   accessories (need the parametric rig), effects, a vision (look-at-the-picture) retry.
 
-## Update: Reviewer v3, layout checks
-- `core/layout.py` gives the boxes of a shot (characters = the pixels really drawn, caption as the renderer wraps it, props as
-  `layer_props` places them) from the renderer's own constants (`SELECTED_POSITIONS`, `CAPTION_*`, `PROP_SLOTS` in
-  `core/storybook.py`). `tests/test_layout.py` compares these boxes with real frames.
-- `reviewer.review(script, shots, drawn, size=(w, h))` adds warnings: `caption_covers_face` (caption reaches a head),
-  `caption_off_screen`, `characters_overlap`, `character_off_screen`, `prop_hidden` (a drawn prop mostly behind the cast) and
-  `stuck_place` (10+ shots in a row in one place and time). Without `size` only the old checks run. The pipeline passes the
-  brief's size, and the size is part of the review's cache key. A layout error never stops a review.
-- With the fixed layout, overlap / off-screen cannot happen for the current characters (checked on every pair); the checks guard
-  future rigs, poses and camera moves. Not done: caption size from the Render step (`cap_scale`) is not in the review yet.
+- VoiceCaster (`core/agents/voice_caster.py`): `GET /v2/projects/<id>/voice-cast[?delivery=light|full]` checks the cast sheet
+  (no voice, wrong gender, shared voice, not a narrative voice, Urdu script on a model without Urdu) and previews per-line
+  settings. Render/estimate accept `delivery: "off"|"light"|"full"` (default off; opt-in because every line is billed and
+  cached with its own settings). `/eleven/audition` accepts `emotion` (+`speaker`) to hear one line first.
+  UNVERIFIED against the live service: how Eleven v3 reacts to stability/style/speed. Audition before trusting it.
