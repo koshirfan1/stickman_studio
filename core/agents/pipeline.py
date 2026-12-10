@@ -176,6 +176,41 @@ def save_shots(project_dir, data):
     return out["shots"], repairs
 
 
+# ---------------------------------------------------------------- assets (AssetPlanner)
+def asset_plan(project_dir, can_build=False):
+    """Plan what every place, character and prop of this project needs, keep it in assets.json (with the things the
+    person asked for that the library may not have) and return it. Cheap and deterministic: safe to call any time."""
+    from core.agents import asset_planner
+    shots = read(project_dir, "shots.json")
+    if shots is None:
+        raise RuntimeError("No shots.json yet: run the 'shots' step first.")
+    store = read(project_dir, "assets.json") or {}
+    wanted = [w for w in store.get("wanted", []) if isinstance(w, dict) and w.get("name")]
+    out = asset_planner.plan(shots, wanted, can_build=can_build)
+    _write(project_dir, "assets.json", {"schema_version": SCHEMA_VERSION, "wanted": wanted, "plan": out})
+    fmt.mark_step_done(project_dir, "assets", _hash(shots["shots"], wanted, _drawn_state(shots)), "rules",
+                       [f"{e['label']}: {e.get('note') or e['status']}" for e in out["assets"] if e["status"] != "ready"])
+    return out
+
+
+def add_wanted(project_dir, name, shot_ids):
+    """The person wants something in these shots (a name the library may not know)."""
+    name = " ".join(str(name or "").split())[:40]
+    if not name:
+        raise ValueError("Say what you want, for example: glass showcase.")
+    store = read(project_dir, "assets.json") or {}
+    wanted = [w for w in store.get("wanted", []) if w.get("name", "").lower() != name.lower()]
+    wanted.append({"name": name, "shots": [str(x) for x in shot_ids or []]})
+    _write(project_dir, "assets.json", {"schema_version": SCHEMA_VERSION, "wanted": wanted, "plan": store.get("plan", {})})
+    return wanted
+
+
+def drop_wanted(project_dir, name):
+    store = read(project_dir, "assets.json") or {}
+    wanted = [w for w in store.get("wanted", []) if w.get("name", "").lower() != str(name).lower()]
+    _write(project_dir, "assets.json", {"schema_version": SCHEMA_VERSION, "wanted": wanted, "plan": store.get("plan", {})})
+
+
 def adopt_existing(project_dir, source="adopted"):
     """Mark script + shots as up to date with their current inputs.
 

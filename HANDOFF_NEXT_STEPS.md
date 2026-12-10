@@ -61,3 +61,16 @@
 - Two prop files were full of NUL bytes (`prop.wardrobe.json`, `prop.washing_machine.json`); removed, the `_2` variants cover them.
 - Known open item: 21 prop names are shared by AI-made duplicates (bed / bed_2, blackboard_2 / _3 ...), so
   `test_no_name_belongs_to_two_assets` still fails. Keep one per group, delete the rest.
+
+## Update: agents
+- Reviewer v2 (`core/agents/reviewer.py`): asks the renderer what can be drawn (`core/assets/drawn.py`); issues carry a `code`
+  and optional `fix`; the review cache key includes which used places/props are drawable.
+- AssetPlanner (`core/agents/asset_planner.py`): library -> similar -> build. Routes: `GET /v2/projects/<id>/asset-plan`,
+  `POST .../asset-plan/wanted`, `POST .../asset-plan/apply` (only choices the plan offered). Saved in `assets.json`.
+  Not done: UI buttons for these routes; Builder for places/characters/outfits; VoiceCaster as an agent.
+
+- Builder (`core/assets/ai_props.py`): `save_prop(..., on_duplicate="reuse")` never creates a second prop for a name
+  (the app and the CLI use it); `remove_prop` + `DELETE /v2/assets/<id>` move AI props to `props/_removed/`;
+  `tools/dedupe_props.py` reports / tidies existing duplicates (report only unless `--apply`).
+  Palette, canvas, shape-count and quality checks with up to 3 AI retries already existed. Not done: outfits and
+  accessories (need the parametric rig), effects, a vision (look-at-the-picture) retry.

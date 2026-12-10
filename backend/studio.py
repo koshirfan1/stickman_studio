@@ -198,29 +198,27 @@ def list_assets():
     return jsonify({"assets": items, "total": len(items)})
 
 
-@bp.post("/assets/draw")
-def draw_asset():
-    """Draw a prop with AI (Gemini when a Gemini key is saved), check it, save it, and from then on use it in videos.
+def _draw_prop(data):
+    """Returns (payload, http status). Draw a prop with AI (Gemini when a Gemini key is saved), check it, save it, and from then on use it in videos.
     Body: {"name": "chai stall", "context": "street market" (optional), "id": "prop.chair" (optional: redraw this prop)}."""
     from core import ai
     from core.agents import llm
     from core.assets import ai_props
-    data = request.get_json() or {}
     name = re.sub(r"\s+", " ", str(data.get("name") or "")).strip()
     if not name or len(name) > 40:
-        return jsonify({"error": "Type what to draw, for example: chai stall (up to 40 characters)."}), 400
+        return {"error": "Type what to draw, for example: chai stall (up to 40 characters)."}, 400
     context = str(data.get("context") or "").strip()[:120]
     pid = data.get("id") if data.get("id") in vocab.PROPS else vocab.resolve("prop", name)    # a name the library knows is a redraw
     cfg = _host.load_cfg()
     if not (ai.split_keys(cfg.get("gemini_api_key")) or llm.ai_available(cfg)):
-        return jsonify({"error": "No AI is set up yet. Open Settings and add a Gemini key, then try again."}), 400
+        return {"error": "No AI is set up yet. Open Settings and add a Gemini key, then try again."}, 400
     try:
         res = ai_props.generate_prop(ai_props.props_ask_fn(cfg), name, context)
     except (ai.AIError, RuntimeError) as e:          # no key, no internet, key rejected, text blocked...
-        return jsonify({"error": str(e)}), 502
+        return {"error": str(e)}, 502
     if not res["ok"]:
         why = "; ".join(res["errors"][:2])
-        return jsonify({"error": f"The AI could not draw a good {name} in {res['attempts']} tries ({why}). Try again, or a simpler name."}), 422
+        return {"error": f"The AI could not draw a good {name} in {res['attempts']} tries ({why}). Try again, or a simpler name."}, 422
     spec, new = dict(res["spec"]), pid is None
     if new:
         english = name if re.search("[A-Za-z]", name) else spec["name"]
@@ -229,13 +227,32 @@ def draw_asset():
         new = pid is None
     if new:
         try:
-            pid = ai_props.save_prop(LIBRARY_ROOT, spec, names=[name, spec["name"]])
+            pid = ai_props.save_prop(LIBRARY_ROOT, spec, names=[name, spec["name"]], on_duplicate="reuse")
+        except ai_props.DuplicateProp as dup:           # a prop already answers to this name: draw onto it, no second one
+            pid, new = dup.existing, False
         except OSError:
-            return jsonify({"error": "The new prop could not be saved in the library folder (is it read-only?)."}), 500
+            return {"error": "The new prop could not be saved in the library folder (is it read-only?)."}, 500
         vocab.refresh_props()
     prop_art.save(pid, spec)
-    return jsonify({"ok": True, "id": pid, "label": _label(pid), "new": new, "attempts": res["attempts"],
-                    "image": _png(ai_props.render_prop(spec, 320))})
+    return {"ok": True, "id": pid, "label": _label(pid), "new": new, "attempts": res["attempts"],
+                    "image": _png(ai_props.render_prop(spec, 320))}, 200
+
+@bp.post("/assets/draw")
+def draw_asset():
+    payload, code = _draw_prop(request.get_json() or {})
+    return jsonify(payload), code
+
+
+@bp.delete("/assets/<path:asset_id>")
+def remove_asset(asset_id):
+    """Take an AI-drawn prop out of the library. The file is moved to props/_removed/ (recoverable)."""
+    from core.assets import ai_props
+    try:
+        ai_props.remove_prop(LIBRARY_ROOT, asset_id)
+    except ai_props.PropError as e:
+        return jsonify({"error": str(e)}), 400
+    vocab.refresh_props()
+    return jsonify({"ok": True, "id": asset_id})
 
 
 # ------------------------------------------------------------------ projects
@@ -443,6 +460,72 @@ def preview_shot(pid):
     pics = _shot_pictures(script, [shot], (360, 640), bool(data.get("captions", True)), fmt="PNG")
     thumb = _shot_pictures(script, [shot], THUMB_SIZE, False)
     return jsonify({"image": pics[sid], "thumb": thumb[sid]})
+
+
+# ------------------------------------------------------------------ AssetPlanner: what the plan still needs, and how to get it
+def _can_build():
+    from core import ai
+    from core.agents import llm
+    cfg = _host.load_cfg()
+    return bool(ai.split_keys(cfg.get("gemini_api_key")) or llm.ai_available(cfg))
+
+
+@bp.get("/projects/<pid>/asset-plan")
+def asset_plan_get(pid):
+    return jsonify(pipeline.asset_plan(_dir(pid), can_build=_can_build()))
+
+
+@bp.post("/projects/<pid>/asset-plan/wanted")
+def asset_plan_want(pid):
+    d, data = _dir(pid), request.get_json() or {}
+    pipeline.add_wanted(d, data.get("name"), data.get("shots") or [])
+    return jsonify(pipeline.asset_plan(d, can_build=_can_build())), 201
+
+
+@bp.post("/projects/<pid>/asset-plan/apply")
+def asset_plan_apply(pid):
+    """Apply ONE choice the plan offered: {"asset": "hospital", "action": "use_location", "to": "drawing_room"} |
+    {"asset": "want:glass showcase", "action": "use_similar", "id": "prop.shelf"} | {"asset": "prop.rickshaw", "action": "draw"} |
+    {"asset": "want:glass showcase", "action": "build"}. Only what the plan offered is accepted."""
+    from core.agents import asset_planner
+    d, data = _dir(pid), request.get_json() or {}
+    plan = pipeline.asset_plan(d, can_build=_can_build())
+    entry = next((e for e in plan["assets"] if e["id"] == data.get("asset")), None)
+    if entry is None:
+        return jsonify({"error": "That asset is not in this project's plan."}), 404
+    action = data.get("action")
+    offered = next((o for o in entry["options"] if o["action"] == action and (
+        action in ("draw", "build") or (action == "use_location" and o.get("to") == data.get("to"))
+        or (action == "use_similar" and o.get("id") == data.get("id")))), None)
+    if offered is None:
+        return jsonify({"error": "That choice is not one the plan offered."}), 400
+    shots = _rd(d, "shots.json")
+    note = ""
+    if action == "use_location":
+        pipeline.save_shots(d, asset_planner.swap_location(shots, entry["id"], offered["to"], entry["shots"]))
+        note = f"{entry['label']} replaced by {offered['to']} in {len(entry['shots'])} shot(s)."
+    elif action == "use_similar":
+        new, added, full = asset_planner.attach_prop(shots, offered["id"], entry["shots"])
+        pipeline.save_shots(d, new)
+        pipeline.drop_wanted(d, entry["label"])
+        note = f"{asset_planner.label(offered['id'])} added to {len(added)} shot(s)." + (f" Full shots skipped: {', '.join(full)}." if full else "")
+    else:                                                   # draw (a library prop without a drawing) or build (a new prop)
+        prop = offered.get("id") or entry["id"]
+        body = {"name": entry["label"] if action == "build" else asset_planner.label(prop), "context": str(data.get("context") or "")[:120]}
+        if action == "draw":
+            body["id"] = prop
+        payload, code = _draw_prop(body)
+        if code != 200:
+            return jsonify(payload), code
+        if action == "build":
+            new, added, full = asset_planner.attach_prop(shots, payload["id"], entry["shots"])
+            pipeline.save_shots(d, new)
+            pipeline.drop_wanted(d, entry["label"])
+            note = f"New prop '{payload['label']}' built, saved in the library and added to {len(added)} shot(s)."
+        else:
+            note = f"'{payload['label']}' now has a drawing."
+        return jsonify({"applied": note, "image": payload.get("image"), "plan": pipeline.asset_plan(d, can_build=_can_build())})
+    return jsonify({"applied": note, "plan": pipeline.asset_plan(d, can_build=_can_build())})
 
 
 # ------------------------------------------------------------------ what a project uses, and whether it can be drawn

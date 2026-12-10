@@ -68,6 +68,14 @@ class PropError(ValueError):
     pass
 
 
+class DuplicateProp(PropError):
+    """save_prop(on_duplicate="reuse") found a prop that already owns one of the names: draw onto that one instead."""
+
+    def __init__(self, existing, name):
+        super().__init__(f"'{name}' is already the library prop {existing}")
+        self.existing, self.name = existing, name
+
+
 # ---------------------------------------------------------------- validation
 def _num(v, lo=-20.0, hi=120.0):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi
@@ -266,8 +274,21 @@ def props_ask_fn(cfg, max_tokens=1500):
     return lambda system, user: ai.ask(c, system, user, max_tokens)
 
 
-def save_prop(library_root, spec, names=None, tags=None):
-    """Write a good spec into the library as a vector prop manifest. Returns the new id. Never overwrites a prop."""
+def save_prop(library_root, spec, names=None, tags=None, on_duplicate="number"):
+    """Write a good spec into the library as a vector prop manifest. Returns the new id. Never overwrites a prop.
+    on_duplicate: "number" (default) gives a second drawing of the same name its own numbered id (prop.chair_2);
+    "reuse" raises DuplicateProp(existing id) when a prop already owns one of the names, so the caller draws onto that
+    prop and the library never gets two props that answer to the same name (which makes name matching ambiguous)."""
+    if on_duplicate == "reuse":
+        from core.assets.registry import AssetRegistry
+        owners = {}
+        for m in AssetRegistry(library_root).load().get_by_kind("prop"):
+            for n in m["names"]:
+                owners.setdefault(re.sub(r"\s+", " ", str(n).strip().lower()), m["id"])
+        for n in (names or [spec.get("name", "")]):
+            key = re.sub(r"\s+", " ", str(n).strip().lower())
+            if key and key in owners:
+                raise DuplicateProp(owners[key], key)
     pid = "prop." + _slug(spec.get("name", "item"))
     folder = os.path.join(library_root, "props")
     os.makedirs(folder, exist_ok=True)
@@ -290,6 +311,33 @@ def save_prop(library_root, spec, names=None, tags=None):
         json.dump(m, f, ensure_ascii=False, indent=2)
     os.replace(tmp, path)
     return pid
+
+
+REMOVED_DIR = "_removed"
+
+
+def remove_prop(library_root, prop_id, art_dir=None):
+    """Take an AI-made prop out of the library ("Library se hata do"). Only props the AI generated can be removed (the
+    built-in and the person's own ones never); the file is MOVED to props/_removed/, not deleted, so it can be put back.
+    The person's saved drawing for it goes too. Returns the new location of the manifest."""
+    path = os.path.join(library_root, "props", prop_id + ".json")
+    if not re.fullmatch(r"prop\.[a-z0-9_]+", str(prop_id)) or not os.path.isfile(path):
+        raise PropError(f"There is no prop '{prop_id}' in the library.")
+    with open(path, encoding="utf-8") as f:
+        origin = json.load(f).get("origin")
+    if origin != "generated":
+        raise PropError("Only props drawn by the AI can be removed from the library.")
+    dest_dir = os.path.join(library_root, "props", REMOVED_DIR)
+    os.makedirs(dest_dir, exist_ok=True)
+    dest = os.path.join(dest_dir, prop_id + ".json")
+    os.replace(path, dest)
+    from core.assets import prop_art
+    try:
+        os.remove(prop_art._file(prop_id) if art_dir is None else os.path.join(art_dir, prop_id + ".json"))
+    except OSError:
+        pass
+    prop_art._cache.pop(prop_id, None)
+    return dest
 
 
 # ---------------------------------------------------------------- command line (used by the ai-props-creator skill)
@@ -329,7 +377,12 @@ def _generate_cmd(a):
     if a.preview:
         render_prop(res["spec"], 512).save(a.preview)
         print("preview", a.preview)
-    print("saved", save_prop(lib, res["spec"], names=list(dict.fromkeys([a.name, *(a.names or [])]))), f"({res['attempts']} attempt(s))")
+    try:
+        pid = save_prop(lib, res["spec"], names=list(dict.fromkeys([a.name, *(a.names or [])])), on_duplicate="reuse")
+    except DuplicateProp as e:
+        print(f"nothing saved: '{e.name}' is already {e.existing}. Use --redraw from the app to give it a new drawing.")
+        return 0
+    print("saved", pid, f"({res['attempts']} attempt(s))")
     return 0
 
 
