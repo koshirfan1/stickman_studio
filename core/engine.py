@@ -102,7 +102,8 @@ def tts_eleven_build(sents, voice_id, duration, tmp, cfg, progress=None, scenes=
             route = {}
         line_voice = tts_eleven.check_voice_id(str(route.get("voice_id") or voice_id))
         line_model = str(route.get("model") or "").strip() or None
-        path, cached = tts_eleven.synth_cached(cfg, line_voice, s, line_model)
+        line_settings = route.get("settings") if isinstance(route.get("settings"), dict) else None
+        path, cached = tts_eleven.synth_cached(cfg, line_voice, s, line_model, line_settings or None)
         chars["cached" if cached else "new"] += len(s)
         w = os.path.join(tmp, f"e{i}.wav"); to_wav(path, w)
         natural.append(read_wav(w)[1])

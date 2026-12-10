@@ -52,3 +52,12 @@
 ## Known limitations
 - Adding a new scene to a timed Whisper transcript makes all timings get re-estimated.
 - Hindi (Devanagari) and Urdu-script captions are untested; the caption font may not support them.
+
+## Update: painted locations (P1 started)
+- `core/locations.py` paints `street`, `drawing_room`, `school`, `park` (registered from the end of `core/storybook.py`).
+  Painters are safe at thumbnail sizes (`_Pen`). Contact sheet of every painted location x time x weather:
+  `python tools/contact_sheet.py sheet.png [location ...]`.
+- Still unpainted (fall back to the bazaar): field, home, hospital, kitchen, masjid, office, police_station, road.
+- Two prop files were full of NUL bytes (`prop.wardrobe.json`, `prop.washing_machine.json`); removed, the `_2` variants cover them.
+- Known open item: 21 prop names are shared by AI-made duplicates (bed / bed_2, blackboard_2 / _3 ...), so
+  `test_no_name_belongs_to_two_assets` still fails. Keep one per group, delete the rest.

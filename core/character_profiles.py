@@ -2,6 +2,7 @@ import json
 import os
 
 from core.assets.registry import default_registry
+from core.voice_casting import AGE_GROUPS, GENDERS, infer_traits
 
 
 PROFILE_DIR = os.path.join(os.path.expanduser("~"), ".stickman_studio")
@@ -28,8 +29,14 @@ def load_profiles():
     for manifest in _cast():
         cid = manifest["id"]
         saved = stored.get(cid) if isinstance(stored.get(cid), dict) else {}
+        traits = infer_traits(manifest)
+        gender = str(saved.get("gender") or traits["gender"])
+        age_group = str(saved.get("age_group") or traits["age_group"])
         row = {
             "id": cid,
+            "gender": gender if gender in GENDERS else "neutral",
+            "age_group": age_group if age_group in AGE_GROUPS else "adult",
+            "storyteller": bool(saved["storyteller"]) if "storyteller" in saved else traits["storyteller"],
             "name": manifest.get("names", [cid])[0] if manifest.get("names") else cid,
             "role": saved.get("role", manifest.get("description", cid)),
             "personality": saved.get("personality", ""),
@@ -69,8 +76,19 @@ def save_profile(character_id, data):
                 profile[key] = max(0.0, min(1.0 if key != "speed" else 2.0, float(data[key])))
             except (TypeError, ValueError):
                 profile[key] = fallback
-    if "locked" in data:
-        profile["locked"] = bool(data["locked"])
+    if "gender" in data:
+        g = str(data["gender"] or "").strip().lower()
+        if g not in GENDERS:
+            raise ValueError("Gender must be male, female or neutral.")
+        profile["gender"] = g
+    if "age_group" in data:
+        a = str(data["age_group"] or "").strip().lower()
+        if a not in AGE_GROUPS:
+            raise ValueError("Age group must be one of: " + ", ".join(AGE_GROUPS) + ".")
+        profile["age_group"] = a
+    for flag in ("locked", "storyteller"):
+        if flag in data:
+            profile[flag] = bool(data[flag])
     stored[character_id] = profile
     os.makedirs(PROFILE_DIR, exist_ok=True)
     tmp = PROFILE_FILE + ".tmp"
@@ -80,3 +98,10 @@ def save_profile(character_id, data):
     return next(row for row in load_profiles() if row["id"] == character_id)
 
 
+
+
+def voice_route(profile):
+    """What the renderer needs for one character: voice, model and only the settings that were changed."""
+    from core import tts_eleven
+    return {"voice_id": profile["voice_id"], "model": profile["model"],
+            "settings": tts_eleven.voice_settings(profile.get("stability"), profile.get("style"), profile.get("speed"))}

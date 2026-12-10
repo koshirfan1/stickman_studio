@@ -441,6 +441,7 @@ def paint_background(W, H, theme):
 
 
 scn.register_location("bazaar", paint_bazaar, fallback=True)
+from core import locations  # noqa: E402,F401  (registers street, drawing_room, school, park)
 
 
 # ------------------------------------------------------------------ renderer

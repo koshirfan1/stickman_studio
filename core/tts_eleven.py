@@ -175,13 +175,35 @@ def resolve_model(cfg):
 
 
 # ------------------------------------------------------------------ speech
-def synth(cfg, voice_id, text, model=None):
+def voice_settings(stability=None, style=None, speed=None):
+    """Only the settings a person actually changed (defaults: stability .5, style 0, speed 1) are sent, so an
+    untouched character behaves, and is cached, exactly as before. Speed is limited to ElevenLabs' 0.7-1.2."""
+    out = {}
+    try:
+        if stability is not None and abs(float(stability) - 0.5) > 1e-6:
+            out["stability"] = round(max(0.0, min(1.0, float(stability))), 2)
+        if style is not None and abs(float(style)) > 1e-6:
+            out["style"] = round(max(0.0, min(1.0, float(style))), 2)
+        if speed is not None and abs(float(speed) - 1.0) > 1e-6:
+            out["speed"] = round(max(0.7, min(1.2, float(speed))), 2)
+    except (TypeError, ValueError):
+        return {}
+    return out
+
+
+def _settings_key(settings):
+    return json.dumps(settings, sort_keys=True) if settings else ""
+
+
+def synth(cfg, voice_id, text, model=None, settings=None):
     """Return mp3 bytes for `text`. One billed request per call (the next key is used if one is exhausted)."""
     voice_id = check_voice_id(voice_id)
     if not str(text or "").strip():
         raise ElevenError("Nothing to speak: the text is empty.")
     url = f"{BASE}/v1/text-to-speech/{voice_id}?output_format={OUTPUT_FORMAT}"
     body = {"text": text, "model_id": model or resolve_model(cfg)}
+    if settings:
+        body["voice_settings"] = dict(settings)
 
     def one(key, patient):
         for attempt in range(3):
@@ -214,11 +236,18 @@ def _prune_cache():
         pass
 
 
-def synth_cached(cfg, voice_id, text, model=None):
-    """Return (path_to_mp3, from_cache). The same text + voice + model is only ever billed once."""
+def _cache_name(model, voice_id, text, settings=None):
+    parts = [OUTPUT_FORMAT, model, voice_id, text]
+    if settings:                      # only when changed, so every older cached clip stays valid
+        parts.append(_settings_key(settings))
+    return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest() + ".mp3"
+
+
+def synth_cached(cfg, voice_id, text, model=None, settings=None):
+    """Return (path_to_mp3, from_cache). The same text + voice + model + settings is only ever billed once."""
     model = model or resolve_model(cfg)
     voice_id = check_voice_id(voice_id)
-    name = hashlib.sha256("\x1f".join([OUTPUT_FORMAT, model, voice_id, text]).encode("utf-8")).hexdigest() + ".mp3"
+    name = _cache_name(model, voice_id, text, settings)
     path = os.path.join(CACHE_DIR, name)
     if os.path.isfile(path) and os.path.getsize(path) > 0:
         try:
@@ -226,7 +255,7 @@ def synth_cached(cfg, voice_id, text, model=None):
         except OSError:
             pass
         return path, True
-    audio = synth(cfg, voice_id, text, model)
+    audio = synth(cfg, voice_id, text, model, settings)
     try:
         os.makedirs(CACHE_DIR, exist_ok=True)
         part = path + f".{os.getpid()}.part"
@@ -244,13 +273,15 @@ def synth_cached(cfg, voice_id, text, model=None):
 def cache_status(cfg, lines):
     """Return cache hit/new character counts for [(voice_id,text,model)] without making network requests."""
     new_chars = cached_chars = 0
-    for voice_id, text, model in lines:
+    for line in lines:
+        voice_id, text, model = line[:3]
+        settings = line[3] if len(line) > 3 else None
         try:
             model = model or resolve_model(cfg)
             voice_id = check_voice_id(voice_id)
         except ElevenError:
             continue
-        name = hashlib.sha256("\x1f".join([OUTPUT_FORMAT, model, voice_id, text]).encode("utf-8")).hexdigest() + ".mp3"
+        name = _cache_name(model, voice_id, text, settings)
         path = os.path.join(CACHE_DIR, name)
         if os.path.isfile(path) and os.path.getsize(path) > 0:
             cached_chars += len(text)
@@ -271,7 +302,13 @@ def _list_voices_one(key):
         for v in d.get("voices", []):
             vid = str(v.get("voice_id") or "")
             if ID_RE.fullmatch(vid):
-                out.append({"id": vid, "name": str(v.get("name") or vid), "category": str(v.get("category") or "")})
+                lab = v.get("labels") if isinstance(v.get("labels"), dict) else {}
+                out.append({"id": vid, "name": str(v.get("name") or vid), "category": str(v.get("category") or ""),
+                            "gender": str(lab.get("gender") or "").lower(), "age": str(lab.get("age") or "").lower(),
+                            "accent": str(lab.get("accent") or "").lower(),
+                            "use_case": str(lab.get("use_case") or lab.get("usecase") or "").lower(),
+                            "descriptive": str(lab.get("descriptive") or "").lower(),
+                            "description": str(v.get("description") or "")[:160]})
         token = d.get("next_page_token")
         if not d.get("has_more") or not token:
             break

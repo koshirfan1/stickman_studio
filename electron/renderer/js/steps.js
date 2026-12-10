@@ -477,12 +477,23 @@ ST.audio = function audio(root) {
   capSize.onchange = () => saveRenderSettings({ cap_scale: Number(capSize.value) });
   const speakers = [...new Set(S.p.script.lines.map((l) => l.speaker))];
   const characterPanel = h('div', { class: 'character-voices' });
+  const autoBtn = h('button', { class: 'btn quiet', type: 'button' }, 'Auto-assign voices (male / female / storyteller)');
+  autoBtn.onclick = () => busy(autoBtn, 'Choosing voices...', async () => {
+    const res = await call('/characters/auto-assign', 'POST', { speakers });
+    const routes = { ...(renderSettings().speaker_voices || {}) };
+    res.assignments.forEach((a) => { if (a.voice_id) routes[a.id] = { voice_id: a.voice_id, model: '' }; });
+    saveRenderSettings({ speaker_voices: routes });
+    toast(res.assignments.map((a) => `${castName(a.id)}: ${a.voice_name || 'kept'}`).join(' | '));
+    go('audio');
+  });
   const estimate = h('p', { class: 'muted small', role: 'status' }, '');
   const auditionText = 'Main is kahani mein apni awaaz sun raha hoon.';
   const updateEstimate = () => {
     const routes = renderSettings().speaker_voices || {};
     call(`/v2/projects/${S.pid}/voice-estimate`, 'POST', { voice: renderSettings().voice, speaker_voices: routes })
-      .then((v) => { estimate.textContent = `${v.total_characters} total characters; ${v.new_characters} not cached, ${v.cached_characters} reused from cache. Exact credits depend on the model.`; })
+      .then((v) => { const left = v.credits_left !== undefined ? `; ${v.credits_left} credits left on your keys${v.enough_credits ? '' : ' (NOT enough)'}` : '';
+        const open = (v.unassigned_speakers || []).length ? `; ${v.unassigned_speakers.length} character(s) will be cast automatically` : '';
+        estimate.textContent = `${v.total_characters} characters in total; about ${v.estimated_credits} credits needed (${v.cached_characters} reused from cache)${left}${open}. ${v.note}`; })
       .catch((e) => { estimate.textContent = e.message; });
   };
   call('/characters').then((p) => {
@@ -491,9 +502,24 @@ ST.audio = function audio(root) {
       characterPanel.replaceChildren(...speakers.map((sid) => {
         const profile = profiles[sid] || { name: castName(sid), locked: false, voice_id: '' };
         const route = (renderSettings().speaker_voices || {})[sid] || {};
-        const voiceOptions = [['', 'Use whole-video voice'], ...ev.voices.map((v) => [`${v.voice_id || v.id}`, v.name])];
+        const vlabel = (v) => `${v.name}${[v.gender, v.age && v.age.replace('_', ' '), v.use_case && v.use_case.replace(/_/g, ' ')].filter(Boolean).length ? ' - ' + [v.gender, v.age && v.age.replace('_', ' '), v.use_case && v.use_case.replace(/_/g, ' ')].filter(Boolean).join(', ') : ''}`;
+        const fits = (v) => !v.gender || profile.gender === 'neutral' || v.gender === profile.gender;
+        const voiceOptions = [['', 'Choose automatically'], ...ev.voices.filter(fits).map((v) => [`${v.voice_id || v.id}`, vlabel(v)])];
+        const voiceById = Object.fromEntries(ev.voices.map((v) => [v.voice_id || v.id, v]));
         const speakerVoice = select(voiceOptions, route.voice_id || profile.voice_id || '');
         const lock = h('input', { type: 'checkbox', checked: !!profile.locked });
+        const gender = select([['male', 'Male'], ['female', 'Female'], ['neutral', 'Not set']], profile.gender || 'neutral');
+        const teller = h('input', { type: 'checkbox', checked: !!profile.storyteller });
+        const mismatch = h('span', { class: 'error-text small' }, '');
+        const checkFit = () => {
+          const v = voiceById[speakerVoice.value];
+          mismatch.textContent = v && v.gender && gender.value !== 'neutral' && v.gender !== gender.value ? `This voice is ${v.gender}.` : '';
+        };
+        const saveTraits = () => call(`/characters/${sid}`, 'POST', { gender: gender.value, storyteller: teller.checked })
+          .then(() => { toast(`${castName(sid)} saved. Re-open this page to refresh the voice list.`); checkFit(); })
+          .catch((e) => toast(e.message, 'error'));
+        gender.onchange = saveTraits; teller.onchange = saveTraits;
+        setTimeout(checkFit, 0);
         const audition = h('button', { class: 'btn quiet', type: 'button' }, 'Audition');
         const save = h('button', { class: 'btn quiet', type: 'button' }, 'Save and lock');
         const auditionResult = h('div', {});
@@ -524,7 +550,8 @@ ST.audio = function audio(root) {
         });
         return h('div', { class: 'character-voice-row' },
           h('strong', {}, profile.name || castName(sid)),
-          speakerVoice,
+          gender, h('label', { class: 'check' }, teller, 'Storyteller'),
+          speakerVoice, mismatch,
           h('label', { class: 'check' }, lock, 'Locked'),
           h('div', { class: 'row gap center' }, audition, save),
           auditionResult);
@@ -541,7 +568,7 @@ ST.audio = function audio(root) {
       h('div', { class: 'row gap center' }, h('label', { class: 'check' }, caps, 'Show captions'), field('Size', capSize))),
     h('section', { class: 'cast-voices' }, h('h2', {}, 'Character voices'),
       h('p', { class: 'muted small' }, 'Assign ElevenLabs voices by speaker. Choosing a voice saves it automatically; Auto mode uses those assignments instead of Edge-TTS. Auditions use cached 30-50 character clips.'),
-      characterPanel, estimate)));
+      h('div', { class: 'row gap center' }, autoBtn), characterPanel, estimate)));
 };
 
 /* ---------------------------------------------------------------- 6. Preview and render */

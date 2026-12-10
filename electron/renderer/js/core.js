@@ -204,13 +204,7 @@ async function startRender(force = false) {
   const r = renderSettings();
   const size = (SIZES.find((x) => x.id === r.size) || SIZES[0]).size;
   let voice = r.voice;
-  if (voice === 'eleven:auto') {
-    const result = await call('/eleven/voices');
-    const picked = result.default_voice_id || (result.voices.find((v) => v.category === 'premade') || result.voices[0] || {}).id;
-    if (!picked) throw new Error('ElevenLabs returned no available voices. Choose a voice in Audio or check your ElevenLabs account.');
-    voice = `eleven:${picked}`;
-    saveRenderSettings({ voice, voice_manual: true });
-  }
+  // 'eleven:auto' is sent as it is: the server gives every character its own voice (male / female / storyteller).
   const body = { voice, size, fps: r.fps, look: r.look, captions: r.captions, cap_scale: r.cap_scale, music_vol: r.music_vol,
     speaker_voices: r.speaker_voices || {}, force };
   if (r.music) body.music = r.music;

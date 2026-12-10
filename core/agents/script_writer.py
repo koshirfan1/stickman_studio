@@ -17,10 +17,16 @@ def write(cfg, topic, minutes=1.0, language="English (UK)", style="Storytelling"
     words = int(float(minutes) * 150)
     n_lines = max(4, round(words / 22))
     profiles = load_profiles()
-    bible = "\n".join(
-        f"- {p['id']}: personality={p['personality'] or 'not set'}; speaking_style={p['speaking_style'] or 'not set'}"
-        for p in profiles if p["personality"] or p["speaking_style"]
-    )
+    def _entry(p):
+        who = {"male": "male (he/him)", "female": "female (she/her)"}.get(p["gender"], "")
+        bits = [f"gender={who}" if who else "", "storyteller: also tells the story between scenes" if p["storyteller"] else "",
+                f"personality={p['personality']}" if p["personality"] else "",
+                f"speaking_style={p['speaking_style']}" if p["speaking_style"] else ""]
+        return f"- {p['id']}: " + "; ".join(b for b in bits if b)
+    bible = "\n".join(_entry(p) for p in profiles
+                      if p["personality"] or p["speaking_style"] or p["storyteller"] or p["gender"] != "neutral")
+    if bible:
+        bible += "\nUse each character's gender in the words (male and female verb forms, address) and keep their way of speaking."
     if bible:
         bible = "\nApproved character Bible:\n" + bible + "\n"
     user = (f"Write a short video script.\nTopic / idea: {topic}\nTarget length: about {words} spoken words "

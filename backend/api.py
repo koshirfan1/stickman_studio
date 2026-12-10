@@ -16,7 +16,7 @@ from flask import Flask, request, jsonify
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT_DIR)
 
-from core import ai, tts_eleven
+from core import ai, tts_eleven, voice_casting
 from core.character_profiles import load_profiles, save_profile
 from core.engine import (
     WHISPER_MODELS,
@@ -325,6 +325,31 @@ def character_profiles():
 def character_profile(character_id):
     try:
         return jsonify({"character": save_profile(character_id, request.get_json() or {})}), 200
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+
+def auto_cast(speakers, overwrite=False, cfg=None):
+    """Give every listed character a voice that fits (male/female/storyteller), save it in the profile and return
+    the choices. Characters that are locked or already have a voice are kept unless overwrite is set."""
+    cfg = cfg or _eleven_cfg(load_cfg())
+    voices = tts_eleven.list_voices(cfg)
+    chosen = voice_casting.suggest(load_profiles(), voices, speakers=speakers, overwrite=overwrite)
+    for c in chosen:
+        if c["changed"] and c["voice_id"]:
+            save_profile(c["id"], {"voice_id": c["voice_id"]})
+    return chosen
+
+
+@app.route("/characters/auto-assign", methods=["POST"])
+def characters_auto_assign():
+    data = request.get_json() or {}
+    speakers = data.get("speakers")
+    if speakers is not None and not (isinstance(speakers, list) and all(isinstance(x, str) for x in speakers)):
+        return jsonify({"error": "speakers must be a list of character ids."}), 400
+    try:
+        chosen = auto_cast(speakers, bool(data.get("overwrite")))
+        return jsonify({"assignments": chosen, "characters": load_profiles()}), 200
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 

@@ -46,7 +46,7 @@ class StudioApi(unittest.TestCase):
         ])
         drawn = {l["id"]: l["drawn"] for l in v["locations"]}
         self.assertTrue(drawn["bazaar"])
-        self.assertFalse(drawn["school"])
+        self.assertFalse(drawn["hospital"])
         self.assertIn("rain", v["weathers"])
 
     def test_create_with_own_script_splits_lines_and_speakers(self):
@@ -201,12 +201,12 @@ class StudioApi(unittest.TestCase):
     def test_project_assets_say_what_can_be_drawn(self):
         p = self.planned()
         edited = p["shots"]["shots"]
-        edited[0].update(location="school", props=["prop.tree"])
+        edited[0].update(location="hospital", props=["prop.tree"])
         self.c.put(f"/v2/projects/{p['id']}/shots", json={"shots": edited})
         a = self.c.get(f"/v2/projects/{p['id']}/assets").get_json()
         by = {(x["kind"], x["id"]): x for x in a["assets"]}
         self.assertTrue(by[("character", "chacha")]["drawn"])
-        self.assertFalse(by[("location", "school")]["drawn"])
+        self.assertFalse(by[("location", "hospital")]["drawn"])
         self.assertFalse(by[("prop", "prop.tree")]["drawn"])
         self.assertGreaterEqual(a["planned"], 2)
 
@@ -243,27 +243,31 @@ class StudioApi(unittest.TestCase):
                     {"voice": "eleven:abc123"}):
             self.assertEqual(self.c.post(url, json=bad).status_code, 400, bad)
 
-    def test_auto_voice_assignments_force_elevenlabs_instead_of_edge_voice(self):
+    def _render_kwargs(self, body):
         p = self.planned()
         api.save_cfg({"eleven_api_key": "sk_test_auto_voice"})
         with patch.object(studio.pipeline, "render",
                           return_value={"status": "done", "output": os.path.join(tempfile.gettempdir(), "x.mp4"),
                                         "message": "done"}) as render:
-            r = self.c.post(
-                f"/v2/projects/{p['id']}/render",
-                json={"voice": "ur-PK-AsadNeural",
-                      "speaker_voices": {
-                          "chacha": {"voice_id": "VoiceA12345", "model": "eleven_v3"},
-                          "gulu": {"voice_id": "VoiceB12345", "model": "eleven_v3"},
-                      }},
-            )
+            r = self.c.post(f"/v2/projects/{p['id']}/render", json=body)
             self.assertEqual(r.status_code, 200, r.get_json())
-            job = r.get_json()["job_id"]
-            self.wait(job)
-        kwargs = render.call_args.kwargs
-        self.assertTrue(kwargs["voice"].startswith("eleven:"))
-        self.assertEqual(set(kwargs["tts_cfg"]["speaker_voices"]), {"chacha", "gulu"})
-        self.assertEqual(kwargs["tts_cfg"]["speaker_voices"]["gulu"]["voice_id"], "VoiceB12345")
+            self.wait(r.get_json()["job_id"])
+        return render.call_args.kwargs
+
+    def test_a_chosen_edge_voice_is_never_switched_to_elevenlabs(self):
+        """Saved character voices must not silently spend ElevenLabs credits when the person chose another voice."""
+        kwargs = self._render_kwargs({"voice": "ur-PK-AsadNeural", "speaker_voices": {
+            "chacha": {"voice_id": "VoiceA12345", "model": "eleven_v3"}}})
+        self.assertEqual(kwargs["voice"], "ur-PK-AsadNeural")
+        self.assertNotIn("tts_cfg", kwargs)
+
+    def test_elevenlabs_voice_uses_each_characters_own_voice(self):
+        kwargs = self._render_kwargs({"voice": "eleven:VoiceZ12345", "speaker_voices": {
+            "chacha": {"voice_id": "VoiceA12345", "model": "eleven_v3"},
+            "gulu": {"voice_id": "VoiceB12345", "model": "eleven_v3"}}})
+        routes = kwargs["tts_cfg"]["speaker_voices"]
+        self.assertEqual(routes["gulu"]["voice_id"], "VoiceB12345")
+        self.assertEqual(routes["chacha"]["voice_id"], "VoiceA12345")
 
     def test_render_needs_a_plan(self):
         p = self.make()
@@ -276,15 +280,15 @@ class StudioApi(unittest.TestCase):
         from core import scene as scene_mod, storybook  # noqa: F401
         locs = lambda: {l["id"]: l["drawn"] for l in self.c.get("/v2/vocab").get_json()["locations"]}
         self.assertEqual({k for k, v in locs().items() if v}, set(scene_mod.painted_locations()))
-        self.assertFalse(locs()["school"])
-        try:   # a painter registered for 'school' shows up as drawn, in vocab and in the library, with no UI change
-            scene_mod.register_location("school", lambda W, H, look: (Image.new("RGB", (W, H), (200, 30, 30)), None))
-            self.assertTrue(locs()["school"])
+        self.assertFalse(locs()["hospital"])
+        try:   # a painter registered for 'hospital' shows up as drawn, in vocab and in the library, with no UI change
+            scene_mod.register_location("hospital", lambda W, H, look: (Image.new("RGB", (W, H), (200, 30, 30)), None))
+            self.assertTrue(locs()["hospital"])
             lib = {a["id"]: a["drawn"] for a in self.c.get("/v2/assets?kind=location").get_json()["assets"]}
-            self.assertTrue(lib["school"])
+            self.assertTrue(lib["hospital"])
         finally:
-            scene_mod._PAINTERS.pop("school", None)
-        self.assertFalse(locs()["school"])
+            scene_mod._PAINTERS.pop("hospital", None)
+        self.assertFalse(locs()["hospital"])
 
     def test_shot_picture_shows_the_shots_own_location(self):
         import base64, io
@@ -299,13 +303,13 @@ class StudioApi(unittest.TestCase):
             r = self.c.post(f"/v2/projects/{p['id']}/preview", json={"shot": sid, "location": loc, "captions": False}).get_json()
             return np.asarray(Image.open(io.BytesIO(base64.b64decode(r["image"].split(",", 1)[1]))).convert("RGB")).astype(int)
 
-        before = picture("school")
+        before = picture("hospital")
         try:
-            scene_mod.register_location("school", lambda W, H, look: (Image.new("RGB", (W, H), (200, 30, 30)), None))
-            after = picture("school")
+            scene_mod.register_location("hospital", lambda W, H, look: (Image.new("RGB", (W, H), (200, 30, 30)), None))
+            after = picture("hospital")
         finally:
-            scene_mod._PAINTERS.pop("school", None)
-        self.assertGreater(abs(after - before).mean(), 10)            # the red 'school' really is what is drawn
+            scene_mod._PAINTERS.pop("hospital", None)
+        self.assertGreater(abs(after - before).mean(), 10)            # the red 'hospital' really is what is drawn
         self.assertGreater((after[..., 0] - after[..., 2]).mean(), (before[..., 0] - before[..., 2]).mean() + 20)
 
     def test_a_render_is_remembered_in_the_project_format(self):
