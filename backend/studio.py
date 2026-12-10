@@ -28,12 +28,9 @@ _THUMBS = {}
 THUMB_SIZE = (189, 336)       # drawn at 1.5x so the strip stays sharp on high-density screens
 
 def _drawn():
-    """What the renderer can really draw right now. Everything else is 'planned': the plan can name it, the video cannot
-    show it yet. Asked of the renderer (its registered location painters), never hard-coded, so a new painter shows up
-    in the UI by itself."""
-    from core import scene as scene_mod
-    from core import storybook  # noqa: F401  (importing it registers the painters)
-    return {"cast": set(vocab.CAST), "location": set(scene_mod.painted_locations()), "prop": prop_art.drawn_ids(vocab.PROPS)}
+    """What the renderer can really draw right now (see core.assets.drawn)."""
+    from core.assets import drawn as drawn_mod
+    return drawn_mod.drawn()
 
 
 RENDER_LOOKS = ("storybook", "stickman")

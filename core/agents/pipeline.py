@@ -49,7 +49,21 @@ def _inputs(project_dir, step):
     shots = read(project_dir, "shots.json")
     if shots is None:
         raise RuntimeError("No shots.json yet: run the 'shots' step first.")
+    if step == "review":      # the review also depends on what the renderer can draw: a newly drawn prop must re-run it
+        return brief, _hash(script["lines"], shots["shots"], _drawn_state(shots))
     return brief, _hash(script["lines"], shots["shots"])
+
+
+def _drawn_state(shots):
+    """Which of the places and props this plan uses can be drawn right now (part of the review's cache key)."""
+    try:
+        from core.assets import drawn as drawn_mod
+        d = drawn_mod.drawn()
+    except Exception:
+        return ""
+    used_l = {s["location"] for s in shots["shots"]}
+    used_p = {p for s in shots["shots"] for p in s.get("props") or []}
+    return sorted(used_l & d["location"]), sorted(used_p & d["prop"])
 
 
 def _outputs_exist(project_dir, step):
