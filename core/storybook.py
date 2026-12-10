@@ -447,6 +447,9 @@ from core import locations  # noqa: E402,F401  (registers street, drawing_room, 
 # ------------------------------------------------------------------ renderer
 SLOTS = [(.30, .88, 1.0), (.64, .73, .56), (.86, .71, .50)]   # x, feet y, scale of each character
 FRONT = {1: (.66, .84, .82), 2: (.77, .86, .84)}              # where a back character steps forward to talk
+SELECTED_POSITIONS = ((.50, .87, .82), (.25, .75, .52), (.78, .75, .52))   # x, feet y, scale: speaker in front, two more behind
+CAPTION_Y = (.31, .80)                      # where the first caption line sits: (tall video, wide video), as a fraction of the height
+CAPTION_STEP, CAPTION_SIDE = 75, 160        # distance between caption lines and the empty margin of the caption, in design pixels
 PROP_SLOTS = [(.76, .64), (.55, .62), (.89, .615), (.37, .60)]    # x, feet y of the 1st..4th prop of a shot: the back row, behind the cast (the right side is the least crowded)
 SHADOW_ALPHA = {"day": .32, "rain": .14, "night": .20}
 
@@ -601,9 +604,8 @@ class StorybookRenderer(Renderer):
         selected = [speaker_id] + [cid for cid in selected if cid != speaker_id]
         selected = selected[:3]
         W, H = self.W, self.H
-        positions = ((.50, .87, .82), (.25, .75, .52), (.78, .75, .52))
         items = []
-        for cid, (x, y, scale) in zip(selected, positions):
+        for cid, (x, y, scale) in zip(selected, SELECTED_POSITIONS):
             ps = (H / 1920.0) * 1.35 * scale
             if cid in ("chacha", "gulu", "khala"):
                 index = {"chacha": 0, "gulu": 1, "khala": 2}[cid]
@@ -644,9 +646,9 @@ class StorybookRenderer(Renderer):
         if self.sub:
             d.text((W // 2, int(H * .12) + r(100)), self.sub, font=self.Fs, fill=(255, 230, 120), anchor="mm", stroke_width=r(4), stroke_fill=(60, 36, 24))
         if self.captions and text:
-            y = int(H * (.31 if self.vertical else .80))
-            for ln in self.wrap(d, text, self.Fc, W - r(160)):
-                d.text((W // 2, y), ln, font=self.Fc, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(40, 24, 16)); y += r(75)
+            y = int(H * CAPTION_Y[0 if self.vertical else 1])
+            for ln in self.wrap(d, text, self.Fc, W - r(CAPTION_SIDE)):
+                d.text((W // 2, y), ln, font=self.Fc, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(40, 24, 16)); y += r(CAPTION_STEP)
         return img
 
     def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None):
