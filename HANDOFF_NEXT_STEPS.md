@@ -67,7 +67,7 @@
   and optional `fix`; the review cache key includes which used places/props are drawable.
 - AssetPlanner (`core/agents/asset_planner.py`): library -> similar -> build. Routes: `GET /v2/projects/<id>/asset-plan`,
   `POST .../asset-plan/wanted`, `POST .../asset-plan/apply` (only choices the plan offered). Saved in `assets.json`.
-  Not done: UI buttons for these routes; Builder for places/characters/outfits; VoiceCaster as an agent.
+  Not done: Builder for places/characters/outfits.
 
 - Builder (`core/assets/ai_props.py`): `save_prop(..., on_duplicate="reuse")` never creates a second prop for a name
   (the app and the CLI use it); `remove_prop` + `DELETE /v2/assets/<id>` move AI props to `props/_removed/`;
@@ -80,3 +80,25 @@
   settings. Render/estimate accept `delivery: "off"|"light"|"full"` (default off; opt-in because every line is billed and
   cached with its own settings). `/eleven/audition` accepts `emotion` (+`speaker`) to hear one line first.
   UNVERIFIED against the live service: how Eleven v3 reacts to stability/style/speed. Audition before trusting it.
+
+## Update: Reviewer v3, layout checks (restored)
+- The VoiceCaster commit (d5cbd1f) was made from a copy that was older than the layout commit (49a7c81) and silently reverted
+  `reviewer.py`, `storybook.py` and the two review lines of `pipeline.py`, so `tests/test_layout.py` failed (12 tests). Restored here;
+  the VoiceCaster changes (`engine.py`, `line_settings` in the render hash) were left alone. Lesson: pull before you commit.
+- `core/layout.py` gives the boxes of a shot (characters = the pixels really drawn, caption as the renderer wraps it, props as
+  `layer_props` places them) from the renderer's own constants (`SELECTED_POSITIONS`, `CAPTION_*`, `PROP_SLOTS` in
+  `core/storybook.py`). `tests/test_layout.py` compares these boxes with real frames.
+- `reviewer.review(script, shots, drawn, size=(w, h))` adds `caption_covers_face`, `caption_off_screen`, `characters_overlap`,
+  `character_off_screen`, `prop_hidden` and `stuck_place`. Without `size` only the old checks run. The pipeline passes the brief's size
+  and the size is part of the review's cache key. A layout error never stops a review.
+
+## Update: AssetPlanner variants and the Assets step panel
+- A wanted name that is a colour plus a prop the library has with a drawing ("neela chair", "blue bench", "chair neela") is offered as
+  a **variant**: `asset_planner.variant_for / make_variant / variant_names`. The body colour of the drawing (largest paintable area,
+  neutrals such as metal/black/white ignored) is replaced with the palette colour; no AI. Applying it saves a new library prop
+  (`prop.blue_chair`, names in English, Roman Urdu and Urdu), a drawing, and adds it to the shots. Order of offers: variant, similar, build.
+  The colour comes from the plan, never from the request body. Colour words: `asset_planner.COLOURS`.
+- Assets step ("In this video") has a "Needs a decision" panel: every plan entry that is not ready (and every wanted name) with one
+  button per offered choice, a "Need something that is not in the plan?" form, and the picture of the last result. Choices that need an
+  AI are disabled with the reason when no key is saved. Applying a choice reloads the project so the other steps see the changed shots.
+- Not done: variants other than colour (size, pattern), variants of props without a drawing, Builder for places/characters/outfits.

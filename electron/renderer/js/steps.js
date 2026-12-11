@@ -430,15 +430,71 @@ ST.assets = function assets(root) {
           h('ul', {}, rows.map((r) => h('li', {}, h('span', {}, r.label), h('span', { class: 'muted small' }, plural(r.shots, 'shot')), badge(r.drawn))))) : null;
       }).filter(Boolean));
   };
+  /* ---- what the plan still needs (AssetPlanner): it offers choices, one click applies one of them */
+  let plan = null;
+  let last = null;                                // the result of the last choice: {note, image}
+  const planBox = h('div', { class: 'plan-box' });
+  const STATUS = { needs_art: 'No drawing yet', unpainted: 'Not painted yet', missing: 'Not in the library' };
+  const shotChoices = () => (S.p.shots.shots || []).map((sh, i) => {
+    const ln = ((S.p.script && S.p.script.lines) || []).find((l) => l.id === sh.line_ids[0]);
+    return [sh.id, `Shot ${i + 1}${ln ? `: ${ln.text.slice(0, 34)}` : ''}`];
+  });
+  const wishName = h('input', { class: 'input', maxlength: '40', placeholder: 'neela chair, chai ka thela...', 'aria-label': 'Something you need' });
+  const wishShot = select(shotChoices(), S.p.shots.shots.length ? S.p.shots.shots[0].id : '', { 'aria-label': 'In which shot' });
+  const wishGo = h('button', { class: 'btn quiet', type: 'button' }, 'Add to the plan');
+  wishGo.onclick = () => busy(wishGo, 'Adding...', async () => {
+    if (!wishName.value.trim()) { toast('Say what you need, for example: neela chair.', 'error'); return; }
+    plan = await call(`/v2/projects/${S.pid}/asset-plan/wanted`, 'POST', { name: wishName.value, shots: wishShot.value ? [wishShot.value] : [] });
+    wishName.value = '';
+    paintPlan();
+  });
+  const applyChoice = (entry, o, btn) => busy(btn, 'Working...', async () => {
+    const body = { asset: entry.id, action: o.action };
+    if (o.to) body.to = o.to;
+    if (o.id) body.id = o.id;
+    if (o.base) body.base = o.base;
+    const r = await call(`/v2/projects/${S.pid}/asset-plan/apply`, 'POST', body);
+    plan = r.plan;
+    last = { note: r.applied, image: r.image };
+    const fresh = await call(`/v2/projects/${S.pid}`);            // a choice can change the shots: every step must see that
+    S.thumbs = {}; S.thumbsKey = '';
+    setProject(fresh);
+    await repaint();
+    paintPlan();
+    toast(r.applied);
+  });
+  const paintPlan = () => {
+    const todo = plan ? plan.assets.filter((e) => e.status !== 'ready' || e.wanted) : [];
+    planBox.replaceChildren(
+      last ? h('div', { class: 'plan-done' }, last.image ? h('img', { class: 'draw-img tiny', src: last.image, alt: '' }) : null, h('p', { class: 'small' }, last.note)) : null,
+      todo.length ? h('h3', {}, 'Needs a decision') : h('p', { class: 'muted small' }, 'Nothing in this video needs a decision.'),
+      ...todo.map((e) => h('div', { class: 'plan-item' },
+        h('div', { class: 'asset-top' }, h('strong', {}, titleCase(e.label)), h('span', { class: `status ${e.status === 'ready' ? 'ready' : 'planned'}` }, e.status === 'ready' ? 'In the library' : STATUS[e.status] || e.status)),
+        h('p', { class: 'muted small' }, `${titleCase(e.kind)}${e.shots && e.shots.length ? `, ${plural(e.shots.length, 'shot')}` : ''}`),
+        e.note ? h('p', { class: 'small' }, e.note) : null,
+        h('div', { class: 'plan-options' }, e.options.map((o) => {
+          const off = o.needs_ai && !o.available;
+          const b = h('button', { class: 'btn quiet', type: 'button', ...(off ? { disabled: true, title: 'Add a Gemini key in Settings first' } : {}) }, o.label);
+          b.onclick = () => applyChoice(e, o, b);
+          return b;
+        })))),
+      h('div', { class: 'plan-wish' }, h('p', { class: 'small' }, 'Need something that is not in the plan? Say it in any spelling. The library is checked first, then a recolour of a prop it has, then a similar one, and an AI draws a new one last.'),
+        h('div', { class: 'row gap center' }, wishName, wishShot, wishGo)));
+  };
+  const reloadPlan = async () => {
+    try { plan = await call(`/v2/projects/${S.pid}/asset-plan`); } catch (e) { plan = null; }
+    paintPlan();
+  };
   root.append(h('div', { class: 'page wide' },
     pageHead('Assets', 'The places, characters and props your scenes use, and what the library holds.'),
     h('div', { class: 'two-col' },
-      h('section', {}, h('h2', {}, 'In this video'), used),
+      h('section', {}, h('h2', {}, 'In this video'), planBox, used),
       h('section', {}, h('h2', {}, 'Library'), h('div', { class: 'search' }, icon('search'), q), kindBar, results,
         h('div', { class: 'builder-note' }, h('button', { class: 'btn quiet', type: 'button', onclick: () => drawPropDialog(null, repaint) }, h('span', { class: 'btn-ico' }, icon('spark')), 'Draw a new asset with AI'),
           h('span', { class: 'muted small' }, 'Draws a prop (a chair, a stall, a kite...) and keeps it for every video.'))))));
   paintKinds();
   search();
+  reloadPlan();
   if (S.projAssets) paintUsed(); else refreshAssets().then(paintUsed);
 };
 

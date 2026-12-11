@@ -4,15 +4,17 @@ Library first, AI last (plan section 6):
   1. the library has it and it can be drawn            -> ready
   2. the library has it but there is no drawing yet     -> needs_art   (offer: draw it)
   3. a place without a painting                         -> unpainted   (offer: the closest painted place)
-  4. a wanted name the library does not know            -> missing     (offer: similar assets, then: build a new one)
+  4. a wanted name the library does not know            -> missing     (offer, in this order: a recoloured variant of a prop
+                                                          it already has ("blue bench"), similar assets, a new one built by AI)
 Nothing here calls an AI and nothing changes a project by itself: this module only *plans* and offers choices. The
 person (or the UI on their behalf) applies a choice; building a new prop is done by the caller with the Builder.
 """
 import difflib
+import math
 import re
 
 from core.agents import vocab
-from core.assets import matching
+from core.assets import matching, prop_art
 from core.assets.registry import default_registry
 
 SCHEMA_VERSION = 1
@@ -44,6 +46,99 @@ def similar(name, drawn=None, kind="prop", limit=MAX_SIMILAR):
     rows = [r for r in rows if r["score"] >= SIMILAR_CUTOFF]
     rows.sort(key=lambda r: (-r["score"], r["id"]))
     return rows[:limit]
+
+
+# ---------------------------------------------------------------- variants: "neela bench" = the bench in another colour
+# colour -> the words that mean it (English, Roman Urdu, Urdu). The key is a name from the prop palette (core/assets/ai_props.py).
+COLOURS = {
+    "red": {"red", "laal", "lal", "لال", "سرخ"}, "blue": {"blue", "neela", "nila", "نیلا"},
+    "green": {"green", "hara", "hari", "ہرا", "ہری", "سبز"}, "yellow": {"yellow", "peela", "pila", "پیلا"},
+    "orange": {"orange", "narangi", "نارنجی"}, "purple": {"purple", "jamni", "جامنی", "بینگنی"},
+    "pink": {"pink", "gulabi", "گلابی"}, "white": {"white", "safaid", "safed", "سفید"},
+    "black": {"black", "kala", "kaala", "کالا"}, "brown": {"brown", "bhura", "بھورا"},
+    "grey": {"grey", "gray", "سرمئی"}, "gold": {"gold", "golden", "sunehri", "سنہری"},
+}
+_COLOUR_OF = {w: key for key, words in COLOURS.items() for w in words}
+NEUTRAL = {"white", "cream", "black", "dark", "metal", "grey", "skin", "sand", "sky"}   # never the "body" colour of a prop
+MAX_VARIANT_NAMES = 8
+
+
+def split_colour(name):
+    """('blue', 'bench') for 'blue bench' / 'neela bench' / 'bench neela'; (None, name) when there is not exactly one colour word."""
+    words = matching.norm(name).split(" ")
+    keys = {_COLOUR_OF[w] for w in words if w in _COLOUR_OF}
+    if len(keys) != 1:
+        return None, matching.norm(name)
+    return next(iter(keys)), " ".join(w for w in words if w not in _COLOUR_OF)
+
+
+def _shape_area(s):
+    t = s.get("t")
+    if t == "rect":
+        return s["w"] * s["h"]
+    if t == "ellipse":
+        return math.pi * s["rx"] * s["ry"]
+    pts = s.get("pts") or []
+    if t == "poly":
+        return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
+    if t == "line":
+        return sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) * s.get("w", 1)
+    return 0.0
+
+
+def main_colour(shapes):
+    """The colour that covers most of the prop (its 'body'), ignoring neutrals such as metal, white or black."""
+    total = {}
+    for s in shapes:
+        total[s["c"]] = total.get(s["c"], 0.0) + _shape_area(s)
+    paintable = {c: a for c, a in total.items() if c not in NEUTRAL}
+    pool = paintable or total
+    return max(sorted(pool), key=lambda c: pool[c]) if pool else None
+
+
+def recolor(shapes, colour):
+    """A copy of the shapes with the body colour replaced; everything else (outline, legs, metal parts) stays."""
+    main = main_colour(shapes)
+    return [dict(s, c=colour) if s["c"] == main else dict(s) for s in shapes]
+
+
+def variant_for(name, drawn_props=None):
+    """{"base": prop id, "color": palette colour} when `name` is a colour plus a prop the library has with a drawing."""
+    colour, rest = split_colour(name)
+    if not colour or not rest:
+        return None
+    base = vocab.resolve("prop", rest)
+    art = prop_art.load(base) if base else None
+    if not art or (drawn_props is not None and base not in drawn_props) or main_colour(art["shapes"]) == colour:
+        return None
+    return {"base": base, "color": colour}
+
+
+def make_variant(base_id, colour):
+    """The spec of `base_id` in another colour, checked like any drawing. Raises ValueError with a plain reason."""
+    from core.assets import ai_props
+    art = prop_art.load(base_id)
+    if not art:
+        raise ValueError(f"The {label(base_id)} has no drawing to recolour yet. Draw it first.")
+    if colour not in COLOURS:
+        raise ValueError(f"'{colour}' is not a colour I know.")
+    if main_colour(art["shapes"]) == colour:
+        raise ValueError(f"The {label(base_id)} is already {colour}.")
+    shapes = recolor(art["shapes"], colour)
+    problems = ai_props.validate_shapes(shapes) or ai_props.quality_problems(shapes)
+    if problems:
+        raise ValueError(f"The {colour} {label(base_id)} would not look right: {'; '.join(problems)}")
+    tags = list((default_registry().get(base_id, "prop") or {}).get("tags") or [])
+    return {"name": f"{colour} {label(base_id)}", "tags": list(dict.fromkeys(tags + ["variant"]))[:6],
+            "size": art.get("size") or "medium", "shapes": shapes, "base": base_id}
+
+
+def variant_names(typed, base_id, colour):
+    """Every way to say it (English, Roman Urdu, Urdu) so scripts in any spelling find the new prop. Names the library
+    already answers to are left out: two props must never share a name."""
+    base_names = [n for n in vocab.PROPS.get(base_id, [])[:3]] or [label(base_id)]
+    names = [matching.norm(typed)] + [matching.norm(f"{c} {b}") for c in sorted(COLOURS[colour]) for b in base_names]
+    return [n for n in dict.fromkeys(names) if n and not vocab.resolve("prop", n)][:MAX_VARIANT_NAMES]
 
 
 def nearest_painted(location, painted):
@@ -96,11 +191,16 @@ def plan(shots_doc, wanted=None, drawn=None, can_build=False):
                 e["options"].append({"action": "draw", "id": pid, "label": "Draw it", "needs_ai": True, "available": can_build})
         else:                                                           # steps 2 and 3: something similar, else build
             e.update(status="missing", how="none")
+            var = variant_for(name, drawn["prop"])                     # step 2: the same prop in another colour
+            if var:
+                e.update(how="variant")
+                e["options"].append({"action": "variant", "base": var["base"], "color": var["color"], "needs_ai": False, "available": True,
+                                     "label": f"Make a {var['color']} {label(var['base'])} (the {label(var['base'])} in {var['color']})"})
             near = similar(name, drawn["prop"])
             for s in near:
                 e["options"].append({"action": "use_similar", "id": s["id"], "label": f"Use {s['label']}", "drawn": s["drawn"]})
             e["options"].append({"action": "build", "name": name, "label": f"Build a new '{name}'", "needs_ai": True, "available": can_build})
-            if not near:
+            if not near and not var:
                 e["note"] = "Nothing in the library is like this."
         entries.append(e)
     todo = [e for e in entries if e["status"] != "ready"]

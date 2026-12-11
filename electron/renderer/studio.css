@@ -227,6 +227,18 @@ input[type='range'] { accent-color: var(--teal); width: 220px; }
 .asset { background: var(--white); border: 1px solid var(--rule); border-radius: var(--r-m); padding: 12px 14px; }
 .asset-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .asset-names { margin: 4px 0; color: var(--ink-2); font-size: 0.88rem; }
+.plan-box { display: grid; gap: 10px; margin-bottom: 18px; }
+.plan-box h3 { margin: 4px 0 0; font-size: 0.95rem; }
+.plan-item { background: var(--white); border: 1px solid var(--rule); border-radius: var(--r-m); padding: 12px 14px; display: grid; gap: 6px; }
+.plan-item p { margin: 0; }
+.plan-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.plan-options .btn { padding: 5px 11px; font-size: 0.85rem; text-align: left; }
+.plan-done { display: flex; align-items: center; gap: 12px; background: var(--white); border: 1px solid var(--rule); border-radius: var(--r-m); padding: 10px 14px; }
+.plan-done p { margin: 0; }
+.draw-img.tiny { max-height: 72px; }
+.plan-wish { display: grid; gap: 8px; padding-top: 4px; }
+.plan-wish p { margin: 0; color: var(--ink-2); }
+.plan-wish .input { flex: 1 1 150px; min-width: 0; }
 .asset-draw { margin-top: 8px; padding: 5px 11px; font-size: 0.85rem; }
 .draw-result { margin-top: 14px; display: grid; gap: 8px; justify-items: center; text-align: center; }
 .draw-result .small { justify-self: stretch; text-align: left; }

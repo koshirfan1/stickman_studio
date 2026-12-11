@@ -50,7 +50,7 @@ def _inputs(project_dir, step):
     if shots is None:
         raise RuntimeError("No shots.json yet: run the 'shots' step first.")
     if step == "review":      # the review also depends on what the renderer can draw: a newly drawn prop must re-run it
-        return brief, _hash(script["lines"], shots["shots"], _drawn_state(shots))
+        return brief, _hash(script["lines"], shots["shots"], _drawn_state(shots), brief.get("size"))
     return brief, _hash(script["lines"], shots["shots"])
 
 
@@ -95,7 +95,7 @@ def run_step(project_dir, step, cfg=None, force=False, ask_fn=None):
         _write(project_dir, "analysis.json", dict(out["analysis"], source=source))
         _write(project_dir, "shots.json", dict(out["shots"], source=source))
     else:
-        rep = reviewer.review(read(project_dir, "script.json"), read(project_dir, "shots.json"))
+        rep = reviewer.review(read(project_dir, "script.json"), read(project_dir, "shots.json"), size=brief.get("size"))
         _write(project_dir, "review.json", dict(rep, schema_version=SCHEMA_VERSION))
         source = "rules"
         warnings = [f"{i['where']}: {i['message']}" for i in rep["issues"]]

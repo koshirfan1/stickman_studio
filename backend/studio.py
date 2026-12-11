@@ -522,7 +522,8 @@ def asset_plan_apply(pid):
         return jsonify({"error": "That asset is not in this project's plan."}), 404
     action = data.get("action")
     offered = next((o for o in entry["options"] if o["action"] == action and (
-        action in ("draw", "build") or (action == "use_location" and o.get("to") == data.get("to"))
+        action in ("draw", "build") or (action == "variant" and o.get("base") == data.get("base"))
+        or (action == "use_location" and o.get("to") == data.get("to"))
         or (action == "use_similar" and o.get("id") == data.get("id")))), None)
     if offered is None:
         return jsonify({"error": "That choice is not one the plan offered."}), 400
@@ -536,6 +537,24 @@ def asset_plan_apply(pid):
         pipeline.save_shots(d, new)
         pipeline.drop_wanted(d, entry["label"])
         note = f"{asset_planner.label(offered['id'])} added to {len(added)} shot(s)." + (f" Full shots skipped: {', '.join(full)}." if full else "")
+    elif action == "variant":                               # no AI: the same prop in another colour
+        from core.assets import ai_props
+        try:
+            spec = asset_planner.make_variant(offered["base"], offered["color"])
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 422
+        try:
+            pid_new = ai_props.save_prop(LIBRARY_ROOT, spec, names=asset_planner.variant_names(entry["label"], offered["base"], offered["color"]))
+        except OSError:
+            return jsonify({"error": "The new prop could not be saved in the library folder (is it read-only?)."}), 500
+        vocab.refresh_props()
+        prop_art.save(pid_new, spec)
+        new, added, full = asset_planner.attach_prop(shots, pid_new, entry["shots"])
+        pipeline.save_shots(d, new)
+        pipeline.drop_wanted(d, entry["label"])
+        note = (f"New prop '{_label(pid_new)}' made from {asset_planner.label(offered['base'])} and added to {len(added)} shot(s)."
+                + (f" Full shots skipped: {', '.join(full)}." if full else ""))
+        return jsonify({"applied": note, "image": _png(ai_props.render_prop(spec, 320)), "plan": pipeline.asset_plan(d, can_build=_can_build())})
     else:                                                   # draw (a library prop without a drawing) or build (a new prop)
         prop = offered.get("id") or entry["id"]
         body = {"name": entry["label"] if action == "build" else asset_planner.label(prop), "context": str(data.get("context") or "")[:120]}
