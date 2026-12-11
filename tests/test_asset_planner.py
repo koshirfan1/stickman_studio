@@ -83,6 +83,11 @@ class Applying(unittest.TestCase):
 
 class Routes(unittest.TestCase):
     def setUp(self):
+        from core import scene as scene_mod, storybook  # noqa: F401
+        patcher = patch.dict(scene_mod._PAINTERS)        # every place is painted now: 'masjid' is unpainted in these tests only
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        scene_mod._PAINTERS.pop("masjid", None)
         self.tmp = tempfile.TemporaryDirectory()
         os.environ["STICKMAN_PROJECTS"] = os.path.join(self.tmp.name, "projects")
         self._cfg = api.CFG_FILE

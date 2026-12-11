@@ -107,3 +107,8 @@
 - Painted in `core/locations.py`; 9 of 13 locations are now painted. Still falling back to the bazaar: field, masjid, office, police_station.
 - Tests that need an UNPAINTED place now use `masjid` (they used `hospital` before). When masjid is painted, pick another.
 - Removed the two NUL-filled props `prop.wardrobe.json` / `prop.washing_machine.json` (their `_2` twins cover them).
+
+## Update: all 13 locations painted (field, masjid, office, police_station added)
+- Tests that need an UNPAINTED place (`test_studio_api`, `test_asset_planner` Routes, `test_render_layers`) now take the
+  `masjid` painter away for the duration of the test with `patch.dict(scn._PAINTERS)`; the real painter is restored after.
+- Plan mentions a classroom and a chai dhaba: no manifests for them yet (new library entries + painters needed).

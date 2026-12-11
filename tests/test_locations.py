@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core import scene as scn, storybook
 from core.assets.manifest import TIMES, WEATHERS
 
-NEW = ("street", "drawing_room", "school", "park", "road", "home", "kitchen", "hospital")
+NEW = ("street", "drawing_room", "school", "park", "road", "home", "kitchen", "hospital", "field", "masjid", "office", "police_station")
 
 
 class Painted(unittest.TestCase):

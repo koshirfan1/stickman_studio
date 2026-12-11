@@ -638,8 +638,8 @@ def paint_kitchen(W, H, look):
     def lights(img, look):
         if look.time != "night":
             return img
-        img = _glow(img, X(.5), Y(.28), X(.75), (255, 232, 180, 150))
-        img = _glow(img, X(.5), Y(.62), X(.55), (255, 226, 170, 70))
+        img = _glow(img, X(.5), Y(.28), X(.6), (255, 232, 180, 95))
+        img = _glow(img, X(.5), Y(.62), X(.5), (255, 226, 170, 40))
         img = _glow(img, (hx0 + hx1) / 2, Y(.26), X(.07), (255, 236, 190, 130))
         return img
     return img, lights
@@ -700,6 +700,220 @@ def paint_hospital(W, H, look):
     return img, lights
 
 
+# ------------------------------------------------------------------ field (khet)
+def paint_field(W, H, look):
+    """A village field: crop rows running to the horizon, a mud path, mud houses, a tube-well hut, tall sugarcane and trees."""
+    night = look.time == "night"
+    BW, BH, X, Y = _canvas(W, H)
+    rnd = random.Random(71)
+    img = Image.new("RGB", (BW, BH), (150, 170, 100))
+    img = _sky(img, BW, BH, night, rnd)
+    d = _pen(img)
+    gy0 = int(Y(HORIZON))
+    pts = [(x, BH * .43 + BH * .03 * (math.sin(x / BW * 2.4 * math.pi + .6) + .4 * math.sin(x / BW * 6 * math.pi))) for x in range(0, BW + 16, 16)]
+    d.polygon(pts + [(BW, gy0), (0, gy0)], fill=(132, 164, 132))
+    for k in range(16):                                                   # distant trees
+        _tree(d, rnd, X(.01 + k * .066), gy0 - Y(.02), Y(.47) + rnd.uniform(0, Y(.03)), X(.045), BW=BW, n=7,
+              greens=((62, 108, 58), (80, 128, 66), (96, 142, 74), (114, 156, 86)))
+    for k, (hx, hw) in enumerate(((.06, .10), (.19, .08), (.30, .09))):  # mud houses with flat roofs
+        x0, w = X(hx), X(hw)
+        top = gy0 - Y(.10 + .015 * (k % 2))
+        d.rectangle([x0, top, x0 + w, gy0 - Y(.01)], fill=(196, 160, 118))
+        d.rectangle([x0 - 5, top - Y(.012), x0 + w + 5, top], fill=(150, 112, 80))
+        d.rectangle([x0 + w * .38, gy0 - Y(.06), x0 + w * .62, gy0 - Y(.01)], fill=(96, 70, 52))
+    tx = X(.80)                                                           # tube-well hut and water tank
+    d.rectangle([tx, gy0 - Y(.13), tx + X(.09), gy0 - Y(.01)], fill=(206, 190, 160))
+    d.polygon([(tx - 6, gy0 - Y(.13)), (tx + X(.09) + 6, gy0 - Y(.13)), (tx + X(.045), gy0 - Y(.18))], fill=(168, 84, 66))
+    d.rectangle([tx + X(.03), gy0 - Y(.07), tx + X(.06), gy0 - Y(.01)], fill=(96, 70, 52))
+    d.rectangle([tx + X(.10), gy0 - Y(.17), tx + X(.135), gy0 - Y(.10)], fill=(150, 170, 186))
+    # crop rows in perspective (golden wheat on the left, green on the right), a mud path in the middle
+    vx, vy = BW * .5, gy0
+    d.rectangle([0, gy0, BW, BH], fill=(176, 160, 84))
+    d.polygon([(BW * .5, gy0), (BW, gy0), (BW, BH), (BW * .62, BH)], fill=(98, 150, 70))
+    d = _pen(img, "RGBA")
+    import numpy as np
+    for k, xb in enumerate(np.linspace(-BW * .5, BW * 1.5, 34)):
+        left = xb < BW * .5
+        col = (206, 176, 86, 120) if left else (60, 120, 60, 120)
+        d.line([vx + (xb - vx) * .04, gy0, xb, BH], fill=col, width=max(2, int(BW * (.004 + .006 * (k % 2)))))
+    path = [(BW * .485, gy0), (BW * .515, gy0), (BW * .90, BH), (BW * .24, BH)]
+    d.polygon(path, fill=(186, 150, 110, 255))
+    d.line([BW * .485, gy0, BW * .24, BH], fill=(150, 116, 82, 255), width=4)
+    d.line([BW * .515, gy0, BW * .90, BH], fill=(150, 116, 82, 255), width=4)
+    for sx_ in (.04, .96):                                                # tall sugarcane at the edges
+        for k in range(14):
+            cx_ = X(sx_) + rnd.uniform(-.05, .05) * BW
+            d.line([cx_, gy0 + Y(.04), cx_ + rnd.uniform(-8, 8), gy0 - Y(.12) - rnd.uniform(0, Y(.05))], fill=(88, 138, 62, 255), width=6)
+            d.polygon([(cx_, gy0 - Y(.10)), (cx_ - 26, gy0 - Y(.07)), (cx_ + 2, gy0 - Y(.09))], fill=(110, 160, 76, 255))
+    img = img.convert("RGB")
+
+    def lights(img, look):
+        if look.time != "night":
+            return img
+        img = _stars_and_moon(img, BW, BH, 23, moon=(.66, .05), sky=.30)
+        return _glow(img, tx + X(.045), gy0 - Y(.07), X(.04), (255, 214, 120, 130))
+    return img, lights
+
+
+# ------------------------------------------------------------------ masjid (the courtyard)
+def paint_masjid(W, H, look):
+    """A mosque courtyard: a cream facade with a big arch, a green dome, two minarets, side arcades and a marble floor."""
+    night = look.time == "night"
+    BW, BH, X, Y = _canvas(W, H)
+    rnd = random.Random(81)
+    img = Image.new("RGB", (BW, BH), (226, 220, 204))
+    img = _sky(img, BW, BH, night, rnd)
+    d = _pen(img)
+    gy0 = int(Y(HORIZON))
+    cream, shade, green = (240, 232, 210), (214, 200, 170), (40, 130, 92)
+    for mx in (.12, .88):                                                 # minarets
+        x0 = X(mx)
+        d.rectangle([x0 - X(.028), Y(.14), x0 + X(.028), gy0], fill=cream)
+        d.rectangle([x0 - X(.028), Y(.14), x0 - X(.012), gy0], fill=shade)
+        for by in (.20, .32):
+            d.rectangle([x0 - X(.042), Y(by), x0 + X(.042), Y(by) + Y(.02)], fill=shade)
+        d.polygon([(x0 - X(.03), Y(.14)), (x0 + X(.03), Y(.14)), (x0, Y(.06))], fill=green)
+        d.line([x0, Y(.06), x0, Y(.035)], fill=(222, 178, 70), width=4)
+    bx0, bx1 = X(.22), X(.78)                                             # main hall
+    d.rectangle([bx0, Y(.28), bx1, gy0], fill=cream)
+    d.rectangle([bx0, Y(.28), bx1, Y(.30)], fill=shade)
+    cx = X(.5)
+    d.ellipse([cx - X(.17), Y(.07), cx + X(.17), Y(.07) + X(.34)], fill=green)           # dome
+    d.rectangle([cx - X(.17), Y(.20), cx + X(.17), Y(.28)], fill=cream)
+    d.ellipse([cx - X(.13), Y(.10), cx - X(.07), Y(.10) + X(.07)], fill=(255, 255, 255, 40))
+    d.line([cx, Y(.07), cx, Y(.035)], fill=(222, 178, 70), width=5)
+    d.arc([cx - 11, Y(.012), cx + 11, Y(.012) + 22], 35, 325, fill=(222, 178, 70), width=5)    # crescent finial
+    d.pieslice([cx - X(.09), Y(.30), cx + X(.09), Y(.30) + X(.18)], 180, 360, fill=(60, 96, 84))
+    d.rectangle([cx - X(.09), Y(.30) + X(.09), cx + X(.09), gy0], fill=(60, 96, 84))       # the big arch
+    d.pieslice([cx - X(.065), Y(.34), cx + X(.065), Y(.34) + X(.13)], 180, 360, fill=(240, 232, 210))
+    d.rectangle([cx - X(.065), Y(.34) + X(.065), cx + X(.065), gy0], fill=(232, 224, 200))
+    for ax in (.30, .39, .61, .70):                                       # side arches
+        x0 = X(ax)
+        d.pieslice([x0 - X(.03), Y(.40), x0 + X(.03), Y(.40) + X(.06)], 180, 360, fill=(60, 96, 84))
+        d.rectangle([x0 - X(.03), Y(.40) + X(.03), x0 + X(.03), gy0 - Y(.02)], fill=(60, 96, 84))
+    d.rectangle([0, gy0 - Y(.02), BW, gy0], fill=(206, 192, 164))
+    img = _perspective_floor(img.convert("RGB"), BW, BH, gy0, (236, 230, 214), (206, 198, 178), (150, 140, 116), Y(.45), spokes=22, rows=11, span=1.4, alpha=90)
+    d = _pen(img, "RGBA")
+    d.polygon([(X(.44), gy0), (X(.56), gy0), (X(.80), BH), (X(.20), BH)], fill=(40, 130, 92, 40))   # a green carpet strip
+    img = img.convert("RGB")
+
+    def lights(img, look):
+        if look.time != "night":
+            return img
+        img = _stars_and_moon(img, BW, BH, 29, moon=(.40, .02), sky=.20)
+        for ax in (.30, .39, .61, .70, .5):
+            img = _glow(img, X(ax), Y(.52), X(.05), (150, 255, 200, 120))
+        return _glow(img, X(.5), Y(.18), X(.2), (150, 255, 210, 55))
+    return img, lights
+
+
+# ------------------------------------------------------------------ office
+def paint_office(W, H, look):
+    """An office: cool grey walls, a window onto a city skyline, a glass partition, a wall clock, shelves and a carpet."""
+    night = look.time == "night"
+    BW, BH, X, Y = _canvas(W, H)
+    rnd = random.Random(91)
+    img = Image.new("RGB", (BW, BH), (226, 230, 234))
+    gy0 = int(Y(HORIZON))
+    img.paste(_gradient(BW, gy0, (232, 236, 240), (210, 216, 224)), (0, 0))
+    d = _pen(img, "RGBA")
+    d.rectangle([0, 0, BW, Y(.035)], fill=(246, 247, 249, 255))
+    d.rectangle([0, gy0 - Y(.03), BW, gy0], fill=(120, 130, 144, 255))
+    wx0, wx1, wy0, wy1 = X(.10), X(.52), Y(.08), Y(.46)                            # big window with a skyline
+    d.rectangle([wx0 - 10, wy0 - 10, wx1 + 10, wy1 + 10], fill=(120, 130, 144, 255))
+    img.paste(_gradient(int(wx1 - wx0), int(wy1 - wy0), SKY_TOP, SKY_LOW), (int(wx0), int(wy0)))
+    d = _pen(img, "RGBA")
+    x = wx0
+    while x < wx1:
+        w, h = rnd.uniform(.03, .06) * BW, rnd.uniform(.06, .22) * BH
+        d.rectangle([x, wy1 - h, min(x + w, wx1), wy1], fill=rnd.choice([(150, 166, 184, 255), (132, 150, 170, 255), (166, 180, 196, 255)]))
+        for wy in range(int(wy1 - h + 8), int(wy1 - 6), 16):
+            for k in range(2):
+                d.rectangle([x + 6 + k * w * .45, wy, x + 6 + k * w * .45 + 6, wy + 8], fill=(214, 226, 236, 255))
+        x += w + 4
+    for k in (1, 2):
+        d.line([wx0 + (wx1 - wx0) * k / 3, wy0, wx0 + (wx1 - wx0) * k / 3, wy1], fill=(120, 130, 144, 255), width=6)
+    d.rectangle([wx0 - 14, wy1 + 10, wx1 + 14, wy1 + 22], fill=(246, 247, 249, 255))
+    cx, cy, r = X(.64), Y(.14), X(.04)                                                # wall clock
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(250, 250, 248, 255), outline=(60, 66, 76, 255), width=5)
+    d.line([cx, cy, cx, cy - r * .7], fill=(60, 66, 76, 255), width=4)
+    d.line([cx, cy, cx + r * .5, cy + r * .2], fill=(60, 66, 76, 255), width=4)
+    for k in range(2):                                                                # framed charts
+        fx = X(.58 + k * .12)
+        d.rectangle([fx, Y(.24), fx + X(.10), Y(.38)], fill=(250, 250, 248, 255), outline=(120, 130, 144, 255), width=5)
+        for b in range(4):
+            d.rectangle([fx + 12 + b * X(.02), Y(.36) - (b + 2) * Y(.016), fx + 12 + b * X(.02) + X(.012), Y(.36)],
+                        fill=((70, 120, 170, 255), (232, 190, 80, 255), (90, 150, 100, 255), (196, 76, 66, 255))[b])
+    d.rectangle([X(.84), Y(.08), X(.98), gy0 - Y(.03)], fill=(176, 186, 198, 200), outline=(120, 130, 144, 255), width=6)   # glass partition
+    d.rectangle([X(.84), Y(.08), X(.98), Y(.12)], fill=(120, 130, 144, 255))
+    img = _perspective_floor(img.convert("RGB"), BW, BH, gy0, (96, 112, 134), (74, 88, 110), (54, 66, 86), Y(.40), spokes=22, rows=10, span=1.4, alpha=70)
+    d = _pen(img, "RGBA")
+    d.polygon([(X(.30), Y(.66)), (X(.70), Y(.66)), (X(.84), Y(.93)), (X(.16), Y(.93))], outline=(236, 190, 90, 150), width=4)
+    img = img.convert("RGB")
+
+    def lights(img, look):
+        if look.time != "night":
+            return img
+        for k in range(3):
+            img = _glow(img, X(.2 + k * .3), Y(.04), X(.14), (236, 246, 255, 120))
+        return _glow(img, X(.5), Y(.62), X(.55), (236, 246, 255, 60))
+    return img, lights
+
+
+# ------------------------------------------------------------------ police station (thana)
+def paint_police_station(W, H, look):
+    """A police station front room: khaki walls, a navy sign with a star shield, notice boards, cell bars and a tiled floor."""
+    night = look.time == "night"
+    BW, BH, X, Y = _canvas(W, H)
+    rnd = random.Random(101)
+    img = Image.new("RGB", (BW, BH), (226, 214, 184))
+    gy0 = int(Y(HORIZON))
+    img.paste(_gradient(BW, gy0, (232, 222, 194), (214, 200, 166)), (0, 0))
+    d = _pen(img, "RGBA")
+    d.rectangle([0, 0, BW, Y(.035)], fill=(246, 240, 224, 255))
+    d.rectangle([0, Y(.42), BW, gy0 - Y(.03)], fill=(46, 72, 112, 255))                  # navy lower wall
+    d.rectangle([0, Y(.42), BW, Y(.435)], fill=(236, 214, 150, 255))
+    d.rectangle([0, gy0 - Y(.03), BW, gy0], fill=(28, 46, 76, 255))
+    sx, sy, sw, sh = X(.30), Y(.07), X(.40), Y(.15)                                     # sign board with a star shield
+    d.rectangle([sx, sy, sx + sw, sy + sh], fill=(46, 72, 112, 255), outline=(236, 214, 150, 255), width=6)
+    mx, my = sx + sw / 2, sy + sh / 2
+    shield = [(mx - X(.04), my - Y(.05)), (mx + X(.04), my - Y(.05)), (mx + X(.04), my + Y(.01)), (mx, my + Y(.06)), (mx - X(.04), my + Y(.01))]
+    d.polygon(shield, fill=(236, 214, 150, 255))
+    star = [(mx + math.cos(a * math.pi / 5 - math.pi / 2) * (X(.022) if a % 2 == 0 else X(.009)),
+             my - Y(.01) + math.sin(a * math.pi / 5 - math.pi / 2) * (X(.022) if a % 2 == 0 else X(.009))) for a in range(10)]
+    d.polygon(star, fill=(46, 72, 112, 255))
+    for bx in (.06, .72):                                                               # notice boards with "wanted" posters
+        x0 = X(bx)
+        d.rectangle([x0, Y(.26), x0 + X(.20), Y(.40)], fill=(150, 108, 76, 255))
+        d.rectangle([x0 + 8, Y(.265), x0 + X(.20) - 8, Y(.395)], fill=(236, 218, 176, 255))
+        for k in range(3):
+            px = x0 + 14 + k * X(.062)
+            d.rectangle([px, Y(.28), px + X(.048), Y(.375)], fill=(250, 248, 240, 255), outline=(120, 100, 80, 255), width=2)
+            d.ellipse([px + X(.012), Y(.295), px + X(.036), Y(.295) + X(.024)], fill=(110, 96, 86, 255))
+            d.rectangle([px + 5, Y(.345), px + X(.043), Y(.355)], fill=(150, 140, 130, 255))
+    cx0, cx1 = X(.40), X(.60)                                                           # cell bars (middle)
+    d.rectangle([cx0 - 10, Y(.26), cx1 + 10, gy0 - Y(.03)], fill=(40, 40, 46, 255))
+    d.rectangle([cx0, Y(.28), cx1, gy0 - Y(.03)], fill=(70, 70, 78, 255))
+    for k in range(9):
+        bxx = cx0 + (cx1 - cx0) * k / 8
+        d.rectangle([bxx - 3, Y(.28), bxx + 3, gy0 - Y(.03)], fill=(150, 154, 162, 255))
+    for by in (.34, .50):
+        d.rectangle([cx0, Y(by), cx1, Y(by) + Y(.014)], fill=(150, 154, 162, 255))
+    fx = X(.90)                                                                         # flag
+    d.rectangle([fx, Y(.12), fx + 5, gy0 - Y(.03)], fill=(190, 190, 196, 255))
+    d.rectangle([fx + 5, Y(.12), fx + 5 + X(.07), Y(.12) + Y(.06)], fill=(24, 110, 60, 255))
+    d.rectangle([fx + 5, Y(.12), fx + 5 + X(.018), Y(.12) + Y(.06)], fill=(250, 250, 250, 255))
+    img = _perspective_floor(img.convert("RGB"), BW, BH, gy0, (196, 184, 160), (166, 152, 124), (120, 108, 84), Y(.40), spokes=20, rows=10, span=1.3, alpha=90)
+    img = img.convert("RGB")
+
+    def lights(img, look):
+        if look.time != "night":
+            return img
+        img = _glow(img, X(.5), Y(.10), X(.6), (255, 236, 180, 130))
+        return _glow(img, X(.5), Y(.62), X(.5), (255, 228, 170, 60))
+    return img, lights
+
+
 scn.register_location("street", paint_street)
 scn.register_location("drawing_room", paint_drawing_room)
 scn.register_location("school", paint_school)
@@ -708,3 +922,7 @@ scn.register_location("road", paint_road)
 scn.register_location("home", paint_home)
 scn.register_location("kitchen", paint_kitchen)
 scn.register_location("hospital", paint_hospital)
+scn.register_location("field", paint_field)
+scn.register_location("masjid", paint_masjid)
+scn.register_location("office", paint_office)
+scn.register_location("police_station", paint_police_station)

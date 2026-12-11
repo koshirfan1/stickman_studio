@@ -3,6 +3,7 @@ import hashlib
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
@@ -98,10 +99,13 @@ class LayerTests(unittest.TestCase):
 
     def test_unknown_location_falls_back_and_is_reported(self):
         R = renderer()
-        a = R.frame(40, 1.3, .7, False, "day", "", "n", 0, 0, scn.Look("masjid", "day", "clear"))
+        with patch.dict(scn._PAINTERS):          # every place is painted now: take one away for this test only (restored after)
+            scn._PAINTERS.pop("masjid")
+            a = R.frame(40, 1.3, .7, False, "day", "", "n", 0, 0, scn.Look("masjid", "day", "clear"))
+            self.assertEqual(scn.missing_painters(["bazaar", "masjid", "field", "masjid", ""]), ["masjid"])
         b = R.frame(40, 1.3, .7, False, "day", "", "n", 0, 0, scn.Look("bazaar", "day", "clear"))
         self.assertEqual(h(a), h(b))
-        self.assertEqual(scn.missing_painters(["bazaar", "masjid", "field", "masjid", ""]), ["field", "masjid"])
+        self.assertEqual(scn.missing_painters(["bazaar", "nowhere", "elsewhere", "nowhere", ""]), ["elsewhere", "nowhere"])
 
     def test_a_registered_painter_is_used_for_its_location_only(self):
         from PIL import Image
@@ -139,7 +143,8 @@ class LibraryAndRendererAgree(unittest.TestCase):
     def test_report_which_library_locations_are_drawn(self):
         lib = default_registry().ids("location")
         missing = scn.missing_painters(lib)
-        self.assertEqual(set(lib) - set(missing), {"bazaar", "street", "drawing_room", "school", "park", "road", "home", "kitchen", "hospital"})   # each new painter is added here
+        self.assertEqual(missing, [])            # every library location has a painter
+        self.assertEqual(set(lib) - set(missing), set(lib))
         self.assertIn(scn.DEFAULT_LOCATION, lib)
 
 

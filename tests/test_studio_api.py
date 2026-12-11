@@ -14,6 +14,15 @@ SCRIPT = "Chacha: Assalam o alaikum! Aaj hum bazaar jayenge.\nGulu: Kya hum aam 
 
 class StudioApi(unittest.TestCase):
     def setUp(self):
+        from unittest.mock import patch
+        from core import scene as scene_mod, storybook  # noqa: F401  (registers every painter before one is taken away)
+        patcher = patch.dict(scene_mod._PAINTERS)      # all places are painted now: 'masjid' is unpainted inside these tests only
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        scene_mod._PAINTERS.pop("masjid", None)
+        self._setup()
+
+    def _setup(self):
         self.tmp = tempfile.TemporaryDirectory()
         os.environ["STICKMAN_PROJECTS"] = os.path.join(self.tmp.name, "projects")
         self._cfg = api.CFG_FILE
