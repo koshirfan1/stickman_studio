@@ -46,7 +46,7 @@ class StudioApi(unittest.TestCase):
         ])
         drawn = {l["id"]: l["drawn"] for l in v["locations"]}
         self.assertTrue(drawn["bazaar"])
-        self.assertFalse(drawn["hospital"])
+        self.assertFalse(drawn["masjid"])
         self.assertIn("rain", v["weathers"])
 
     def test_create_with_own_script_splits_lines_and_speakers(self):
@@ -201,12 +201,12 @@ class StudioApi(unittest.TestCase):
     def test_project_assets_say_what_can_be_drawn(self):
         p = self.planned()
         edited = p["shots"]["shots"]
-        edited[0].update(location="hospital", props=["prop.tree"])
+        edited[0].update(location="masjid", props=["prop.tree"])
         self.c.put(f"/v2/projects/{p['id']}/shots", json={"shots": edited})
         a = self.c.get(f"/v2/projects/{p['id']}/assets").get_json()
         by = {(x["kind"], x["id"]): x for x in a["assets"]}
         self.assertTrue(by[("character", "chacha")]["drawn"])
-        self.assertFalse(by[("location", "hospital")]["drawn"])
+        self.assertFalse(by[("location", "masjid")]["drawn"])
         self.assertFalse(by[("prop", "prop.tree")]["drawn"])
         self.assertGreaterEqual(a["planned"], 2)
 
@@ -280,15 +280,15 @@ class StudioApi(unittest.TestCase):
         from core import scene as scene_mod, storybook  # noqa: F401
         locs = lambda: {l["id"]: l["drawn"] for l in self.c.get("/v2/vocab").get_json()["locations"]}
         self.assertEqual({k for k, v in locs().items() if v}, set(scene_mod.painted_locations()))
-        self.assertFalse(locs()["hospital"])
-        try:   # a painter registered for 'hospital' shows up as drawn, in vocab and in the library, with no UI change
-            scene_mod.register_location("hospital", lambda W, H, look: (Image.new("RGB", (W, H), (200, 30, 30)), None))
-            self.assertTrue(locs()["hospital"])
+        self.assertFalse(locs()["masjid"])
+        try:   # a painter registered for 'masjid' shows up as drawn, in vocab and in the library, with no UI change
+            scene_mod.register_location("masjid", lambda W, H, look: (Image.new("RGB", (W, H), (200, 30, 30)), None))
+            self.assertTrue(locs()["masjid"])
             lib = {a["id"]: a["drawn"] for a in self.c.get("/v2/assets?kind=location").get_json()["assets"]}
-            self.assertTrue(lib["hospital"])
+            self.assertTrue(lib["masjid"])
         finally:
-            scene_mod._PAINTERS.pop("hospital", None)
-        self.assertFalse(locs()["hospital"])
+            scene_mod._PAINTERS.pop("masjid", None)
+        self.assertFalse(locs()["masjid"])
 
     def test_shot_picture_shows_the_shots_own_location(self):
         import base64, io
@@ -303,13 +303,13 @@ class StudioApi(unittest.TestCase):
             r = self.c.post(f"/v2/projects/{p['id']}/preview", json={"shot": sid, "location": loc, "captions": False}).get_json()
             return np.asarray(Image.open(io.BytesIO(base64.b64decode(r["image"].split(",", 1)[1]))).convert("RGB")).astype(int)
 
-        before = picture("hospital")
+        before = picture("masjid")
         try:
-            scene_mod.register_location("hospital", lambda W, H, look: (Image.new("RGB", (W, H), (200, 30, 30)), None))
-            after = picture("hospital")
+            scene_mod.register_location("masjid", lambda W, H, look: (Image.new("RGB", (W, H), (200, 30, 30)), None))
+            after = picture("masjid")
         finally:
-            scene_mod._PAINTERS.pop("hospital", None)
-        self.assertGreater(abs(after - before).mean(), 10)            # the red 'hospital' really is what is drawn
+            scene_mod._PAINTERS.pop("masjid", None)
+        self.assertGreater(abs(after - before).mean(), 10)            # the red 'masjid' really is what is drawn
         self.assertGreater((after[..., 0] - after[..., 2]).mean(), (before[..., 0] - before[..., 2]).mean() + 20)
 
     def test_a_render_is_remembered_in_the_project_format(self):

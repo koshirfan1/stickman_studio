@@ -102,3 +102,8 @@
   button per offered choice, a "Need something that is not in the plan?" form, and the picture of the last result. Choices that need an
   AI are disabled with the reason when no key is saved. Applying a choice reloads the project so the other steps see the changed shots.
 - Not done: variants other than colour (size, pattern), variants of props without a drawing, Builder for places/characters/outfits.
+
+## Update: locations road, home, kitchen, hospital
+- Painted in `core/locations.py`; 9 of 13 locations are now painted. Still falling back to the bazaar: field, masjid, office, police_station.
+- Tests that need an UNPAINTED place now use `masjid` (they used `hospital` before). When masjid is painted, pick another.
+- Removed the two NUL-filled props `prop.wardrobe.json` / `prop.washing_machine.json` (their `_2` twins cover them).

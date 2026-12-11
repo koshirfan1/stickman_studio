@@ -433,7 +433,278 @@ def paint_park(W, H, look):
     return img, lights
 
 
+# ------------------------------------------------------------------ road (highway)
+def paint_road(W, H, look):
+    """A highway between fields: hills, far trees, a wide tarmac road with lane lines, a guard rail, poles and a road sign."""
+    night = look.time == "night"
+    BW, BH, X, Y = _canvas(W, H)
+    rnd = random.Random(51)
+    img = Image.new("RGB", (BW, BH), (150, 170, 120))
+    img = _sky(img, BW, BH, night, rnd)
+    d = _pen(img)
+    gy0 = int(Y(HORIZON))
+    for base, amp, f1, f2, ph, col in ((.34, .045, 2.0, 5.0, .4, (140, 172, 140)), (.42, .04, 3.0, 7.0, 1.7, (112, 156, 104))):
+        pts = [(x, BH * base + BH * amp * (math.sin(x / BW * f1 * math.pi + ph) + .5 * math.sin(x / BW * f2 * math.pi + ph * 2)))
+               for x in range(0, BW + 16, 16)]
+        d.polygon(pts + [(BW, gy0), (0, gy0)], fill=col)
+    for k in range(18):                                              # far trees along the road
+        tx = X(.02 + k * .056)
+        if X(.40) < tx < X(.60):
+            continue
+        _tree(d, rnd, tx, gy0 - Y(.01), Y(.40) + rnd.uniform(0, Y(.04)), X(.035), BW=BW, n=6,
+              greens=((58, 108, 56), (76, 126, 64), (92, 140, 72), (110, 154, 84)))
+    d.rectangle([0, int(Y(.50)), BW, gy0], fill=(176, 190, 132))        # fields
+    for fx in range(0, BW, int(BW * .09)):
+        d.polygon([(fx, Y(.50)), (fx + BW * .04, Y(.50)), (fx + BW * .06, gy0), (fx, gy0)], fill=(158, 178, 112))
+
+    # ground: grass verges and a wide road in perspective
+    d.rectangle([0, gy0, BW, BH], fill=(110, 156, 84))
+    road = [(X(.44), gy0), (X(.56), gy0), (BW * 1.45, BH), (-BW * .45, BH)]
+    d.polygon(road, fill=(96, 98, 104))
+    img = img.convert("RGB")
+    mask = Image.new("L", (BW, BH), 0)
+    _pen(mask).polygon(road, fill=255)
+    img.paste(_gradient(BW, BH - gy0, (118, 120, 126), (82, 84, 90)), (0, gy0), mask.crop((0, gy0, BW, BH)))
+    d = _pen(img, "RGBA")
+
+    def edge(t, side):                                              # a point on the road edge, t=0 horizon .. 1 bottom
+        y = gy0 + (BH - gy0) * t
+        half = BW * (.06 + 1.0 * t)
+        return BW * .5 + side * half, y
+    for k, side in ((-.66, -1), (-.33, -1), (.33, 1), (.66, 1)):         # white lane lines
+        for j in range(0, 10):
+            t0, t1 = (j / 10) ** 1.8, ((j + .5) / 10) ** 1.8
+            (x0, y0), (x1, y1) = [(BW * .5 + k * (BW * (.06 + 1.0 * t)), gy0 + (BH - gy0) * t) for t in (t0, t1)]
+            w0, w1 = BW * (.002 + .008 * t0), BW * (.002 + .008 * t1)
+            d.polygon([(x0 - w0, y0), (x0 + w0, y0), (x1 + w1, y1), (x1 - w1, y1)], fill=(246, 244, 236, 235))
+    for t0, t1 in ((0, 1),):
+        for off in (-.012, .012):                                    # double yellow centre line
+            pts = [(BW * .5 + off * BW * (.06 + 1.0 * t) / .06 * .06, gy0 + (BH - gy0) * t) for t in (0, 1)]
+            w0, w1 = BW * .0015, BW * .009
+            d.polygon([(pts[0][0] - w0, pts[0][1]), (pts[0][0] + w0, pts[0][1]), (pts[1][0] + w1, pts[1][1]), (pts[1][0] - w1, pts[1][1])],
+                      fill=(244, 206, 70, 245))
+    for side in (-1, 1):                                            # solid edge lines
+        (x0, y0), (x1, y1) = edge(0, side), edge(1, side)
+        x0, x1 = BW * .5 + side * (x0 - BW * .5) * .93, BW * .5 + side * abs(x1 - BW * .5) * .93
+        d.line([x0, y0, x1, y1], fill=(246, 244, 236, 235), width=max(3, int(BW * .006)))
+    # guard rail on the right, poles on the left, a road sign
+    for side, col in ((1, (186, 190, 196, 255)),):
+        d.polygon([(X(.585), gy0 - 6), (X(.60), gy0 - 6), (BW * 1.2, BH - Y(.18)), (BW * 1.2, BH - Y(.12))], fill=col)
+    for k in range(7):
+        t = (k / 7) ** 1.6
+        x = X(.40) - (X(.40) + BW * .1) * t * .5
+        y = gy0 + (BH - gy0) * t * .12
+        d.rectangle([x, y - Y(.20) * (1 - t * .5), x + 4 + 6 * t, y], fill=(96, 74, 56, 255))
+    sx, sy = X(.84), gy0 + Y(.01)
+    d.rectangle([sx - 5, sy - Y(.20), sx + 5, sy], fill=(168, 170, 176, 255))
+    d.rectangle([sx - X(.07), sy - Y(.33), sx + X(.07), sy - Y(.17)], fill=(34, 112, 70, 255), outline=(250, 250, 244, 255), width=4)
+    d.polygon([(sx - X(.03), sy - Y(.21)), (sx, sy - Y(.29)), (sx + X(.03), sy - Y(.21))], fill=(250, 250, 244, 255))
+    img = img.convert("RGB")
+
+    def lights(img, look):
+        if look.time != "night":
+            return img
+        img = _stars_and_moon(img, BW, BH, 17, moon=(.20, .05), sky=.26)
+        for fx in (.30, .70):
+            img = _glow(img, X(fx), Y(.50), X(.06), (255, 226, 160, 105))
+        return img
+    return img, lights
+
+
+# ------------------------------------------------------------------ home (a family room)
+def paint_home(W, H, look):
+    """A family room: sage walls, a bright window with sheer curtains, a book shelf, a calendar, a door, a round rug."""
+    night = look.time == "night"
+    BW, BH, X, Y = _canvas(W, H)
+    img = Image.new("RGB", (BW, BH), (214, 226, 200))
+    gy0 = int(Y(HORIZON))
+    img.paste(_gradient(BW, gy0, (222, 232, 208), (200, 216, 188)), (0, 0))
+    d = _pen(img, "RGBA")
+    d.rectangle([0, 0, BW, Y(.035)], fill=(246, 244, 236, 255))                        # ceiling edge
+    d.rectangle([0, gy0 - Y(.035), BW, gy0], fill=(246, 244, 236, 255))                # skirting
+    d.rectangle([0, Y(.44), BW, Y(.455)], fill=(246, 244, 236, 255))                   # dado rail
+    d.rectangle([0, Y(.455), BW, gy0 - Y(.035)], fill=(176, 198, 168, 255))
+
+    wx0, wx1, wy0, wy1 = X(.58), X(.88), Y(.10), Y(.40)                              # window (right)
+    d.rectangle([wx0 - 10, wy0 - 10, wx1 + 10, wy1 + 12], fill=(250, 248, 240, 255))
+    img.paste(_gradient(int(wx1 - wx0), int(wy1 - wy0), SKY_TOP, SKY_LOW), (int(wx0), int(wy0)))
+    d = _pen(img, "RGBA")
+    d.line([(wx0 + wx1) / 2, wy0, (wx0 + wx1) / 2, wy1], fill=(250, 248, 240, 255), width=8)
+    d.line([wx0, (wy0 + wy1) / 2, wx1, (wy0 + wy1) / 2], fill=(250, 248, 240, 255), width=8)
+    d.polygon([(wx0 - 14, wy0 - 14), (wx0 + X(.07), wy0 - 14), (wx0 + X(.03), wy1 + 10), (wx0 - 14, wy1 + 10)], fill=(255, 255, 255, 150))
+    d.polygon([(wx1 + 14, wy0 - 14), (wx1 - X(.07), wy0 - 14), (wx1 - X(.03), wy1 + 10), (wx1 + 14, wy1 + 10)], fill=(255, 255, 255, 150))
+
+    sx0, sy0 = X(.08), Y(.12)                                                        # shelf with books (left)
+    d.rectangle([sx0, sy0, sx0 + X(.30), sy0 + Y(.30)], fill=(150, 108, 76, 255))
+    for row in range(3):
+        ry = sy0 + 8 + row * Y(.095)
+        d.rectangle([sx0 + 8, ry, sx0 + X(.30) - 8, ry + Y(.085)], fill=(110, 78, 54, 255))
+        bx = sx0 + 14
+        rnd = random.Random(row + 7)
+        while bx < sx0 + X(.30) - 24:
+            bw = rnd.uniform(.012, .022) * BW
+            d.rectangle([bx, ry + Y(.085) - rnd.uniform(.05, .08) * BH, bx + bw, ry + Y(.085)],
+                        fill=rnd.choice([(196, 76, 66, 255), (70, 120, 170, 255), (232, 190, 80, 255), (90, 150, 100, 255), (150, 100, 160, 255)]))
+            bx += bw + 3
+    cx, cy = X(.46), Y(.12)                                                          # wall calendar
+    d.rectangle([cx, cy, cx + X(.06), cy + Y(.12)], fill=(250, 248, 240, 255), outline=(150, 108, 76, 255), width=4)
+    d.rectangle([cx, cy, cx + X(.06), cy + Y(.03)], fill=(196, 76, 66, 255))
+    for r_ in range(3):
+        for c_ in range(4):
+            d.rectangle([cx + 6 + c_ * X(.012), cy + Y(.04) + r_ * Y(.02), cx + 6 + c_ * X(.012) + 5, cy + Y(.04) + r_ * Y(.02) + 5],
+                        fill=(120, 120, 120, 255))
+    d.rectangle([X(.92), Y(.08), X(.99), gy0], fill=(150, 108, 76, 255))                # door edge
+    d.rectangle([X(.935), Y(.10), X(.985), gy0], fill=(176, 130, 92, 255))
+
+    img = _perspective_floor(img.convert("RGB"), BW, BH, gy0, (200, 160, 116), (172, 130, 92), (120, 88, 60), Y(.40), spokes=20, rows=9, span=1.4, alpha=80)
+    d = _pen(img, "RGBA")
+    d.ellipse([X(.22), Y(.72), X(.78), Y(.96)], fill=(54, 120, 128, 255))               # round rug
+    d.ellipse([X(.27), Y(.745), X(.73), Y(.94)], outline=(236, 214, 150, 255), width=5)
+    d.ellipse([X(.40), Y(.79), X(.60), Y(.89)], fill=(236, 214, 150, 200))
+    img = img.convert("RGB")
+
+    def lights(img, look):
+        if look.time != "night":
+            return img
+        img = _glow(img, X(.50), Y(.10), X(.30), (255, 214, 140, 115))
+        img = _glow(img, X(.5), Y(.62), X(.5), (255, 206, 130, 60))
+        return img
+    return img, lights
+
+
+# ------------------------------------------------------------------ kitchen
+def paint_kitchen(W, H, look):
+    """A kitchen: tiled splash-back, wall cabinets, a window over the sink, a range hood, jars, a counter and a tiled floor."""
+    night = look.time == "night"
+    BW, BH, X, Y = _canvas(W, H)
+    img = Image.new("RGB", (BW, BH), (240, 236, 224))
+    gy0 = int(Y(HORIZON))
+    d = _pen(img, "RGBA")
+    d.rectangle([0, 0, BW, gy0], fill=(244, 240, 228, 255))
+    # tiled splash-back
+    ty0, ty1 = Y(.27), Y(.46)
+    d.rectangle([0, ty0, BW, ty1], fill=(236, 246, 246, 255))
+    step = max(6, int(BW * .035))
+    for x in range(0, BW, step):
+        d.line([x, ty0, x, ty1], fill=(176, 206, 210, 255), width=2)
+    for y in range(int(ty0), int(ty1), step):
+        d.line([0, y, BW, y], fill=(176, 206, 210, 255), width=2)
+    # wall cabinets (teal) with a gap for the window and one for the hood
+    cab = (58, 130, 134, 255)
+    for x0, x1 in ((0, X(.09)), (X(.34), X(.60)), (X(.84), BW)):
+        d.rectangle([x0, Y(.04), x1, Y(.26)], fill=cab, outline=(36, 90, 96, 255), width=3)
+        n = max(1, int((x1 - x0) / X(.085)))
+        for k in range(1, n):
+            xx = x0 + (x1 - x0) * k / n
+            d.line([xx, Y(.04), xx, Y(.26)], fill=(36, 90, 96, 255), width=3)
+        for k in range(n):
+            hx = x0 + (x1 - x0) * (k + .5) / n
+            d.ellipse([hx - 5, Y(.235) - 5, hx + 5, Y(.235) + 5], fill=(236, 214, 150, 255))
+    wx0, wx1, wy0, wy1 = X(.12), X(.31), Y(.07), Y(.25)                                  # window over the sink
+    d.rectangle([wx0 - 8, wy0 - 8, wx1 + 8, wy1 + 8], fill=(250, 248, 240, 255))
+    img.paste(_gradient(int(wx1 - wx0), int(wy1 - wy0), SKY_TOP, SKY_LOW), (int(wx0), int(wy0)))
+    d = _pen(img, "RGBA")
+    d.line([(wx0 + wx1) / 2, wy0, (wx0 + wx1) / 2, wy1], fill=(250, 248, 240, 255), width=6)
+    hx0, hx1 = X(.64), X(.80)                                                           # range hood
+    d.polygon([(hx0, Y(.24)), (hx1, Y(.24)), (hx1 - X(.02), Y(.08)), (hx0 + X(.02), Y(.08))], fill=(190, 194, 200, 255), outline=(140, 144, 150, 255))
+    d.rectangle([(hx0 + hx1) / 2 - X(.012), Y(.02), (hx0 + hx1) / 2 + X(.012), Y(.08)], fill=(160, 164, 170, 255))
+    # hanging utensils and jars on the counter
+    for k, col in enumerate(((190, 194, 200), (200, 140, 70), (190, 194, 200), (150, 150, 156))):
+        ux = X(.62) + k * X(.045)
+        d.line([ux, Y(.255), ux, Y(.36)], fill=col + (255,), width=4)
+        d.ellipse([ux - 8, Y(.355), ux + 8, Y(.40)], fill=col + (255,))
+    d.line([X(.60), Y(.252), X(.84), Y(.252)], fill=(120, 120, 126, 255), width=4)
+    for k, col in enumerate(((232, 190, 80), (196, 76, 66), (90, 150, 100))):
+        jx = X(.34) + k * X(.07)
+        d.rectangle([jx, Y(.39), jx + X(.05), Y(.46)], fill=col + (255,), outline=(120, 100, 80, 255), width=2)
+        d.rectangle([jx - 2, Y(.375), jx + X(.05) + 2, Y(.392)], fill=(236, 230, 214, 255))
+    # counter and lower cabinets
+    d.rectangle([0, Y(.46), BW, Y(.50)], fill=(206, 200, 190, 255))
+    d.rectangle([0, Y(.50), BW, gy0], fill=(48, 112, 118, 255))
+    for k in range(10):
+        xx = BW * k / 9.5
+        d.rectangle([xx + 6, Y(.52), xx + BW / 9.5 - 6, gy0 - 10], outline=(36, 90, 96, 255), width=3)
+        d.ellipse([xx + BW / 19 - 5, Y(.535), xx + BW / 19 + 5, Y(.535) + 10], fill=(236, 214, 150, 255))
+    d.rectangle([0, gy0 - 10, BW, gy0], fill=(30, 76, 82, 255))
+    # tiled floor: checkerboard in perspective
+    img = _perspective_floor(img.convert("RGB"), BW, BH, gy0, (232, 226, 214), (200, 192, 178), (140, 130, 116), Y(.40), spokes=18, rows=9, span=1.3, alpha=110)
+    d = _pen(img, "RGBA")
+    for j in range(0, 9, 2):
+        t0, t1 = (j / 9) ** 1.9, ((j + 1) / 9) ** 1.9
+        y0, y1 = gy0 + (BH - gy0) * t0, gy0 + (BH - gy0) * t1
+        d.rectangle([0, y0, BW, y1], fill=(90, 100, 110, 28))
+    img = img.convert("RGB")
+
+    def lights(img, look):
+        if look.time != "night":
+            return img
+        img = _glow(img, X(.5), Y(.28), X(.75), (255, 232, 180, 150))
+        img = _glow(img, X(.5), Y(.62), X(.55), (255, 226, 170, 70))
+        img = _glow(img, (hx0 + hx1) / 2, Y(.26), X(.07), (255, 236, 190, 130))
+        return img
+    return img, lights
+
+
+# ------------------------------------------------------------------ hospital (a clinic corridor)
+def paint_hospital(W, H, look):
+    """A clinic: pale walls with a green band, double doors, a green medical cross, notice board, ceiling lights, shiny floor."""
+    night = look.time == "night"
+    BW, BH, X, Y = _canvas(W, H)
+    img = Image.new("RGB", (BW, BH), (236, 242, 242))
+    gy0 = int(Y(HORIZON))
+    img.paste(_gradient(BW, gy0, (244, 248, 248), (228, 238, 238)), (0, 0))
+    d = _pen(img, "RGBA")
+    d.rectangle([0, Y(.40), BW, gy0 - Y(.03)], fill=(120, 190, 176, 255))                 # green wall band
+    d.rectangle([0, Y(.40), BW, Y(.415)], fill=(250, 250, 246, 255))
+    d.rectangle([0, gy0 - Y(.03), BW, gy0], fill=(96, 150, 140, 255))                     # skirting
+    for k in range(4):                                                                    # ceiling light panels
+        lx = X(.08 + k * .26)
+        d.rectangle([lx, Y(.015), lx + X(.16), Y(.05)], fill=(255, 255, 250, 255), outline=(200, 210, 210, 255), width=3)
+
+    dx0, dx1 = X(.38), X(.62)                                                             # double doors in the middle
+    d.rectangle([dx0 - 12, Y(.10), dx1 + 12, gy0 - Y(.03)], fill=(176, 190, 192, 255))
+    for a, b in ((dx0, (dx0 + dx1) / 2 - 3), ((dx0 + dx1) / 2 + 3, dx1)):
+        d.rectangle([a, Y(.12), b, gy0 - Y(.03)], fill=(214, 226, 228, 255), outline=(150, 166, 170, 255), width=3)
+        d.rectangle([a + X(.012), Y(.16), b - X(.012), Y(.33)], fill=(176, 214, 226, 255), outline=(150, 166, 170, 255), width=3)
+        d.rectangle([a + X(.012), Y(.43), b - X(.012), Y(.52)], outline=(176, 190, 192, 255), width=3)
+    cx, cy, r = X(.50), Y(.06), X(.022)                                                   # green medical cross above the doors
+    d.rectangle([cx - r, cy - r / 3, cx + r, cy + r / 3], fill=(40, 150, 110, 255))
+    d.rectangle([cx - r / 3, cy - r, cx + r / 3, cy + r], fill=(40, 150, 110, 255))
+
+    nx0, ny0 = X(.08), Y(.12)                                                             # notice board (left)
+    d.rectangle([nx0, ny0, nx0 + X(.20), ny0 + Y(.20)], fill=(176, 130, 92, 255))
+    d.rectangle([nx0 + 8, ny0 + 8, nx0 + X(.20) - 8, ny0 + Y(.20) - 8], fill=(236, 214, 170, 255))
+    rnd = random.Random(61)
+    for k in range(5):
+        px, py = nx0 + 16 + (k % 3) * X(.06), ny0 + 16 + (k // 3) * Y(.085)
+        d.rectangle([px, py, px + X(.045), py + Y(.07)], fill=rnd.choice([(250, 250, 244, 255), (196, 226, 236, 255), (250, 232, 180, 255)]))
+        d.ellipse([px + X(.02), py - 3, px + X(.026), py + 3], fill=(196, 76, 66, 255))
+    sx = X(.76)                                                                           # sanitizer dispenser + sign (right)
+    d.rectangle([sx, Y(.20), sx + X(.04), Y(.30)], fill=(250, 250, 244, 255), outline=(176, 190, 192, 255), width=3)
+    d.rectangle([sx + X(.012), Y(.215), sx + X(.028), Y(.245)], fill=(120, 190, 176, 255))
+    d.rectangle([X(.84), Y(.12), X(.94), Y(.24)], fill=(250, 250, 244, 255), outline=(40, 150, 110, 255), width=4)
+    d.rectangle([X(.865), Y(.15), X(.915), Y(.165)], fill=(40, 150, 110, 255))
+    d.rectangle([X(.865), Y(.185), X(.905), Y(.197)], fill=(150, 166, 170, 255))
+
+    img = _perspective_floor(img.convert("RGB"), BW, BH, gy0, (224, 234, 232), (196, 212, 210), (150, 172, 170), Y(.40), spokes=20, rows=11, span=1.3, alpha=90)
+    d = _pen(img, "RGBA")
+    d.polygon([(X(.485), gy0), (X(.515), gy0), (X(.60), BH), (X(.40), BH)], fill=(40, 150, 110, 70))        # green guide line to the doors
+    img = img.convert("RGB")
+
+    def lights(img, look):
+        if look.time != "night":
+            return img
+        img = _glow(img, X(.5), Y(.08), X(.55), (236, 246, 255, 95))       # a hospital stays lit at night
+        img = _glow(img, X(.5), Y(.62), X(.5), (236, 246, 255, 40))
+        return img
+    return img, lights
+
+
 scn.register_location("street", paint_street)
 scn.register_location("drawing_room", paint_drawing_room)
 scn.register_location("school", paint_school)
 scn.register_location("park", paint_park)
+scn.register_location("road", paint_road)
+scn.register_location("home", paint_home)
+scn.register_location("kitchen", paint_kitchen)
+scn.register_location("hospital", paint_hospital)

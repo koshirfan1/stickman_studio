@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core import scene as scn, storybook
 from core.assets.manifest import TIMES, WEATHERS
 
-NEW = ("street", "drawing_room", "school", "park")
+NEW = ("street", "drawing_room", "school", "park", "road", "home", "kitchen", "hospital")
 
 
 class Painted(unittest.TestCase):
@@ -28,7 +28,7 @@ class Painted(unittest.TestCase):
         def sha(loc, t="day", w="clear"):
             return hashlib.sha1(storybook.paint_location(120, 200, scn.Look(loc, t, w)).tobytes()).hexdigest()
         self.assertEqual(sha("park"), sha("park"))
-        self.assertEqual(len({sha(l) for l in NEW + ("bazaar",)}), 5)
+        self.assertEqual(len({sha(l) for l in NEW + ("bazaar",)}), len(NEW) + 1)
         self.assertNotEqual(sha("school", "day"), sha("school", "night"))
 
     def test_a_frame_with_cast_renders_in_each_new_location(self):

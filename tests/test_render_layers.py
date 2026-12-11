@@ -98,10 +98,10 @@ class LayerTests(unittest.TestCase):
 
     def test_unknown_location_falls_back_and_is_reported(self):
         R = renderer()
-        a = R.frame(40, 1.3, .7, False, "day", "", "n", 0, 0, scn.Look("hospital", "day", "clear"))
+        a = R.frame(40, 1.3, .7, False, "day", "", "n", 0, 0, scn.Look("masjid", "day", "clear"))
         b = R.frame(40, 1.3, .7, False, "day", "", "n", 0, 0, scn.Look("bazaar", "day", "clear"))
         self.assertEqual(h(a), h(b))
-        self.assertEqual(scn.missing_painters(["bazaar", "hospital", "field", "hospital", ""]), ["field", "hospital"])
+        self.assertEqual(scn.missing_painters(["bazaar", "masjid", "field", "masjid", ""]), ["field", "masjid"])
 
     def test_a_registered_painter_is_used_for_its_location_only(self):
         from PIL import Image
@@ -139,7 +139,7 @@ class LibraryAndRendererAgree(unittest.TestCase):
     def test_report_which_library_locations_are_drawn(self):
         lib = default_registry().ids("location")
         missing = scn.missing_painters(lib)
-        self.assertEqual(set(lib) - set(missing), {"bazaar", "street", "drawing_room", "school", "park"})   # each new painter is added here
+        self.assertEqual(set(lib) - set(missing), {"bazaar", "street", "drawing_room", "school", "park", "road", "home", "kitchen", "hospital"})   # each new painter is added here
         self.assertIn(scn.DEFAULT_LOCATION, lib)
 
 

@@ -30,10 +30,10 @@ class Planning(unittest.TestCase):
         self.assertTrue(all(e["status"] == "ready" for e in p["assets"]))
 
     def test_unpainted_place_offers_the_closest_painted_one_and_an_undrawn_prop_offers_drawing(self):
-        e = by_id(ap.plan(shots_doc("hospital", ["prop.rickshaw"]), drawn=DRAWN, can_build=False))
-        self.assertEqual(e["hospital"]["status"], "unpainted")
-        self.assertEqual(e["hospital"]["options"][0]["action"], "use_location")
-        self.assertIn(e["hospital"]["options"][0]["to"], DRAWN["location"])
+        e = by_id(ap.plan(shots_doc("masjid", ["prop.rickshaw"]), drawn=DRAWN, can_build=False))
+        self.assertEqual(e["masjid"]["status"], "unpainted")
+        self.assertEqual(e["masjid"]["options"][0]["action"], "use_location")
+        self.assertIn(e["masjid"]["options"][0]["to"], DRAWN["location"])
         self.assertEqual(e["prop.rickshaw"]["status"], "needs_art")
         self.assertEqual(e["prop.rickshaw"]["options"][0], {"action": "draw", "label": "Draw it", "needs_ai": True, "available": False})
 
@@ -56,7 +56,7 @@ class Planning(unittest.TestCase):
         self.assertFalse(e["options"][0]["available"])      # no AI set up: shown, but not available
 
     def test_planning_changes_nothing(self):
-        doc = shots_doc("hospital")
+        doc = shots_doc("masjid")
         before = json.dumps(doc, sort_keys=True)
         ap.plan(doc, wanted=[{"name": "x tree", "shots": ["s01"]}], drawn=DRAWN)
         self.assertEqual(json.dumps(doc, sort_keys=True), before)
@@ -64,12 +64,12 @@ class Planning(unittest.TestCase):
 
 class Applying(unittest.TestCase):
     def test_swap_location_only_in_the_chosen_shots_and_rejects_nonsense(self):
-        doc = shots_doc("hospital")
-        out = ap.swap_location(doc, "hospital", "park", ["s01"])
+        doc = shots_doc("masjid")
+        out = ap.swap_location(doc, "masjid", "park", ["s01"])
         self.assertEqual(out["shots"][0]["location"], "park")
-        self.assertEqual(doc["shots"][0]["location"], "hospital")        # the original is untouched
+        self.assertEqual(doc["shots"][0]["location"], "masjid")        # the original is untouched
         with self.assertRaises(ValueError):
-            ap.swap_location(doc, "hospital", "atlantis")
+            ap.swap_location(doc, "masjid", "atlantis")
         with self.assertRaises(ValueError):
             ap.swap_location(doc, "bazaar", "park")
 
@@ -93,7 +93,7 @@ class Routes(unittest.TestCase):
         self.c.post(f"/v2/projects/{self.pid}/run", json={"step": "shots"})
         doc = self.c.get(f"/v2/projects/{self.pid}").get_json()["shots"]
         for s in doc["shots"]:
-            s.update(location="hospital", props=["prop.rickshaw"])
+            s.update(location="masjid", props=["prop.rickshaw"])
         self.c.put(f"/v2/projects/{self.pid}/shots", json=doc)
 
     def tearDown(self):
@@ -109,25 +109,25 @@ class Routes(unittest.TestCase):
 
     def test_plan_is_saved_in_assets_json(self):
         p = self.plan()
-        self.assertEqual(by_id(p)["hospital"]["status"], "unpainted")
+        self.assertEqual(by_id(p)["masjid"]["status"], "unpainted")
         with open(os.path.join(os.environ["STICKMAN_PROJECTS"], self.pid, "assets.json"), encoding="utf-8") as f:
             saved = json.load(f)
         self.assertEqual(saved["plan"]["summary"], p["summary"])
 
     def test_applying_the_offered_location_changes_the_shots(self):
-        to = by_id(self.plan())["hospital"]["options"][0]["to"]
-        r = self.apply(asset="hospital", action="use_location", to=to)
+        to = by_id(self.plan())["masjid"]["options"][0]["to"]
+        r = self.apply(asset="masjid", action="use_location", to=to)
         self.assertEqual(r.status_code, 200, r.get_json())
         locs = {s["location"] for s in self.c.get(f"/v2/projects/{self.pid}").get_json()["shots"]["shots"]}
         self.assertEqual(locs, {to})
-        self.assertNotIn("hospital", by_id(r.get_json()["plan"]))
+        self.assertNotIn("masjid", by_id(r.get_json()["plan"]))
 
     def test_only_offered_choices_are_accepted(self):
-        self.assertEqual(self.apply(asset="hospital", action="use_location", to="atlantis").status_code, 400)
-        self.assertEqual(self.apply(asset="hospital", action="build").status_code, 400)
+        self.assertEqual(self.apply(asset="masjid", action="use_location", to="atlantis").status_code, 400)
+        self.assertEqual(self.apply(asset="masjid", action="build").status_code, 400)
         self.assertEqual(self.apply(asset="prop.nothing", action="draw").status_code, 404)
         locs = {s["location"] for s in self.c.get(f"/v2/projects/{self.pid}").get_json()["shots"]["shots"]}
-        self.assertEqual(locs, {"hospital"})                              # nothing changed
+        self.assertEqual(locs, {"masjid"})                              # nothing changed
 
     def test_drawing_without_an_ai_says_so_and_changes_nothing(self):
         r = self.apply(asset="prop.rickshaw", action="draw")
