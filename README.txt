@@ -76,6 +76,22 @@ ELEVENLABS VOICES (optional, paid or free plan)
     speeding up or slowing down the voice (about -25% to +35%); if the script is too short or long the app says so.
   - The key is stored in config.json like the other keys (plain text, this PC only). Never share that file.
 
+VOICES FROM VOICE IDS (Director v2, step 1)
+-------------------------------------------
+  Give every role an ElevenLabs Voice ID, then write the script as  "Role: text"  (a line with no role uses the narrator):
+    PUT /v2/projects/<id>/voices   {"voices": {"Girl": "<voice id>"}, "narrator": "<voice id>", "gap": 0.4, "model": ""}
+  It is saved in the project as voices.json (ids only, never an API key). When the roles change the answer says
+  "roles_changed": true: run the "script" step again so "Girl: ..." is read as a line of the role Girl.
+  - One clip per line; a line starts and ends exactly where its clip does (no Whisper, no silence detection).
+  - Gap between lines: 0.4 s. A line ending in [pause] (1 s), [pause 2.5] (seconds, up to 3) or "..." gets a longer gap.
+    The gap is silence we add ourselves: no pause tag is ever sent to ElevenLabs (its docs: <break> does not work with
+    Eleven v3 / v4, and [pause] is not a documented tag). "..." inside a line stays in the spoken text and never splits a line.
+  - Cost before spending: POST /v2/projects/<id>/voice-estimate  (characters, new vs already cached, credits left).
+  - A clip is cached by (text, voice, model, settings): a re-render never pays twice. If credits run out or a rate limit
+    hits, the batch stops at that line, says which lines are finished (job: done_lines), and the next run continues there.
+  - One finished audio file + a script: lines are found from the pauses of the audio (ffmpeg silencedetect, -35 dB, 0.25 s).
+    If the number of speech blocks differs from the number of lines the times are estimated and you are told.
+
 STORYBOOK LOOK (painted scene, several characters)
 --------------------------------------------------
   Pick "Storybook" under Look in the app, or use the CLI:

@@ -18,7 +18,7 @@ from core.agents.schemas import SchemaError
 from core.assets import prop_art
 from core.assets.registry import LIBRARY_ROOT, AssetRegistry
 from core.project import format as pfmt
-from core import tts_eleven
+from core import tts_eleven, voice_lines
 from core.agents import voice_caster
 from core.character_profiles import load_profiles, voice_route
 
@@ -74,6 +74,11 @@ def _dir(pid, must_exist=True):
 @bp.errorhandler(LookupError)
 def _not_found(e):
     return jsonify({"error": str(e)}), 404
+
+
+@bp.errorhandler(tts_eleven.ElevenError)
+def _eleven_rejected(e):            # a bad voice id, a rejected key...: the person fixes the input, it is not a server fault
+    return jsonify({"error": str(e)}), 400
 
 
 @bp.errorhandler(SchemaError)
@@ -615,9 +620,59 @@ def _run_render(job_id, d, kw):
                 "cached": res["status"] == "cached"}
     except Exception as e:                       # the job table is the only place the UI can read a failure from
         done = {"status": "failed", "progress": 0, "message": "", "error": str(e), "output": None}
+        if isinstance(e, tts_eleven.VoiceBatchStopped):   # which lines are finished and saved, so the screen can say so
+            done.update(done_lines=e.done, stopped_at_line=e.line, total_lines=e.total)
     with host.JOBS_LOCK:
         host.JOBS[job_id] = done
         host._prune_jobs()
+
+# ------------------------------------------------------------------ voices of a project: which voice speaks which role
+MAX_ROLES = 30
+
+
+def _voice_cfg(d):
+    """voices.json as the keys the voice engine reads (see core.voice_lines.pick_voice)."""
+    v = _rd(d, "voices.json") or {}
+    out = {"role_voices": {voice_lines.norm_role(k): str(x) for k, x in (v.get("voices") or {}).items() if x},
+           "narrator_voice": str(v.get("narrator") or ""), "line_gap": voice_lines.clean_gap(v.get("gap"))}
+    if v.get("model"):
+        out["model"] = str(v["model"])
+    return out
+
+
+def _clean_voices(data):
+    voices = {}
+    for role, vid in (data.get("voices") or {}).items():
+        role = re.sub(r"\s+", " ", str(role or "")).strip()
+        if not role or len(role) > 40 or not voice_lines.norm_role(role):
+            raise ValueError(f"Invalid role name: {role[:40]!r}")
+        if vid:
+            voices[role] = tts_eleven.check_voice_id(vid)
+    if len(voices) > MAX_ROLES:
+        raise ValueError(f"At most {MAX_ROLES} roles.")
+    narrator = str(data.get("narrator") or "").strip()
+    model = str(data.get("model") or "").strip()
+    if model and not tts_eleven.MODEL_RE.fullmatch(model):
+        raise ValueError("Invalid model id.")
+    return {"voices": voices, "narrator": tts_eleven.check_voice_id(narrator) if narrator else "",
+            "gap": voice_lines.clean_gap(data.get("gap")), "model": model}
+
+
+@bp.get("/projects/<pid>/voices")
+def voices_get(pid):
+    d = _dir(pid)
+    return jsonify(_rd(d, "voices.json") or {"voices": {}, "narrator": "", "gap": voice_lines.DEFAULT_GAP, "model": ""})
+
+
+@bp.put("/projects/<pid>/voices")
+def voices_put(pid):
+    """Save the voice map: {voices: {role: voice_id}, narrator, gap, model}. Only ids, never an API key."""
+    d = _dir(pid)
+    saved = _clean_voices(request.get_json() or {})
+    before = pipeline.voice_roles(d)
+    pipeline._write(d, "voices.json", saved)
+    return jsonify(dict(saved, roles_changed=before != pipeline.voice_roles(d)))   # True: run the script step again
+
 
 def _speaker_routes(data):
     """{character id: {voice_id, model, settings}}: saved character profiles, overridden by what the screen sends
@@ -654,15 +709,20 @@ def voice_estimate(pid):
     strength = voice_caster.strength_of(data.get("delivery"))
     delivery = {e["line_id"]: e["settings"] for e in voice_caster.plan_delivery(
         script, _rd(d, "shots.json") or {"shots": []}, load_profiles(), strength)} if strength > 0 else {}
+    vcfg = _voice_cfg(d)
+    if vcfg.get("model"):
+        cfg = dict(cfg, model=vcfg["model"])
+    pauses = 0
     for line in script.get("lines") or []:
-        text = str(line.get("text") or "").strip()
+        text, pause = voice_lines.clean_line(str(line.get("text") or "").strip())
         if not text:
             continue
+        pauses += 1 if pause else 0
         speaker = str(line.get("speaker") or "")
-        route = dict(routes.get(speaker) or {})
+        route = dict(voice_lines.pick_voice({"role": line.get("role"), "speaker_id": speaker}, vcfg, routes, global_voice))
         if line.get("id") in delivery:
             route["settings"] = delivery[line["id"]]
-        vid = str(route.get("voice_id") or global_voice or "").strip()
+        vid = str(route.get("voice_id") or "").strip()
         model = str(route.get("model") or cfg.get("model") or "").strip()
         if vid:
             lines.append((vid, text, model, route.get("settings") or None))
@@ -675,7 +735,10 @@ def voice_estimate(pid):
     unassigned_chars = sum(characters[sp] for sp in unassigned)
     needed = int(round((estimate["new_characters"] + unassigned_chars) * rate))
     estimate.update({
-        "total_characters": sum(len(str(line.get("text") or "")) for line in script.get("lines") or []),
+        "total_characters": sum(characters.values()),
+        "lines": len(script.get("lines") or []),
+        "lines_with_longer_pause": pauses,
+        "gap_seconds": vcfg["line_gap"],
         "character_characters": characters,
         "unassigned_speakers": unassigned,
         "credit_rate": rate,
@@ -720,12 +783,16 @@ def render(pid):
         if not (cfg.get("eleven_api_key") or "").strip():
             raise ValueError("No ElevenLabs API key. Add one in Settings or choose another voice.")
         ecfg = _host._eleven_cfg(cfg)
+        vcfg = _voice_cfg(d)                  # the project's voice map: role -> voice, narrator, gap
+        ecfg.update(vcfg)
+        ecfg["natural_timing"] = not data.get("duration")   # the video follows the audio unless a length was asked for
         script = _rd(d, "script.json") or {}
         speakers = list(dict.fromkeys(str(ln.get("speaker") or "") for ln in script.get("lines") or [] if ln.get("text")))
+        spoken = [{"role": ln.get("role"), "speaker_id": str(ln.get("speaker") or "")} for ln in script.get("lines") or [] if ln.get("text")]
         routes = _speaker_routes(data)
         fallback = voice.split(":", 1)[1]
         fallback = "" if fallback == "auto" else tts_eleven.check_voice_id(fallback)
-        missing = [sp for sp in speakers if sp not in routes]
+        missing = voice_lines.uncovered(spoken, vcfg, routes, fallback)
         if missing and not fallback:
             # Nobody picked a voice for these characters: choose by gender / storyteller and remember it, so the
             # same character keeps the same voice (and the cached audio stays valid) in every later render.
@@ -735,11 +802,15 @@ def render(pid):
                 raise ValueError("These characters have no voice yet: " + ", ".join(missing) +
                                  ". Assign one in Audio > Character voices. (" + str(e) + ")")
             routes = _speaker_routes(data)
-            missing = [sp for sp in speakers if sp not in routes]
+            missing = voice_lines.uncovered(spoken, vcfg, routes, fallback)
             if missing:
                 raise ValueError("No voice could be chosen for: " + ", ".join(missing) + ".")
         if not fallback:
-            fallback = routes[speakers[0]]["voice_id"] if speakers and speakers[0] in routes else next(iter(routes.values()))["voice_id"]
+            fallback = (routes[speakers[0]]["voice_id"] if speakers and speakers[0] in routes else
+                        vcfg["narrator_voice"] or next(iter(vcfg["role_voices"].values()), "") or
+                        next(iter(routes.values()), {}).get("voice_id", ""))
+            if not fallback:
+                raise ValueError("No voice is set. Give every role a voice, or choose one voice for the whole video.")
         voice = "eleven:" + fallback
         kw["voice"] = voice
         kw["tts_cfg"] = ecfg

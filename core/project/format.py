@@ -5,6 +5,7 @@ THE one place that knows the project folder layout. The agents' step runner (cor
   my_video/
     project.json   schema_version, mode, per-step {hash, source, warnings, at, ...}
     brief.json  script.json  analysis.json  shots.json  assets.json
+    voices.json   (optional: which ElevenLabs voice speaks which role; an input, so it never makes a step stale)
     audio/  cache/  out/
 
 Rules:
@@ -79,6 +80,8 @@ def write_json(project_dir: str, name: str, obj: Any) -> None:
     try:
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(obj, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, _path(project_dir, name))
     except BaseException:   # the old file stays untouched and no half-written .tmp is left behind
         try:

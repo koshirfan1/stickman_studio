@@ -40,7 +40,9 @@ def _inputs(project_dir, step):
     if brief is None:
         raise RuntimeError("No brief.json: call init_project first.")
     if step == "script":
-        return brief, _hash({k: brief[k] for k in ("topic", "script", "language", "style", "minutes", "notes")})
+        mine = {k: brief[k] for k in ("topic", "script", "language", "style", "minutes", "notes")}
+        roles = voice_roles(project_dir)    # a new role in the voice map changes how 'Role: text' lines are read
+        return brief, (_hash(mine, roles) if roles else _hash(mine))
     script = read(project_dir, "script.json")
     if script is None:
         raise RuntimeError("No script.json yet: run the 'script' step first.")
@@ -87,7 +89,7 @@ def run_step(project_dir, step, cfg=None, force=False, ask_fn=None):
 
     warnings = []
     if step == "script":
-        source, script = _do_script(brief, cfg, ask_fn)
+        source, script = _do_script(brief, cfg, ask_fn, voice_roles(project_dir))
         _write(project_dir, "script.json", script)
     elif step == "shots":
         script = read(project_dir, "script.json")
@@ -103,9 +105,17 @@ def run_step(project_dir, step, cfg=None, force=False, ask_fn=None):
     return {"step": step, "status": "done", "source": source, "warnings": warnings}
 
 
-def _do_script(brief, cfg, ask_fn):
+def voice_roles(project_dir):
+    """Role names of the project's voice map (voices.json), sorted. Empty when the project has no voice map."""
+    try:
+        return sorted(((read(project_dir, "voices.json") or {}).get("voices") or {}).keys())
+    except fmt.ProjectFileError:
+        return []
+
+
+def _do_script(brief, cfg, ask_fn, roles=()):
     if brief["script"]:
-        return "user", script_writer.from_text(brief["script"], brief["language"])
+        return "user", script_writer.from_text(brief["script"], brief["language"], roles=roles)
     if not (ask_fn or (brief["use_ai"] and llm.ai_available(cfg))):
         raise RuntimeError("No AI is set up, so a script cannot be written from a topic. "
                            "Paste your own script, or add a key in Settings.")
@@ -246,6 +256,7 @@ def to_engine_scenes(script, shots_doc):
             raise RuntimeError("The shot plan does not match the script any more (a line has no shot). "
                                "Run the 'shots' step again.")
         scene = {"text": ln["text"], "theme": vocab.to_engine_theme(sh["time"], sh["weather"]),
+                 **({"role": ln["role"]} if ln.get("role") else {}),
                  "pose": vocab.to_engine_pose(sh["emotion"]), "speaker": order.index(ln["speaker"]),
                  "speaker_id": ln["speaker"],
                  "location": sh["location"], "time": sh["time"], "weather": sh["weather"]}
@@ -292,7 +303,9 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
     tts_cfg = tts_cfg or {}
     h = _hash(scenes, script.get("title"), script.get("subtitle"),
               [voice, float(duration), size, int(fps), look, bool(captions), music, float(music_vol), float(cap_scale),
-               tts_cfg.get("model"), tts_cfg.get("speaker_voices", {}), tts_cfg.get("line_settings")])
+               tts_cfg.get("model"), tts_cfg.get("speaker_voices", {}), tts_cfg.get("line_settings")]
+              + ([tts_cfg.get("role_voices"), tts_cfg.get("narrator_voice"), tts_cfg.get("line_gap"), tts_cfg.get("natural_timing")]
+                 if any(k in tts_cfg for k in ("role_voices", "narrator_voice", "line_gap", "natural_timing")) else []))
     last = fmt.get_step_status(project_dir, "render")
     if not force and last.get("hash") == h and last.get("out") == out and os.path.exists(out):
         return {"status": "cached", "output": out, "message": last.get("message", "")}

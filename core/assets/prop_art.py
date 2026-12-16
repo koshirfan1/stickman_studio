@@ -106,6 +106,8 @@ def save(prop_id, spec):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"id": prop_id, "name": str(spec.get("name") or "")[:60], "size": size, "origin": "generated",
                    "shapes": spec["shapes"]}, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())                                       # data on disk before the rename: no zero-filled file after a crash
     os.replace(tmp, path)
     _cache.pop(prop_id, None)
 

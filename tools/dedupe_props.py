@@ -85,6 +85,8 @@ def main(argv=None):
             m["source"] = "vector"
             with open(path + ".part", "w", encoding="utf-8") as f:
                 json.dump(m, f, ensure_ascii=False, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
             os.replace(path + ".part", path)
             merged += 1
         for m in p["remove"]:

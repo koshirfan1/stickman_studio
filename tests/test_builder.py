@@ -1,6 +1,7 @@
 """Builder agent: no second prop for the same name, AI props can be removed (recoverably), duplicates can be tidied."""
 import contextlib
 import io
+import json
 import os
 import shutil
 import sys
@@ -100,6 +101,35 @@ class DrawRoute(unittest.TestCase):
 
 
 class DedupeTool(Library):
+    """Works on its own duplicates (made in the temp copy), not on whatever the shipped library happens to hold:
+    the shipped library was deduplicated, and this tool must stay tested either way."""
+    def setUp(self):
+        super().setUp()
+        props = os.path.join(self.lib, "props")
+
+        def load(pid):
+            with open(os.path.join(props, pid + ".json"), encoding="utf-8") as f:
+                return json.load(f)
+
+        def write(m):
+            with open(os.path.join(props, m["id"] + ".json"), "w", encoding="utf-8") as f:
+                json.dump(m, f, ensure_ascii=False, indent=2)
+
+        for pid in ("prop.bed", "prop.sofa"):                       # AI-drawn copy of a prop that has a better drawing
+            m = load(pid)
+            m["id"] = pid + "_2"
+            m["params"] = dict(m["params"], shapes=m["params"]["shapes"][:4])
+            write(m)
+        board = load("prop.blackboard")                              # built-in without a drawing + two AI drawings of it
+        board.update(source="procedural", origin="builtin")
+        board["params"] = {k: v for k, v in board["params"].items() if k != "shapes"}
+        write(board)
+        base = load("prop.bed")
+        for suffix, n in (("_2", 8), ("_3", 4)):
+            m = dict(base, id="prop.blackboard" + suffix, names=board["names"], origin="generated", source="vector")
+            m["params"] = dict(base["params"], shapes=base["params"]["shapes"][:n])
+            write(m)
+
     def test_report_changes_nothing_and_apply_leaves_no_name_conflicts(self):
         before = sorted(os.listdir(os.path.join(self.lib, "props")))
         self.assertGreater(len(self.conflicts()), 0)

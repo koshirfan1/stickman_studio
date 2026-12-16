@@ -48,7 +48,11 @@ def normalize_script(data, repairs=None):
         if spk is None:
             repairs.append(f"line {len(lines) + 1}: unknown speaker '{spk_in}' -> {vocab.DEFAULT_SPEAKER}")
             spk = vocab.DEFAULT_SPEAKER
-        lines.append({"id": len(lines) + 1, "text": text, "speaker": spk})
+        line = {"id": len(lines) + 1, "text": text, "speaker": spk}
+        role = _s(raw.get("role"), 40)
+        if role:                       # the role as typed ('Girl'): picks the voice from the project's voice map
+            line["role"] = role
+        lines.append(line)
     if not lines:
         raise SchemaError("script has no lines")
     return {"schema_version": SCHEMA_VERSION, "language": _s(data.get("language")),
@@ -174,26 +178,39 @@ def normalize_shots(data, script, repairs=None):
 
 
 # ---- plain-text script input (user's own script, no AI needed) -----------------------------------------------------
-_SENT = re.compile(r"(?<=[.!?؟۔])\s+")
+_SENT = re.compile(r"(?:(?<=[!?؟۔])|(?<=[^.]\.))\s+")   # a sentence end; "..." is a pause inside a line, not an end
 _PREFIX = re.compile(r"^\s*([^\W\d_][\w .'\u0600-\u06ff-]{0,30}?)\s*[:：]\s*(.+)$")
 
 
-def parse_script_text(text, language="", title=""):
-    """A person's own script -> script dict. 'Gulu: kya hua?' sets the speaker (only for known characters)."""
+def parse_script_text(text, language="", title="", roles=()):
+    """A person's own script -> script dict. 'Gulu: kya hua?' sets the speaker (only for known characters).
+    `roles` = extra role names that have a voice in the project ('Girl', 'Maa'): 'Girl: hello' is then a line of the
+    role 'Girl' (spoken by its own voice) instead of the words 'Girl: hello'. A line with no role uses the narrator."""
+    known = {vocab_norm(r): str(r) for r in roles or () if vocab_norm(r)}
     lines = []
     for chunk in str(text or "").splitlines():
         chunk = chunk.strip()
         if not chunk:
             continue
-        speaker = vocab.DEFAULT_SPEAKER
+        speaker, role = vocab.DEFAULT_SPEAKER, ""
         m = _PREFIX.match(chunk)
         if m and vocab.resolve("cast", m.group(1)) and _norm_exact(m.group(1)):
             speaker, chunk = vocab.resolve("cast", m.group(1)), m.group(2).strip()
+            role = m.group(1).strip() if vocab_norm(m.group(1)) in known else ""
+        elif m and vocab_norm(m.group(1)) in known:
+            role, chunk = known[vocab_norm(m.group(1))], m.group(2).strip()
+            speaker = vocab.resolve("cast", role) or vocab.DEFAULT_SPEAKER
         for sent in _SENT.split(chunk):
             sent = sent.strip()
             if sent:
-                lines.append({"text": sent, "speaker": speaker})
+                lines.append({"text": sent, "speaker": speaker, **({"role": role} if role else {})})
     return normalize_script({"lines": lines, "language": language, "title": title})
+
+
+def vocab_norm(name):
+    """Same matching as voice_lines.norm_role: case, spacing and end punctuation do not matter."""
+    from core import voice_lines
+    return voice_lines.norm_role(name)
 
 
 def _norm_exact(name):

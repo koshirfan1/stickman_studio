@@ -52,6 +52,19 @@ class ElevenError(RuntimeError):
         self.status = status
 
 
+class VoiceBatchStopped(RuntimeError):
+    """A batch of per-line voices stopped (quota, rate limit, a rejected voice...). Every line before `line` is already
+    saved in the clip cache, so running the same batch again continues there without paying twice."""
+    def __init__(self, line, total, reason, status_code=None):
+        self.line, self.total, self.reason, self.status_code = line, total, str(reason).strip(), status_code
+        self.done = list(range(1, line))
+        finished = ("No line was finished yet." if not self.done else
+                    f"Line {self.done[0]} is finished and saved." if len(self.done) == 1 else
+                    f"Lines {self.done[0]}-{self.done[-1]} are finished and saved.")
+        super().__init__(f"ElevenLabs stopped at line {line} of {total}: {self.reason.rstrip('.')}. {finished} "
+                         "Run it again to continue from there; finished lines are not paid for twice.")
+
+
 # ------------------------------------------------------------------ low level
 def _headers(key, json_body=False, accept="application/json"):
     h = {"xi-api-key": key, "accept": accept, "user-agent": UA}
@@ -136,8 +149,25 @@ def pop_notes():
     return notes
 
 
+def _scrub(text, keys):
+    """An API key never appears in a message: it is replaced by its short label."""
+    for k in keys:
+        if len(k) >= 8:
+            text = text.replace(k, tag(k))
+    return text
+
+
 def _with_keys(cfg, fn):
     """Run fn(key, patient) with the stored keys, starting at the one that worked last."""
+    try:
+        return _with_keys_raw(cfg, fn)
+    except ElevenError as e:
+        keys = split_keys(cfg.get("api_key"))
+        e.args = (_scrub(str(e), keys),)
+        raise
+
+
+def _with_keys_raw(cfg, fn):
     global _last_ok
     keys = get_keys(cfg)
     n, fails = len(keys), []
@@ -261,6 +291,8 @@ def synth_cached(cfg, voice_id, text, model=None, settings=None):
         part = path + f".{os.getpid()}.part"
         with open(part, "wb") as f:
             f.write(audio)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(part, path)
         _prune_cache()
     except OSError:  # cache folder not writable: still work, just without caching

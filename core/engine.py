@@ -4,6 +4,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from core import scene as scene_mod
+from core import voice_lines
 from core import timeline as timeline_mod
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -84,44 +85,66 @@ def tts_build(sents, voice, speed, tmp):
     parts.append(np.zeros(int(SR * 0.35), dtype=np.float32))
     return np.concatenate(parts), timings
 
-def tts_eleven_build(sents, voice_id, duration, tmp, cfg, progress=None, scenes=None):
-    """ElevenLabs voice: each sentence is billed once (cached afterwards). The video length is
-    matched by speeding up / slowing down the audio locally with ffmpeg, never by speaking again."""
+def speech_blocks(audio_path, total, noise_db=-35, min_silence=0.25):
+    """[(start, end)] of the speech in one finished audio file, found from the pauses (ffmpeg silencedetect).
+    Returns [] when ffmpeg cannot read it."""
+    try:
+        r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-nostats", "-i", audio_path, "-af",
+                            f"silencedetect=noise={noise_db}dB:d={min_silence}", "-f", "null", "-"],
+                           capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return voice_lines.silence_blocks(r.stderr or "", total)
+
+def tts_eleven_build(sents, voice_id, duration, tmp, cfg, progress=None, scenes=None, pauses=None):
+    """ElevenLabs voice: one clip per line, each billed once (cached afterwards). The start and end of a line are the
+    exact length of its decoded clip, so no speech recognition or silence detection is needed.
+
+    cfg (all optional): role_voices / narrator_voice (project voice map, see voice_lines.pick_voice), speaker_voices
+    (saved character voices), line_settings, line_gap (seconds between lines; 0.25 when absent, as it always was),
+    natural_timing (True: speak at the natural speed and let the video follow the audio, instead of squeezing the
+    voice by up to 35% to fit `duration`). `pauses` = extra silence after a line (from voice_lines.clean_line)."""
     from core import tts_eleven
     P = progress or (lambda f, m: None)
-    lead, gap_s, tail = 0.4, 0.25, 0.35
+    lead, tail = 0.4, 0.35
+    gap_s = voice_lines.clean_gap(cfg.get("line_gap"), 0.25) if cfg.get("line_gap") is not None else 0.25
+    gaps = [voice_lines.line_gap((pauses[i] if pauses and i < len(pauses) else None), gap_s) for i in range(len(sents))]
     natural, chars = [], {"new": 0, "cached": 0}
     tts_eleven.pop_notes()  # forget messages of earlier renders
     routes = cfg.get("speaker_voices") if isinstance(cfg.get("speaker_voices"), dict) else {}
     for i, s in enumerate(sents):
         P(.03 + .15 * i / max(1, len(sents)), f"ElevenLabs voice {i + 1}/{len(sents)}...")
         scene = scenes[i] if scenes and i < len(scenes) else {}
-        speaker_id = scene.get("speaker_id")
-        route = routes.get(str(speaker_id), {}) if speaker_id is not None else {}
-        if not isinstance(route, dict):
-            route = {}
-        line_voice = tts_eleven.check_voice_id(str(route.get("voice_id") or voice_id))
-        line_model = str(route.get("model") or "").strip() or None
-        line_settings = route.get("settings") if isinstance(route.get("settings"), dict) else None
-        per_line = cfg.get("line_settings")           # VoiceCaster's delivery for this line (already includes the character's own)
-        if isinstance(per_line, list) and i < len(per_line) and isinstance(per_line[i], dict):
-            line_settings = per_line[i]
-        path, cached = tts_eleven.synth_cached(cfg, line_voice, s, line_model, line_settings or None)
+        route = voice_lines.pick_voice(scene, cfg, routes, voice_id)
+        try:
+            if not route.get("voice_id"):
+                raise tts_eleven.ElevenError(f"No voice is set for {scene.get('role') or scene.get('speaker_id') or 'this line'}.")
+            line_voice = tts_eleven.check_voice_id(str(route.get("voice_id") or ""))
+            line_model = str(route.get("model") or "").strip() or None
+            line_settings = route.get("settings") if isinstance(route.get("settings"), dict) else None
+            per_line = cfg.get("line_settings")       # VoiceCaster's delivery for this line (already includes the character's own)
+            if isinstance(per_line, list) and i < len(per_line) and isinstance(per_line[i], dict):
+                line_settings = per_line[i]
+            path, cached = tts_eleven.synth_cached(cfg, line_voice, s, line_model, line_settings or None)
+        except tts_eleven.ElevenError as e:           # quota, rate limit, rejected voice: stop cleanly, finished lines stay saved
+            raise tts_eleven.VoiceBatchStopped(i + 1, len(sents), str(e), e.status_code) from e
         chars["cached" if cached else "new"] += len(s)
         w = os.path.join(tmp, f"e{i}.wav"); to_wav(path, w)
         natural.append(read_wav(w)[1])
     speech = sum(len(x) for x in natural) / SR
-    room = duration - (lead + tail + gap_s * len(natural))
-    f = clamp(speech / room, .75, 1.35) if room > 0.5 else 1.35  # >1 = faster
-    if abs(f - 1) < .03: f = 1.0
-    gap = np.zeros(int(SR * gap_s), dtype=np.float32)
+    room = duration - (lead + tail + sum(gaps))
+    if cfg.get("natural_timing"):
+        f = 1.0
+    else:
+        f = clamp(speech / room, .75, 1.35) if room > 0.5 else 1.35  # >1 = faster
+        if abs(f - 1) < .03: f = 1.0
     parts, timings, t = [np.zeros(int(SR * lead), dtype=np.float32)], [], lead
     for i, x in enumerate(natural):
         if f != 1.0:
             a, b = os.path.join(tmp, f"n{i}.wav"), os.path.join(tmp, f"t{i}.wav")
             write_wav(a, SR, x); run([ffmpeg_exe(), "-y", "-loglevel", "error", "-i", a, "-filter:a", f"atempo={f:.4f}", b])
             x = read_wav(b)[1]
-        d = len(x) / SR; timings.append((t, t + d)); parts += [x, gap]; t += d + gap_s
+        d = len(x) / SR; timings.append((t, t + d)); parts += [x, np.zeros(int(SR * gaps[i]), dtype=np.float32)]; t += d + gaps[i]
     parts.append(np.zeros(int(SR * tail), dtype=np.float32))
     chars["notes"] = tts_eleven.pop_notes()
     return np.concatenate(parts), timings, f, chars
@@ -421,6 +444,10 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         else:
             sents = split_script(script)
         if not sents and not audio: raise RuntimeError("Please enter a script or choose an audio file.")
+        cleaned = [voice_lines.clean_line(x) for x in sents]
+        for k_, (spoken, _) in enumerate(cleaned):
+            if not spoken: raise RuntimeError(f"Line {k_ + 1} has only a pause marker. Put [pause] at the end of the line before it.")
+        sents, pauses = [c[0] for c in cleaned], [c[1] for c in cleaned]   # captions and voices never show or say a [pause] tag
         msg = ""
         # ---- 1. audio + timings
         if audio:
@@ -429,8 +456,12 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
             total = max(0.1, len(x) / sr0)
             n = max(1, int(math.ceil(total * fps))); env = envelope(x, sr0, fps, n)
             has_ts = bool(plan) and all(sc.get("start") is not None and sc.get("end") is not None for sc in plan)
+            blocks = speech_blocks(audio, total) if sents and not has_ts else []
+            by_silence = voice_lines.timings_from_blocks(blocks, len(sents)) if sents else None
             if has_ts:
                 timings = [(clamp(float(sc["start"]), 0.0, total), clamp(float(sc["end"]), 0.0, total)) for sc in plan]
+            elif by_silence:   # one speech block per line: the pauses of the audio say where each line is
+                timings = by_silence; msg = f" Lines placed by the pauses in the audio ({len(sents)} blocks)."
             elif not sents and not use_whisper:
                 timings = []
                 msg = " Whisper is off, so there are no captions."
@@ -455,6 +486,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                 act = np.where(env > .12)[0]; a0 = act[0] / fps if len(act) else .3; a1 = (act[-1] + 1) / fps if len(act) else total
                 wts = np.array([max(len(s), 1) for s in sents], dtype=float); cum = np.concatenate([[0], np.cumsum(wts)]) / wts.sum()
                 timings = [(a0 + (a1 - a0) * cum[i], a0 + (a1 - a0) * cum[i + 1] - .05) for i in range(len(sents))]
+                if blocks: msg = f" The audio has {len(blocks)} speech blocks for {len(sents)} lines, so the line times are estimated."
             audio_path = audio; msg = f"Audio length used: {total:.0f}s." + msg
         elif voice == "silent":
             total = float(duration); n = max(1, int(math.ceil(total * fps)))
@@ -468,7 +500,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         else:
             extra = ""
             if str(voice).startswith("eleven:"):
-                x, timings, f_, chars = tts_eleven_build(sents, voice.split(":", 1)[1], duration, tmp, tts_cfg or {}, P, plan)
+                x, timings, f_, chars = tts_eleven_build(sents, voice.split(":", 1)[1], duration, tmp, tts_cfg or {}, P, plan, pauses)
                 total = len(x) / SR
                 extra = f" ElevenLabs: {chars['new']} new characters billed, {chars['cached']} reused from cache."
                 if chars.get("notes"): extra += " " + " ".join(chars["notes"])

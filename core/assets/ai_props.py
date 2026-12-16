@@ -309,6 +309,8 @@ def save_prop(library_root, spec, names=None, tags=None, on_duplicate="number"):
     tmp = path + ".part"
     with open(tmp, "w", encoding="utf-8") as f:                    # write then rename, like the video output does
         json.dump(m, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())                                       # data on disk before the rename: no zero-filled file after a crash
     os.replace(tmp, path)
     return pid
 

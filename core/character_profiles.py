@@ -94,6 +94,8 @@ def save_profile(character_id, data):
     tmp = PROFILE_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(stored, f, ensure_ascii=False, indent=2)
+        f.flush()
+        os.fsync(f.fileno())                                       # data on disk before the rename: no zero-filled file after a crash
     os.replace(tmp, PROFILE_FILE)
     return next(row for row in load_profiles() if row["id"] == character_id)
 

@@ -40,6 +40,6 @@ def write(cfg, topic, minutes=1.0, language="English (UK)", style="Storytelling"
     return llm.call_json(cfg, SYSTEM, user, norm, max_tokens=min(8000, 1500 + words * 4), ask_fn=ask_fn)
 
 
-def from_text(text, language="", title=""):
-    """Own script: no AI, speaker prefixes like 'Gulu: ...' are understood."""
-    return schemas.parse_script_text(text, language=language, title=title)
+def from_text(text, language="", title="", roles=()):
+    """Own script: no AI, speaker prefixes like 'Gulu: ...' are understood, and so are the roles of the voice map."""
+    return schemas.parse_script_text(text, language=language, title=title, roles=roles)
