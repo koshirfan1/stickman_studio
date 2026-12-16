@@ -13,6 +13,7 @@ import difflib
 import math
 import re
 
+from core import props_plan
 from core.agents import vocab
 from core.assets import matching, prop_art
 from core.assets.registry import default_registry
@@ -159,7 +160,7 @@ def plan(shots_doc, wanted=None, drawn=None, can_build=False):
         for c in sh.get("cast_present") or []:
             used["character"].setdefault(c, []).append(sh["id"])
         used["location"].setdefault(sh["location"], []).append(sh["id"])
-        for p in sh.get("props") or []:
+        for p in props_plan.ids(sh.get("props")):
             used["prop"].setdefault(p, []).append(sh["id"])
     entries = []
     for kind, key in (("character", "cast"), ("location", "location"), ("prop", "prop")):
@@ -234,9 +235,9 @@ def attach_prop(shots_doc, prop_id, shot_ids):
     for s in out["shots"]:
         if s["id"] in (shot_ids or []):
             props = list(s.get("props") or [])
-            if prop_id in props:
+            if prop_id in props_plan.ids(props):
                 continue
-            if len(props) >= vocab.MAX_PROPS_PER_SHOT:
+            if len(props_plan.plain(props)) >= vocab.MAX_PROPS_PER_SHOT:
                 full.append(s["id"])
                 continue
             s["props"] = props + [prop_id]

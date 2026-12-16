@@ -12,6 +12,7 @@ and editing script.json re-plans the shots but does not re-write the script.
 """
 import os
 
+from core import props_plan
 from core.agents import SCHEMA_VERSION, director, llm, offline, reviewer, schemas, script_writer, vocab
 from core.assets import prop_art
 from core.project import format as fmt
@@ -64,7 +65,7 @@ def _drawn_state(shots):
     except Exception:
         return ""
     used_l = {s["location"] for s in shots["shots"]}
-    used_p = {p for s in shots["shots"] for p in s.get("props") or []}
+    used_p = {p for s in shots["shots"] for p in props_plan.ids(s.get("props"))}
     return sorted(used_l & d["location"]), sorted(used_p & d["prop"])
 
 
@@ -276,9 +277,9 @@ def to_engine_scenes(script, shots_doc, mouth="audio"):
         talk = sh.get("talk")                              # the shot's own choice wins over the project default
         if (mouth == "still") if talk is None else (not talk):
             scene["talk"] = False                          # only written when false: older plans stay exactly as they were
-        drawn = [p for p in sh.get("props") or [] if prop_art.has_art(p)]
+        drawn = [p for p in sh.get("props") or [] if prop_art.has_art(props_plan.prop_id(p))]
         if drawn:   # only props with a drawing change the picture; `prop_art` makes a redrawn prop count as a change
-            scene["props"], scene["prop_art"] = drawn, prop_art.fingerprint(drawn)
+            scene["props"], scene["prop_art"] = drawn, prop_art.fingerprint(props_plan.ids(drawn))
         scenes.append(scene)
     return scenes
 

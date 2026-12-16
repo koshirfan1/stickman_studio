@@ -6,6 +6,7 @@ They raise SchemaError only when nothing usable is left (e.g. zero lines).
 """
 import re
 
+from core import props_plan
 from core.agents import SCHEMA_VERSION, vocab
 
 
@@ -155,8 +156,13 @@ def normalize_shots(data, script, repairs=None):
         if len(present) > 3:
             repairs.append(f"{label}: at most three characters can appear; extra characters dropped")
             present = present[:3]
-        props = []
+        props, moving = [], []          # plain ids stand in the back row; objects place and move a prop freely (core/props_plan.py)
         for p in sh.get("props") or []:
+            if isinstance(p, dict):
+                o = props_plan.clean_object(p, lambda v: vocab.resolve("prop", v), repairs, label)
+                if o:
+                    moving.append(o)
+                continue
             pid = vocab.resolve("prop", p)
             if pid is None:
                 repairs.append(f"{label}: unknown prop '{_s(p)}' dropped")
@@ -165,6 +171,10 @@ def normalize_shots(data, script, repairs=None):
         if len(props) > vocab.MAX_PROPS_PER_SHOT:
             repairs.append(f"{label}: too many props, kept {vocab.MAX_PROPS_PER_SHOT}")
             props = props[:vocab.MAX_PROPS_PER_SHOT]
+        if len(moving) > props_plan.MAX_OBJECT_PROPS:
+            repairs.append(f"{label}: too many placed props, kept {props_plan.MAX_OBJECT_PROPS}")
+            moving = moving[:props_plan.MAX_OBJECT_PROPS]
+        props += moving
         cam = sh.get("camera") if isinstance(sh.get("camera"), dict) else {}
         camera = {"shot": cam.get("shot") if cam.get("shot") in vocab.CAMERA_SHOTS else "medium",
                   "move": cam.get("move") if cam.get("move") in vocab.CAMERA_MOVES else "none"}

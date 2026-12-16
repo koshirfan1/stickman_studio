@@ -123,13 +123,21 @@ def fingerprint(prop_ids):
     return hashlib.sha1(json.dumps(parts, sort_keys=True).encode("utf-8")).hexdigest()[:12] if parts else ""
 
 
-def image(prop_id, height_px, max_width_px=None):
-    """The prop as an RGBA picture exactly `height_px` tall (less if it would be wider than `max_width_px`), bottom edge = ground."""
+def base_image(prop_id):
+    """The prop drawn once at full size and trimmed (None when it has no drawing). A renderer keeps it and resizes it."""
     art = load(prop_id)
     if not art:
         return None
     from core.assets import ai_props
-    img = ai_props.render_prop({"shapes": art["shapes"]}, 512, trim=True)
+    return ai_props.render_prop({"shapes": art["shapes"]}, 512, trim=True)
+
+
+def image(prop_id, height_px, max_width_px=None, base=None):
+    """The prop as an RGBA picture exactly `height_px` tall (less if it would be wider than `max_width_px`), bottom edge = ground.
+    `base` = the picture base_image() gave, to skip drawing it again."""
+    img = base or base_image(prop_id)
+    if img is None:
+        return None
     h = max(2.0, float(height_px))
     w = img.width * h / img.height
     if max_width_px and w > max_width_px:

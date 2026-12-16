@@ -6,6 +6,7 @@ hospital will look like the bazaar, or that a prop has no drawing yet. Given the
 other or outside the picture, a prop hidden behind the cast. Every issue carries a `code` (stable, for the UI
 and for other agents) and, where there is an obvious way out, a `fix` that is only ever offered, never applied.
 """
+from core import props_plan
 from core.agents import vocab
 from core.assets.manifest import EMOTIONS, TIMES, WEATHERS
 from core.assets.registry import default_registry
@@ -104,7 +105,7 @@ def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0):
             add("error", sh["id"], "The speaker is not in the shot.")
         if sh["location"] not in vocab.LOCATIONS:
             add("error", sh["id"], f"Unknown location '{sh['location']}'.")
-        if len(sh["props"]) > vocab.MAX_PROPS_PER_SHOT:
+        if len(props_plan.plain(sh["props"])) > vocab.MAX_PROPS_PER_SHOT or len(props_plan.objects(sh["props"])) > props_plan.MAX_OBJECT_PROPS:
             add("warn", sh["id"], "Too many props in one shot.")
         if len(sh["cast_present"]) > 3:
             add("warn", sh["id"], "More characters than fit on screen.")
@@ -112,10 +113,10 @@ def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0):
         for c in sh["cast_present"]:
             if c not in vocab.CAST:
                 add("error", sh["id"], f"Unknown character '{c}'.", "unknown_cast")
-        for p in sh["props"]:
+        for p in props_plan.ids(sh["props"]):
             if p not in vocab.PROPS:
                 add("warn", sh["id"], f"Unknown prop '{p}'; it will not be shown.", "unknown_prop")
-        if len(set(sh["props"])) != len(sh["props"]):
+        if len(set(props_plan.plain(sh["props"]))) != len(props_plan.plain(sh["props"])):
             add("warn", sh["id"], "The same prop is listed twice in one shot.", "duplicate_prop")
         for field, allowed in (("time", TIMES), ("weather", WEATHERS), ("emotion", EMOTIONS)):
             if sh.get(field) not in allowed:
@@ -126,7 +127,7 @@ def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0):
         for sh in shots:
             if sh["location"] in vocab.LOCATIONS and sh["location"] not in drawn["location"]:
                 unpainted.setdefault(sh["location"], []).append(sh["id"])
-            for p in sh["props"]:
+            for p in props_plan.ids(sh["props"]):
                 if p in vocab.PROPS and p not in drawn["prop"]:
                     undrawn.setdefault(p, []).append(sh["id"])
         for loc, where in unpainted.items():

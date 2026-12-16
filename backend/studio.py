@@ -18,7 +18,7 @@ from core.agents.schemas import SchemaError
 from core.assets import prop_art
 from core.assets.registry import LIBRARY_ROOT, AssetRegistry
 from core.project import format as pfmt
-from core import tts_eleven, voice_casting, voice_library, voice_lines
+from core import props_plan, tts_eleven, voice_casting, voice_library, voice_lines
 from core.agents import voice_caster
 from core.character_profiles import load_profiles, voice_route
 
@@ -427,7 +427,7 @@ def _shot_pictures(script, shots, size, captions, only=None, fmt="JPEG"):
         cast_present = sh.get("cast_present") or []
         custom_cast = (() if sh.get("cast") == [] and not cast_present else
                        tuple(cast_present) if any(cid not in ("chacha", "gulu", "khala") for cid in cast_present) else None)
-        img = R.frame(40, 1.3, .7, sh.get("talk") is not False, vocab.to_engine_theme(sh["time"], sh["weather"]), text,
+        img = R.frame(40, props_plan.first_moment(sh.get("props"), 1.3), .7, sh.get("talk") is not False, vocab.to_engine_theme(sh["time"], sh["weather"]), text,
                       engine.POSES.get(vocab.to_engine_pose(sh["emotion"]), "n"), 0, order.index(sh["speaker"]),
                       (sh["location"], sh["time"], sh["weather"]), tuple(sh.get("props") or ()), custom_cast)
         out[sh["id"]] = _png(img, fmt, **({"quality": 82} if fmt == "JPEG" else {}))
@@ -440,7 +440,7 @@ def thumbs(pid):
     script, shots = _rd(d, "script.json"), _rd(d, "shots.json")
     if not (script and shots):
         return jsonify({"thumbs": {}})
-    art = prop_art.fingerprint([p for s in shots["shots"] for p in s.get("props") or []])    # a redrawn prop changes the pictures
+    art = prop_art.fingerprint([p for s in shots["shots"] for p in props_plan.ids(s.get("props"))])    # a redrawn prop changes the pictures
     key = (pid, pipeline._hash(script["lines"], shots["shots"], art))
     if key not in _THUMBS:
         if len(_THUMBS) > 24:
@@ -592,7 +592,7 @@ def project_assets(pid):
         for c in sh["cast_present"]:
             used["cast"][c] = used["cast"].get(c, 0) + 1
         used["location"][sh["location"]] = used["location"].get(sh["location"], 0) + 1
-        for p in sh["props"]:
+        for p in props_plan.ids(sh["props"]):
             used["prop"][p] = used["prop"].get(p, 0) + 1
     rows = []
     for kind, counts in used.items():

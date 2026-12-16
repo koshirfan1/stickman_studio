@@ -467,6 +467,7 @@ class StorybookRenderer(Renderer):
         super().__init__(W, H, title, sub, captions, style, cap_scale)
         self._bg = {}
         self._props = {}
+        self._prop_base, self._free_cache = {}, {}
         self._character_art = {}
         self._cache = {}
         self.focus = [None] * len(CAST)
@@ -508,9 +509,17 @@ class StorybookRenderer(Renderer):
         return self._props[prop_id]
 
     def layer_props(self, img, look, now, props=()):
-        """The props of the shot, standing in the back row behind the characters. A prop with no drawing is skipped."""
+        """The props of the shot, behind the characters: plain ids stand in the back row, prop objects are placed and moved
+        freely (core/props_plan.py). A prop with no drawing is skipped."""
         if not props:
             return img
+        plain = [p for p in props if isinstance(p, str)]
+        if plain:
+            img = self._layer_slot_props(img, look, plain)
+        free = [p for p in props if isinstance(p, dict)]
+        return self._layer_free_props(img, look, now, free) if free else img
+
+    def _layer_slot_props(self, img, look, props):
         from core.assets import prop_art
         items = []
         # the smallest prop gets the best-seen spot (a book hidden behind a character is lost); tall props show anyway
@@ -529,6 +538,49 @@ class StorybookRenderer(Renderer):
             ImageDraw.Draw(mask).ellipse([0, 0, sw - 1, sh_ - 1], fill=int(255 * sa))
             mask = mask.filter(ImageFilter.GaussianBlur(max(1.0, sh_ / 5)))
             img.paste(Image.new("RGB", mask.size, (52, 32, 24)), (fx - sw // 2, fy - sh_ // 2), mask)
+            img.paste(pic, (fx - pic.width // 2, fy - pic.height), pic)
+        return img
+
+    def _free_picture(self, prop_id, height_frac, scale):
+        """A placed prop at the size it has right now. The prop is drawn once at full size and resized from that; an explicit
+        height may be wider than the old 36% cap, it is only kept inside the frame's width."""
+        from core.assets import prop_art
+        if prop_id not in self._prop_base:
+            self._prop_base[prop_id] = prop_art.base_image(prop_id)
+        base = self._prop_base[prop_id]
+        if base is None:
+            return None
+        h = self.H * (height_frac if height_frac else prop_art.SIZE_HEIGHT[prop_art.size_of(prop_id)]) * scale
+        cap = self.W if height_frac else self.W * .36
+        key = (prop_id, round(h), round(cap))
+        if key not in self._free_cache:
+            if len(self._free_cache) > 240:
+                self._free_cache.clear()
+            self._free_cache[key] = prop_art.image(prop_id, h, max_width_px=cap, base=base)
+        return self._free_cache[key]
+
+    def _layer_free_props(self, img, look, now, objs):
+        from core import props_plan
+        sa = scn.shadow_alpha(look)
+        items = []
+        for o in objs:
+            st = props_plan.state_at(o, now)
+            if not st["visible"] or st["scale"] <= 0:
+                continue
+            pic = self._free_picture(st["id"], o.get("height"), st["scale"])
+            if pic is None and st["id"] != o["id"]:
+                pic = self._free_picture(o["id"], o.get("height"), st["scale"])   # the swap target has no drawing: keep the first
+            if pic is not None:
+                y = st["y"] + props_plan.bob_offset(o, now)
+                items.append((y, st["x"], pic, o.get("shadow", True)))
+        for y, x, pic, shadow in sorted(items, key=lambda t: t[0]):                # the one lower in the picture is in front
+            fy, fx = int(y * self.H), int(x * self.W)
+            if shadow:
+                sw, sh_ = int(pic.width * .95), max(6, int(pic.width * .16))
+                mask = Image.new("L", (sw, sh_), 0)
+                ImageDraw.Draw(mask).ellipse([0, 0, sw - 1, sh_ - 1], fill=int(255 * sa))
+                mask = mask.filter(ImageFilter.GaussianBlur(max(1.0, sh_ / 5)))
+                img.paste(Image.new("RGB", mask.size, (52, 32, 24)), (fx - sw // 2, fy - sh_ // 2), mask)
             img.paste(pic, (fx - pic.width // 2, fy - pic.height), pic)
         return img
 

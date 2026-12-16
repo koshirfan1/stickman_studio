@@ -74,7 +74,7 @@ def prop_boxes(props, size):
     W, H = size
     R = _renderer(W, H)
     out = []
-    shown = sorted(list(dict.fromkeys(props or ()))[:len(sb.PROP_SLOTS)], key=lambda p: prop_art.SIZES.index(prop_art.size_of(p)))
+    shown = sorted(list(dict.fromkeys(p for p in props or () if isinstance(p, str)))[:len(sb.PROP_SLOTS)], key=lambda p: prop_art.SIZES.index(prop_art.size_of(p)))
     for k, pid in enumerate(shown):
         pic = R._prop_picture(pid)
         if pic is None:

@@ -104,6 +104,21 @@ SILENT ACTING AND SHOTS WITH NOBODY (Director v2, step 2)
   Plans that use none of this are stored and drawn exactly as before (no new fields are written, frame hashes unchanged).
   The fake cast id "none" is not needed any more.
 
+PLACED AND MOVING PROPS (Director v2, step 3)
+---------------------------------------------
+  An entry of a shot's "props" is a plain id (as always: a fixed slot in the back row) or an object:
+    {"id": "prop.girl_walking_away", "x": .72, "y": .80, "height": .26,
+     "path": [{"t": 7.45, "x": .72, "y": .80, "scale": 1.0}, {"t": 10.19, "x": .90, "y": .62, "scale": .5, "ease": "out"}],
+     "bob": .004, "shadow": false, "visible": [7.45, 10.19], "swap": {"at": 9.35, "to": "prop.broken_heart"}}
+  x, y = fraction of the frame (y = the feet line). height = fraction of the frame height (beats the size class; a wide prop
+  is only kept inside the frame, not squeezed to 36% of its width). t, visible and swap.at are seconds from the start of the
+  video. path = keyframes, linear between them (ease: linear | in | out | inout; a keyframe's ease is the one of the move TO
+  it); before the first keyframe the prop waits there, after the last it stays. A keyframe without x, y or scale keeps the one
+  before. bob = vertical sine (fraction of the frame height). swap changes the picture at that second, not the place.
+  The one lower in the picture is drawn in front. Placed props are drawn behind the characters, like the back row.
+  Plain-id shots render exactly as before (a test pins the frame). Bad values are dropped with a note, never guessed.
+  Code: core/props_plan.py (validation + motion maths), StorybookRenderer.layer_props.
+
 VOICE LIBRARY: YOUR OWN SAVED VOICES (Director v2, step 1a)
 -----------------------------------------------------------
   Add a voice once by Voice ID; every project then casts from these voices. Saved in  ~/.stickman_studio/voices.json
