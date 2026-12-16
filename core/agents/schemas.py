@@ -133,13 +133,25 @@ def normalize_shots(data, script, repairs=None):
         tm = _pick("time", sh.get("time"), prev["time"], repairs, label)
         wx = _pick("weather", sh.get("weather"), prev["weather"], repairs, label)
         emo = vocab.resolve("emotion", sh.get("emotion")) or "neutral"
+        # `cast` (the Director's name for it) = [] means NOBODY is on screen (voice-over over a picture of the place).
+        # The older `cast_present` keeps its meaning: whatever it holds, the speaker is added. A stored no-cast shot has
+        # cast_present [] and cast [], so it survives being normalised again; a non-empty cast_present (an edit) wins over it.
+        new_cast = sh.get("cast") if isinstance(sh.get("cast"), list) else None
+        old_cast = sh.get("cast_present") if isinstance(sh.get("cast_present"), list) else []
+        nobody = new_cast is not None and not new_cast and not old_cast
         present = []
-        for c in sh.get("cast_present") or []:
+        for c in ([] if nobody else (new_cast or old_cast)):
             cid = vocab.resolve("cast", c)
             if cid and cid not in present:
                 present.append(cid)
-        if speaker not in present:
+        if not nobody and speaker not in present:
             present.insert(0, speaker)
+        talk = sh.get("talk")
+        if isinstance(talk, str):
+            talk = {"true": True, "yes": True, "false": False, "no": False}.get(talk.strip().lower(), talk)
+        if talk is not None and not isinstance(talk, bool):
+            repairs.append(f"{label}: 'talk' must be true or false; ignored")
+            talk = None
         if len(present) > 3:
             repairs.append(f"{label}: at most three characters can appear; extra characters dropped")
             present = present[:3]
@@ -161,7 +173,8 @@ def normalize_shots(data, script, repairs=None):
         transition = tr if changed else "cut"
         shots.append({"id": f"s{n:02d}", "line_ids": ids, "location": loc, "time": tm, "weather": wx,
                       "cast_present": present, "speaker": speaker, "emotion": emo, "props": props,
-                      "camera": camera, "transition_in": transition})
+                      "camera": camera, "transition_in": transition,
+                      **({"cast": []} if nobody else {}), **({} if talk is None else {"talk": talk})})
         prev = {"location": loc, "time": tm, "weather": wx}
         for c in present:
             if c not in cast_ids:

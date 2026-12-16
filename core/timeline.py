@@ -10,8 +10,8 @@ from collections import namedtuple
 
 from core import scene as scene_mod
 
-Segment = namedtuple("Segment", "start end text kind speaker theme look props cast_present", defaults=((), None))
-Moment = namedtuple("Moment", "text kind speaker theme look fade props cast_present", defaults=((), None))
+Segment = namedtuple("Segment", "start end text kind speaker theme look props cast_present talk", defaults=((), None, True))
+Moment = namedtuple("Moment", "text kind speaker theme look fade props cast_present talk", defaults=((), None, True))
 
 LEAD = .05
 TAIL = .25
@@ -26,14 +26,15 @@ class Timeline:
 
     @classmethod
     def build(cls, sents, timings, theme_list, look_list, kinds, speakers, default_theme="day", props_list=None,
-              cast_list=None):
+              cast_list=None, talk_list=None):
         """Parallel per-sentence lists (the shape the engine builds) -> a Timeline. `timings` may be empty: then there is
         no caption and no change of scene, only the first sentence's look."""
         segs = []
         for k, (s0, s1) in enumerate(timings[:len(sents)]):
             segs.append(Segment(s0, s1, sents[k], kinds[k], speakers[k], theme_list[k], look_list[k],
                                 tuple(props_list[k]) if props_list and k < len(props_list) else (),
-                                tuple(cast_list[k]) if cast_list and k < len(cast_list) and cast_list[k] is not None else None))
+                                tuple(cast_list[k]) if cast_list and k < len(cast_list) and cast_list[k] is not None else None,
+                                bool(talk_list[k]) if talk_list and k < len(talk_list) else True))
         tl = cls(segs, default_theme)
         tl._first = (theme_list[0], look_list[0]) if theme_list else None
         return tl
@@ -62,7 +63,7 @@ class Timeline:
         if i > 0 and seg.look != segs[i - 1].look and 0 <= now - seg.start < FADE:
             fade = 1 - (now - seg.start) / FADE
         return Moment(seg.text if shown else "", seg.kind if shown else "n", seg.speaker, seg.theme, seg.look, fade,
-                      seg.props, seg.cast_present)
+                      seg.props, seg.cast_present, seg.talk)
 
 
 def props_for(plan, sents):
@@ -80,11 +81,19 @@ def cast_for(plan, sents):
     result = []
     for scene in plan:
         cast = scene.get("cast_present")
-        if not isinstance(cast, (list, tuple)) or not any(cid not in builtin for cid in cast):
+        if isinstance(cast, (list, tuple)) and not cast:
+            result.append(())                      # an empty list is "nobody on screen", not "the default three"
+        elif not isinstance(cast, (list, tuple)) or not any(cid not in builtin for cid in cast):
             result.append(None)
         else:
             result.append(tuple(cast))
     return result
+
+
+def talk_for(plan, sents):
+    """Does the speaker's mouth follow the audio in each sentence's picture? (True unless the scene says talk: False.)"""
+    have = bool(plan) and len(plan) == len(sents)
+    return [bool(plan[k].get("talk", True)) if have else True for k in range(len(sents))]
 
 
 def looks_for(plan, sents, theme_list):

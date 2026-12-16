@@ -34,11 +34,16 @@ def nearest_drawn_location(location, drawn_locations):
     return best
 
 
+def _no_cast(sh):
+    """True for a shot the plan made on purpose with nobody on screen (a voice-over over the place and its props)."""
+    return sh.get("cast") == [] and not sh.get("cast_present")
+
+
 def _layout_issues(add, lines, shots, size, cap_scale):
     from core import layout
     W, H = size
     for sh in shots:
-        people = layout.character_boxes(sh["cast_present"], sh["speaker"], size)
+        people = [] if _no_cast(sh) else layout.character_boxes(sh["cast_present"], sh["speaker"], size)
         names = lambda ids: " and ".join(ids)      # noqa: E731
         for who in people:
             if layout.outside_fraction(who["box"], size) > OFF_SCREEN:
@@ -95,7 +100,7 @@ def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0):
     seen = []
     for sh in shots:
         seen.extend(sh["line_ids"])
-        if sh["speaker"] not in sh["cast_present"]:
+        if sh["speaker"] not in sh["cast_present"] and not _no_cast(sh):
             add("error", sh["id"], "The speaker is not in the shot.")
         if sh["location"] not in vocab.LOCATIONS:
             add("error", sh["id"], f"Unknown location '{sh['location']}'.")

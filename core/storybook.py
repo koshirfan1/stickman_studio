@@ -598,6 +598,8 @@ class StorybookRenderer(Renderer):
         speaker = max(0, min(len(character_ids) - 1, int(speaker or 0)))
         speaker_id = character_ids[speaker]
         present = cast_present if isinstance(cast_present, (list, tuple)) else ()
+        if isinstance(cast_present, (list, tuple)) and not cast_present:
+            return img                                     # a shot with no characters: only the place and its props
         selected = list(dict.fromkeys(cid for cid in present if cid in character_ids))
         if speaker_id not in selected:
             selected.insert(0, speaker_id)

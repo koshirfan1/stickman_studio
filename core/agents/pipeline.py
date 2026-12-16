@@ -239,7 +239,15 @@ def import_stk(stk_path, target_dir=None):
 
 
 # ---------------------------------------------------------------- bridge to today's renderer
-def to_engine_scenes(script, shots_doc):
+def project_mouth(project_dir):
+    """The project's default for how mouths move: "audio" (follow the voice, the default) or "still"."""
+    try:
+        return "still" if (read(project_dir, "brief.json") or {}).get("mouth") == "still" else "audio"
+    except fmt.ProjectFileError:
+        return "audio"
+
+
+def to_engine_scenes(script, shots_doc, mouth="audio"):
     """v2 plan -> the scene list core.engine.generate() understands (theme/pose/speaker per line).
 
     Today's renderer knows 3 themes, 3 poses and 3 speakers (the storybook cast), so richer data is mapped down.
@@ -261,8 +269,13 @@ def to_engine_scenes(script, shots_doc):
                  "speaker_id": ln["speaker"],
                  "location": sh["location"], "time": sh["time"], "weather": sh["weather"]}
         cast_present = sh.get("cast_present") or []
-        if any(cid not in ("chacha", "gulu", "khala") for cid in cast_present):
+        if sh.get("cast") == [] and not cast_present:
+            scene["cast_present"] = []                     # no characters in this shot
+        elif any(cid not in ("chacha", "gulu", "khala") for cid in cast_present):
             scene["cast_present"] = cast_present
+        talk = sh.get("talk")                              # the shot's own choice wins over the project default
+        if (mouth == "still") if talk is None else (not talk):
+            scene["talk"] = False                          # only written when false: older plans stay exactly as they were
         drawn = [p for p in sh.get("props") or [] if prop_art.has_art(p)]
         if drawn:   # only props with a drawing change the picture; `prop_art` makes a redrawn prop count as a change
             scene["props"], scene["prop_art"] = drawn, prop_art.fingerprint(drawn)
@@ -270,11 +283,11 @@ def to_engine_scenes(script, shots_doc):
     return scenes
 
 
-def plan_hash(script, shots_doc):
+def plan_hash(script, shots_doc, mouth="audio"):
     """Fingerprint of everything that changes the picture or the words of a video (None if the plan cannot be rendered yet).
     A render whose fingerprint differs from the current plan is out of date."""
     try:
-        return _hash(to_engine_scenes(script, shots_doc), script.get("title"), script.get("subtitle"))
+        return _hash(to_engine_scenes(script, shots_doc, mouth), script.get("title"), script.get("subtitle"))
     except (KeyError, ValueError, TypeError, RuntimeError):
         return None
 
@@ -295,7 +308,8 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
     script, shots = read(project_dir, "script.json"), read(project_dir, "shots.json")
     if script is None or shots is None:
         raise RuntimeError("Nothing to render yet: run the script and shots steps first.")
-    scenes = to_engine_scenes(script, shots)
+    mouth = project_mouth(project_dir)
+    scenes = to_engine_scenes(script, shots, mouth)
     if not duration:
         duration = max(6.0, round(sum(len(sc["text"].split()) for sc in scenes) / 2.5, 1))
     out = os.path.abspath(out or os.path.join(project_dir, "out", "video.mp4"))
@@ -316,5 +330,5 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
         scenes=scenes, style={"look": look}, music=music, music_vol=float(music_vol), cap_scale=float(cap_scale),
         tts_cfg=tts_cfg, use_whisper=False)
     fmt.mark_step_done(project_dir, "render", h, "engine",
-                       extra={"out": path, "message": msg, "plan": plan_hash(script, shots)})
+                       extra={"out": path, "message": msg, "plan": plan_hash(script, shots, mouth)})
     return {"status": "done", "output": path, "message": msg}

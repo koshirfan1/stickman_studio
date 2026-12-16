@@ -35,7 +35,7 @@ def _drawn():
 
 
 RENDER_LOOKS = ("storybook", "stickman")
-BRIEF_FIELDS = ("topic", "script", "language", "style", "minutes", "notes", "use_ai", "mode", "size", "platform")
+BRIEF_FIELDS = ("topic", "script", "language", "style", "minutes", "notes", "use_ai", "mode", "size", "platform", "mouth")
 
 
 def register(app, host):
@@ -122,7 +122,7 @@ def view(d):
     if last.get("out"):
         render = {"out": last["out"], "exists": os.path.exists(last["out"]), "at": last.get("at"),
                   "message": last.get("message", ""),
-                  "stale": bool(script and shots and last.get("plan") != pipeline.plan_hash(script, shots))}
+                  "stale": bool(script and shots and last.get("plan") != pipeline.plan_hash(script, shots, pipeline.project_mouth(d)))}
     return {"id": os.path.basename(d), "brief": _rd(d, "brief.json"), "script": script, "analysis": _rd(d, "analysis.json"),
             "shots": shots, "review": _rd(d, "review.json"), "steps": _step_states(d), "render": render}
 
@@ -333,6 +333,8 @@ def put_brief(pid):
         raise ValueError("Give a topic or your own script.")
     if brief.get("mode") not in ("step", "auto"):
         brief["mode"] = "step"
+    if "mouth" in brief and brief["mouth"] not in ("audio", "still"):
+        raise ValueError("Mouth must be 'audio' (follows the voice) or 'still'.")
     pipeline._write(d, "brief.json", brief)
     return jsonify(view(d))
 
@@ -423,8 +425,9 @@ def _shot_pictures(script, shots, size, captions, only=None, fmt="JPEG"):
             R.focus = [None] * len(R.focus)       # every picture starts from rest, not from the previous shot's movement
         text = by_id[sh["line_ids"][0]]["text"] if captions else ""
         cast_present = sh.get("cast_present") or []
-        custom_cast = tuple(cast_present) if any(cid not in ("chacha", "gulu", "khala") for cid in cast_present) else None
-        img = R.frame(40, 1.3, .7, True, vocab.to_engine_theme(sh["time"], sh["weather"]), text,
+        custom_cast = (() if sh.get("cast") == [] and not cast_present else
+                       tuple(cast_present) if any(cid not in ("chacha", "gulu", "khala") for cid in cast_present) else None)
+        img = R.frame(40, 1.3, .7, sh.get("talk") is not False, vocab.to_engine_theme(sh["time"], sh["weather"]), text,
                       engine.POSES.get(vocab.to_engine_pose(sh["emotion"]), "n"), 0, order.index(sh["speaker"]),
                       (sh["location"], sh["time"], sh["weather"]), tuple(sh.get("props") or ()), custom_cast)
         out[sh["id"]] = _png(img, fmt, **({"quality": 82} if fmt == "JPEG" else {}))

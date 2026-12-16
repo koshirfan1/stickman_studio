@@ -529,6 +529,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         look_list = timeline_mod.looks_for(plan, sents, th_list)
         props_list = timeline_mod.props_for(plan, sents)
         cast_list = timeline_mod.cast_for(plan, sents)
+        talk_list = timeline_mod.talk_for(plan, sents)
         if plan and len(plan) == len(sents):
             kinds = [POSES.get(sc.get("pose", "normal"), "n") for sc in plan]
         else:
@@ -549,12 +550,12 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         try:
             ff = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=errlog, creationflags=NOWIN)
             tl = timeline_mod.Timeline.build(sents, timings, th_list, look_list, kinds, speakers,
-                                             theme if theme in THEMES else "day", props_list, cast_list)
+                                             theme if theme in THEMES else "day", props_list, cast_list, talk_list)
             try:
                 for i in range(n):
                     now = i / fps
                     m = tl.at(now)
-                    ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]), m.theme, m.text, m.kind, m.fade,
+                    ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]) and m.talk, m.theme, m.text, m.kind, m.fade,
                                            m.speaker, m.look, m.props, m.cast_present).tobytes())
                     if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")
                 ff.stdin.close()

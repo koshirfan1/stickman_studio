@@ -92,6 +92,18 @@ VOICES FROM VOICE IDS (Director v2, step 1)
   - One finished audio file + a script: lines are found from the pauses of the audio (ffmpeg silencedetect, -35 dB, 0.25 s).
     If the number of speech blocks differs from the number of lines the times are estimated and you are told.
 
+SILENT ACTING AND SHOTS WITH NOBODY (Director v2, step 2)
+---------------------------------------------------------
+  Per shot (PUT /v2/projects/<id>/shots, or written by the AI):
+    "talk": false      the speaker's mouth stays still while the audio plays (true = default, mouth follows the voice)
+    "cast": []         nobody is in the shot: only the place and its props are drawn, and no speaker is added
+    "cast": ["gulu"]   same meaning as cast_present (the speaker is still added automatically)
+  Only an explicit  "cast": []  means nobody. The older  "cast_present": []  keeps its meaning (the speaker is added),
+  and a missing field still gives the default cast. A person's later non-empty cast_present edit wins over an old "cast": [].
+  Project default: PUT /v2/projects/<id>/brief  {"mouth": "audio"|"still"}.  A shot's own "talk" always beats the project value.
+  Plans that use none of this are stored and drawn exactly as before (no new fields are written, frame hashes unchanged).
+  The fake cast id "none" is not needed any more.
+
 STORYBOOK LOOK (painted scene, several characters)
 --------------------------------------------------
   Pick "Storybook" under Look in the app, or use the CLI:
