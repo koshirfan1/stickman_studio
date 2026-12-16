@@ -367,6 +367,26 @@ def list_voices(cfg, errors=None):
     return sorted(merged.values(), key=lambda v: (v["category"] != "premade", v["name"].lower()))
 
 
+def get_voice(cfg, voice_id):
+    """Details of ONE voice by id (GET /v1/voices/{voice_id}): {voice_id, name, category, labels, description,
+    verified_languages, preview_url}. Only the id (in the URL) and the key (in a header) are sent. A voice of the shared
+    Voice Library that the account has not added answers 404, which the caller reports plainly."""
+    voice_id = check_voice_id(voice_id)
+
+    def one(key, patient):
+        _, raw = _request("GET", f"{BASE}/v1/voices/{voice_id}", _headers(key))
+        d = json.loads(raw.decode("utf-8"))
+        if not isinstance(d, dict):
+            raise ElevenError("ElevenLabs sent an answer this app cannot read.")
+        langs = [x for x in (d.get("verified_languages") or []) if isinstance(x, dict)]
+        return {"voice_id": voice_id, "name": str(d.get("name") or ""), "category": str(d.get("category") or ""),
+                "labels": {str(k): str(v) for k, v in (d.get("labels") or {}).items()} if isinstance(d.get("labels"), dict) else {},
+                "description": str(d.get("description") or "")[:300],
+                "verified_languages": [str(x.get("language") or "") for x in langs if x.get("language")],
+                "preview_url": str(d.get("preview_url") or "")}
+    return _with_keys(cfg, one)
+
+
 def list_models(cfg):
     """Text-to-speech models with their languages (taken from the first key that works)."""
     def one(key, patient):

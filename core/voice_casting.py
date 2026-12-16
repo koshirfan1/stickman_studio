@@ -116,3 +116,97 @@ def suggest(profiles, voices, speakers=None, used=None, overwrite=False):
             reason += " (gender not set for this character)"
         out.append({"id": p["id"], "voice_id": v["id"], "voice_name": v["name"], "reason": reason, "changed": True})
     return out
+
+
+# ------------------------------------------------------------------ casting from the person's own Voice Library
+_LIB_AGE = ["child", "young", "adult", "old"]
+_CHAR_TO_LIB_AGE = {"child": "child", "young": "young", "adult": "adult", "older": "adult", "elderly": "old"}
+SUITABLE_MIN = -100          # below this a voice is the wrong gender or age for the role: it is never used
+
+
+def _lib_score(profile, voice, default_narrator):
+    """How well a saved voice fits a role. Wrong gender, or a child voice for a grown-up, scores below SUITABLE_MIN."""
+    g, vg = profile.get("gender") or "neutral", voice.get("gender") or "unknown"
+    want = _CHAR_TO_LIB_AGE.get(profile.get("age_group") or "adult", "adult")
+    va = voice.get("age") or "adult"
+    score, why = 0, []
+    if vg == "child":                                   # a child voice with no gender
+        if want == "child":
+            score += 60
+            why.append("child voice")
+        else:
+            score -= 200
+    elif g in ("male", "female"):
+        if vg == g:
+            score += 100
+            why.append(g)
+        elif vg in ("male", "female"):
+            score -= 200
+        else:
+            score -= 20                                 # gender not saved for this voice: possible, not preferred
+    if va == "child" and want != "child":
+        score -= 300                                    # a grown-up never gets a child's voice, whatever else fits
+    elif want == "child" and va != "child":
+        score -= 15
+    else:
+        gap = abs(_LIB_AGE.index(va) - _LIB_AGE.index(want))
+        score += {0: 30, 1: 10}.get(gap, 0)
+        if gap == 0:
+            why.append(va)
+    tags = set(voice.get("tags") or [])
+    if profile.get("storyteller"):
+        if "narrator" in tags:
+            score += 80
+            why.append("narrator voice")
+        if default_narrator and voice.get("id") == default_narrator:
+            score += 30
+            why.append("your default narrator")
+    elif "narrator" in tags:
+        score -= 10                                     # keep the narrator voice for the narrator
+    words = set(re.findall(r"[a-z]+", str(profile.get("text") or "").lower()))
+    hits = [t for t in tags if t in words]
+    score += 15 * min(3, len(hits))
+    why += [f"tag '{t}'" for t in hits[:3]]
+    if voice.get("favourite"):
+        score += 5
+    return score, why
+
+
+def suggest_from_library(profiles, library, default_narrator="", overrides=None, taken=()):
+    """Pick a saved voice for every role. profiles: [{role, gender, age_group, storyteller, text}] (see
+    voice_library.profile_for_role). library: the saved voices. overrides: {role: local id} the person chose (kept);
+    taken: local ids already used elsewhere (they count as used).
+    A voice goes to one role only while an unused fitting voice exists; when the library has too few fitting voices
+    a role shares one and says so (status "shared"); when nothing fits, the role "needs_voice" (never a stock voice).
+    Returns rows in profile order: [{role, local_id, voice_id, voice_name, status: ok|shared|needs_voice, reason}]."""
+    overrides = overrides or {}
+    by_id = {v["id"]: v for v in library}
+    rows, used = {}, set(taken)
+    for p in profiles:                                   # what the person chose stays
+        v = by_id.get(overrides.get(p["role"]))
+        if v:
+            used.add(v["id"])
+            rows[p["role"]] = {"role": p["role"], "local_id": v["id"], "voice_id": v["voice_id"], "voice_name": v["name"],
+                               "status": "ok", "reason": "chosen by you"}
+    todo = [p for p in profiles if p["role"] not in rows]
+    # storyteller first, then roles with a known gender (fewest fitting voices), then the rest; fixed order = same cast
+    todo.sort(key=lambda p: (not p.get("storyteller"), (p.get("gender") or "neutral") == "neutral", str(p["role"]).lower()))
+    for p in todo:
+        scored = []
+        for v in sorted(library, key=lambda x: (x["name"].lower(), x["id"])):
+            sc, why = _lib_score(p, v, default_narrator)
+            if sc >= SUITABLE_MIN:
+                scored.append((v["id"] not in used, sc, v, why))
+        if not scored:
+            rows[p["role"]] = {"role": p["role"], "local_id": "", "voice_id": "", "voice_name": "", "status": "needs_voice",
+                               "reason": "no saved voice fits this role: pick one or add a voice"}
+            continue
+        fresh, sc, v, why = max(scored, key=lambda t: (t[0], t[1]))
+        used_before = not fresh
+        used.add(v["id"])
+        reason = ", ".join(why) or "best saved voice available"
+        if used_before:
+            reason += "; shared because your library has no other fitting voice"
+        rows[p["role"]] = {"role": p["role"], "local_id": v["id"], "voice_id": v["voice_id"], "voice_name": v["name"],
+                           "status": "shared" if used_before else "ok", "reason": reason}
+    return [rows[p["role"]] for p in profiles]

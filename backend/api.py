@@ -16,7 +16,7 @@ from flask import Flask, request, jsonify
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT_DIR)
 
-from core import ai, tts_eleven, voice_casting
+from core import ai, tts_eleven, voice_casting, voice_library
 
 
 def voice_caster_delivery(emotion, profile, strength):
@@ -337,6 +337,8 @@ def character_profile(character_id):
 def auto_cast(speakers, overwrite=False, cfg=None):
     """Give every listed character a voice that fits (male/female/storyteller), save it in the profile and return
     the choices. Characters that are locked or already have a voice are kept unless overwrite is set."""
+    if voice_library.load()["voices"]:            # the person keeps their own voices: cast from those, never from stock voices
+        return voice_library.cast_characters(speakers, overwrite)
     cfg = cfg or _eleven_cfg(load_cfg())
     voices = tts_eleven.list_voices(cfg)
     chosen = voice_casting.suggest(load_profiles(), voices, speakers=speakers, overwrite=overwrite)

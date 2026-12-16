@@ -18,7 +18,7 @@ from core.agents.schemas import SchemaError
 from core.assets import prop_art
 from core.assets.registry import LIBRARY_ROOT, AssetRegistry
 from core.project import format as pfmt
-from core import tts_eleven, voice_lines
+from core import tts_eleven, voice_casting, voice_library, voice_lines
 from core.agents import voice_caster
 from core.character_profiles import load_profiles, voice_route
 
@@ -657,14 +657,25 @@ def _clean_voices(data):
     model = str(data.get("model") or "").strip()
     if model and not tts_eleven.MODEL_RE.fullmatch(model):
         raise ValueError("Invalid model id.")
-    return {"voices": voices, "narrator": tts_eleven.check_voice_id(narrator) if narrator else "",
-            "gap": voice_lines.clean_gap(data.get("gap")), "model": model}
+    out = {"voices": voices, "narrator": tts_eleven.check_voice_id(narrator) if narrator else "",
+           "gap": voice_lines.clean_gap(data.get("gap")), "model": model}
+    refs = {}                                  # which saved library voice each role came from (local ids, never a key)
+    for role, lid in (data.get("refs") or {}).items():
+        if lid and re.fullmatch(r"vl-[0-9a-f]{8}", str(lid)) and role in voices:
+            refs[role] = str(lid)
+    if refs:
+        out["refs"] = refs
+    if re.fullmatch(r"vl-[0-9a-f]{8}", str(data.get("narrator_ref") or "")) and narrator:
+        out["narrator_ref"] = data["narrator_ref"]
+    return out
 
 
 @bp.get("/projects/<pid>/voices")
 def voices_get(pid):
     d = _dir(pid)
-    return jsonify(_rd(d, "voices.json") or {"voices": {}, "narrator": "", "gap": voice_lines.DEFAULT_GAP, "model": ""})
+    doc = _rd(d, "voices.json") or {"voices": {}, "narrator": "", "gap": voice_lines.DEFAULT_GAP, "model": ""}
+    problems = voice_library.project_problems(doc, voice_library.load())     # a library voice that was deleted since
+    return jsonify(dict(doc, problems=problems) if problems else doc)
 
 
 @bp.put("/projects/<pid>/voices")
@@ -675,6 +686,136 @@ def voices_put(pid):
     before = pipeline.voice_roles(d)
     pipeline._write(d, "voices.json", saved)
     return jsonify(dict(saved, roles_changed=before != pipeline.voice_roles(d)))   # True: run the script step again
+
+
+# ------------------------------------------------------------------ Voice Library: the person's own saved voices
+NARRATOR = "Narrator"
+
+
+def _lib_view(doc):
+    return {"voices": doc["voices"], "default_narrator": doc["default_narrator"], "count": len(doc["voices"])}
+
+
+@bp.get("/voice-library")
+def vl_list():
+    return jsonify(_lib_view(voice_library.load()))
+
+
+@bp.post("/voice-library/lookup")
+def vl_lookup():
+    """Ask ElevenLabs for the details of a Voice ID and return them as form fields. A failed lookup is not an error
+    for the person: they can still save the voice by typing its name and gender."""
+    vid = tts_eleven.check_voice_id((request.get_json() or {}).get("voice_id"))     # a bad id never reaches the network
+    twin = voice_library.find(voice_library.load(), vid)
+    base = {"prefill": {"voice_id": vid}, "already_saved": twin["name"] if twin else ""}
+    hand = " You can still save the voice: type its name and gender yourself."
+    cfg = _host._eleven_cfg(_host.load_cfg())
+    if not (cfg.get("api_key") or "").strip():
+        return jsonify(dict(base, ok=False, error="No ElevenLabs API key is saved, so the voice details cannot be read." + hand))
+    try:
+        info = tts_eleven.get_voice(cfg, vid)
+    except tts_eleven.ElevenError as e:
+        return jsonify(dict(base, ok=False, error=str(e) + hand))
+    except Exception:
+        return jsonify(dict(base, ok=False, error="The voice details could not be read." + hand))
+    return jsonify(dict(base, ok=True, prefill=voice_library.prefill_from_api(info)))
+
+
+@bp.post("/voice-library")
+def vl_add():
+    entry = voice_library.add(request.get_json() or {})
+    return jsonify(dict(_lib_view(voice_library.load()), voice=entry)), 201
+
+
+@bp.put("/voice-library/<lid>")
+def vl_update(lid):
+    entry = voice_library.update(lid, request.get_json() or {})
+    return jsonify(dict(_lib_view(voice_library.load()), voice=entry))
+
+
+@bp.delete("/voice-library/<lid>")
+def vl_delete(lid):
+    """A voice that saved projects use is only deleted after the person confirms ({"confirm": true})."""
+    entry = voice_library.find(voice_library.load(), lid)
+    if not entry:
+        raise LookupError("That voice is not in your library.")
+    users = voice_library.used_by(projects_root(), entry)
+    if users and not (request.get_json(silent=True) or {}).get("confirm"):
+        return jsonify({"error": f"'{entry['name']}' is used by {len(users)} saved project(s). Delete it anyway?",
+                        "needs_confirm": True, "used_by": users}), 409
+    voice_library.delete(lid)
+    return jsonify(dict(_lib_view(voice_library.load()), deleted=entry["id"], used_by=users))
+
+
+@bp.post("/voice-library/sample")
+def vl_sample():
+    """Play sample: one short line in that voice. Without {"confirm": true} nothing is spent: the answer says how many
+    characters it would cost (0 when the same line was made before). The clip is cached by (voice, model, text)."""
+    data = request.get_json() or {}
+    entry = voice_library.find(voice_library.load(), data.get("id") or data.get("voice_id"))
+    vid = entry["voice_id"] if entry else tts_eleven.check_voice_id(data.get("voice_id"))
+    text = re.sub(r"\s+", " ", str(data.get("text") or voice_library.SAMPLE_TEXT)).strip()
+    if not 5 <= len(text) <= 120:
+        raise ValueError("The sample text must be 5 to 120 characters.")
+    cfg = _host._eleven_cfg(_host.load_cfg())
+    if not (cfg.get("api_key") or "").strip():
+        raise ValueError("No ElevenLabs API key. Add one in Settings to hear a sample.")
+    model = str(data.get("model") or cfg.get("model") or "").strip() or tts_eleven.resolve_model(cfg)
+    status = tts_eleven.cache_status(cfg, [(vid, text, model)])
+    if not data.get("confirm"):
+        return jsonify({"needs_confirm": True, "characters": len(text), "new_characters": status["new_characters"],
+                        "cached": status["new_characters"] == 0, "text": text})
+    path, cached = tts_eleven.synth_cached(cfg, vid, text, model)
+    return jsonify({"ok": True, "path": path, "cached": cached, "characters": len(text), "notes": tts_eleven.pop_notes()})
+
+
+def _project_roles(d, asked=None):
+    """Roles to cast: the ones the screen sent, else the roles of the voice map and the script, and the narrator."""
+    names = list(asked) if isinstance(asked, list) else (
+        list(((_rd(d, "voices.json") or {}).get("voices") or {}).keys()) +
+        [str(ln.get("role")) for ln in (_rd(d, "script.json") or {}).get("lines") or [] if ln.get("role")] + [NARRATOR])
+    roles = []
+    for r in names:
+        r = re.sub(r"\s+", " ", str(r or "")).strip()
+        if not r or len(r) > 40 or not voice_lines.norm_role(r):
+            raise ValueError(f"Invalid role name: {r[:40]!r}")
+        if all(voice_lines.norm_role(r) != voice_lines.norm_role(x) for x in roles):
+            roles.append(NARRATOR if voice_lines.norm_role(r) == "narrator" else r)
+    if len(roles) > MAX_ROLES:
+        raise ValueError(f"At most {MAX_ROLES} roles.")
+    return roles
+
+
+@bp.post("/projects/<pid>/voices/cast")
+def voices_cast(pid):
+    """Cast the project's roles from the Voice Library: {roles?, overrides?: {role: library id}, apply?}. Never uses a stock
+    voice: a role nothing fits is reported as needs_voice. With apply, the choices are saved in the project (ids only)."""
+    d, data = _dir(pid), request.get_json() or {}
+    lib = voice_library.load()
+    if not lib["voices"]:
+        raise ValueError("Your Voice Library is empty. Add a voice first (Voices > Add by Voice ID).")
+    roles = _project_roles(d, data.get("roles"))
+    chars = load_profiles()
+    over = {r: str(v) for r, v in (data.get("overrides") or {}).items() if r in roles and v}
+    rows = voice_casting.suggest_from_library([voice_library.profile_for_role(r, chars) for r in roles], lib["voices"],
+                                              lib["default_narrator"], over)
+    warnings = [f"{r['role']} shares a voice: your library has no other fitting voice." for r in rows if r["status"] == "shared"]
+    warnings += [f"{r['role']} needs a voice: pick one or add a voice to your library." for r in rows if r["status"] == "needs_voice"]
+    out = {"assignments": rows, "warnings": warnings, "needs_voice": [r["role"] for r in rows if r["status"] == "needs_voice"]}
+    if data.get("apply"):
+        cur = _rd(d, "voices.json") or {}
+        have = {r["role"]: r for r in rows if r["voice_id"]}
+        keep = {k: v for k, v in (cur.get("voices") or {}).items() if k not in have and k not in roles}
+        saved = _clean_voices({
+            "voices": dict(keep, **{r: x["voice_id"] for r, x in have.items() if r != NARRATOR}),
+            "refs": {r: x["local_id"] for r, x in have.items() if r != NARRATOR},
+            "narrator": (have.get(NARRATOR) or {}).get("voice_id") or cur.get("narrator") or "",
+            "narrator_ref": (have.get(NARRATOR) or {}).get("local_id") or cur.get("narrator_ref") or "",
+            "gap": cur.get("gap", voice_lines.DEFAULT_GAP), "model": cur.get("model") or ""})
+        before = pipeline.voice_roles(d)
+        pipeline._write(d, "voices.json", saved)
+        out.update(saved=saved, roles_changed=before != pipeline.voice_roles(d))
+    return jsonify(out)
 
 
 def _speaker_routes(data):
@@ -799,6 +940,7 @@ def render(pid):
         if missing and not fallback:
             # Nobody picked a voice for these characters: choose by gender / storyteller and remember it, so the
             # same character keeps the same voice (and the cached audio stays valid) in every later render.
+            # With a Voice Library the choice is made among the person's own voices only (never a stock voice).
             try:
                 _host.auto_cast(missing, cfg=ecfg)
             except Exception as e:

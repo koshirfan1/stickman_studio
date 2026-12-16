@@ -104,6 +104,28 @@ SILENT ACTING AND SHOTS WITH NOBODY (Director v2, step 2)
   Plans that use none of this are stored and drawn exactly as before (no new fields are written, frame hashes unchanged).
   The fake cast id "none" is not needed any more.
 
+VOICE LIBRARY: YOUR OWN SAVED VOICES (Director v2, step 1a)
+-----------------------------------------------------------
+  Add a voice once by Voice ID; every project then casts from these voices. Saved in  ~/.stickman_studio/voices.json
+  (next to config.json). It holds voices only, never an API key.
+    GET    /v2/voice-library                          the saved voices + the default narrator
+    POST   /v2/voice-library/lookup  {voice_id}       asks ElevenLabs (GET /v1/voices/<id>) and returns form fields to correct.
+                                                      A failed lookup (offline, a shared-library voice, no key) says why and you
+                                                      can still save the voice with a name and gender typed by hand.
+    POST   /v2/voice-library         {voice_id, name, gender, age, languages, tags, notes, favourite, default_narrator}
+    PUT    /v2/voice-library/<id>    edit, favourite, default narrator
+    DELETE /v2/voice-library/<id>    a voice that saved projects use answers 409 {used_by}; send {"confirm": true} to delete
+    POST   /v2/voice-library/sample  {id, text?}      Play sample: first answers the character cost (nothing is spent);
+                                                      with {"confirm": true} it makes the clip (cached by voice, model, text)
+    POST   /v2/projects/<id>/voices/cast  {roles?, overrides?: {role: library id}, apply?}
+                                                      picks a saved voice per role (gender, age, tags; the narrator voice for the
+                                                      narrator). Nobody shares a voice while enough fitting voices exist; if the
+                                                      library has too few, the role says "shared". A role nothing fits is
+                                                      "needs_voice": it is never given a stock voice. With apply the project saves
+                                                      ids only (voices.json: voices, refs, narrator, narrator_ref).
+  - With at least one saved voice the renderer's automatic casting uses ONLY these voices (never the stock list).
+  - A project whose library voice was deleted opens with  problems: [{role, message}]; cast the role again or pick another.
+
 STORYBOOK LOOK (painted scene, several characters)
 --------------------------------------------------
   Pick "Storybook" under Look in the app, or use the CLI:
