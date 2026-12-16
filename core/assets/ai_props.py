@@ -232,8 +232,12 @@ def _parse(text):
         raise PropError("the reply was broken JSON")
 
 
-def generate_prop(ask_fn, name, context="", max_attempts=3):
+def generate_prop(ask_fn, name, context="", max_attempts=3, *, system=None, user_extra="", extra_check=None):
     """Ask the AI to draw `name`, check it, and have it redraw if anything is wrong.
+
+    Figures (core/assets/figures.py) reuse this loop with three optional hooks: `system` replaces the system prompt,
+    `user_extra` is added to the request (the reference drawing), and `extra_check(shapes) -> [problems]` runs after the
+    usual checks, so its problems are sent back to the AI like any other.
 
     ask_fn(system, user) -> str is the AI call (pass `lambda s, u: ai.ask(cfg, s, u, 1500)`); it is injected so tests
     and offline runs need no network. Returns a dict:
@@ -241,17 +245,19 @@ def generate_prop(ask_fn, name, context="", max_attempts=3):
         {"ok": False, "spec": None, "attempts": n, "errors": [...],
          "fallback": <RGBA label card>}                                 every attempt failed
     """
-    user = f"Draw this prop: {name}." + (f" Scene context: {context}." if context else "")
+    user = f"Draw this prop: {name}." + (f" Scene context: {context}." if context else "") + (f"\n{user_extra}" if user_extra else "")
     last = []
     for attempt in range(1, max(1, int(max_attempts)) + 1):
         prompt = user if not last else (user + "\nYour previous drawing had these problems, fix them and redraw:\n- "
                                         + "\n- ".join(last[:6]))
         try:
-            data = _parse(ask_fn(SYSTEM_PROMPT, prompt))
+            data = _parse(ask_fn(system or SYSTEM_PROMPT, prompt))
             shapes = data.get("shapes")
             problems = validate_shapes(shapes)
             if not problems:
                 problems = quality_problems(shapes)
+            if not problems and extra_check:
+                problems = list(extra_check(shapes))
         except PropError as e:
             problems = [str(e)]
         if not problems:
@@ -274,11 +280,12 @@ def props_ask_fn(cfg, max_tokens=1500):
     return lambda system, user: ai.ask(c, system, user, max_tokens)
 
 
-def save_prop(library_root, spec, names=None, tags=None, on_duplicate="number"):
+def save_prop(library_root, spec, names=None, tags=None, on_duplicate="number", extra_params=None):
     """Write a good spec into the library as a vector prop manifest. Returns the new id. Never overwrites a prop.
     on_duplicate: "number" (default) gives a second drawing of the same name its own numbered id (prop.chair_2);
     "reuse" raises DuplicateProp(existing id) when a prop already owns one of the names, so the caller draws onto that
-    prop and the library never gets two props that answer to the same name (which makes name matching ambiguous)."""
+    prop and the library never gets two props that answer to the same name (which makes name matching ambiguous).
+    extra_params (e.g. a figure's {"base": ..., "pose": ...}) are stored in params next to the shapes; they never replace them."""
     if on_duplicate == "reuse":
         from core.assets.registry import AssetRegistry
         owners = {}
@@ -302,7 +309,8 @@ def save_prop(library_root, spec, names=None, tags=None, on_duplicate="number"):
     nm = list(dict.fromkeys(re.sub(r"\s+", " ", str(x).strip().lower())
                             for x in (names or [spec.get("name", "")]) if str(x).strip()))
     m = mf.make_manifest(id=pid, kind="prop", names=nm, tags=list(tags or spec.get("tags") or []),
-                         params={"scale": [0.5, 2.0], "shapes": spec["shapes"],
+                         params={**{k: v for k, v in (extra_params or {}).items() if k not in ("shapes", "size", "scale")},
+                                 "scale": [0.5, 2.0], "shapes": spec["shapes"],
                                  "size": spec.get("size") if spec.get("size") in SIZES else "medium"},
                          source="vector", origin="generated",
                          description=f"AI-drawn prop: {spec.get('name', '')}")

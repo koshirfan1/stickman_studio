@@ -249,6 +249,47 @@ def draw_asset():
     return jsonify(payload), code
 
 
+@bp.get("/assets/figure-bases")
+def figure_bases():
+    """The characters a figure can be drawn from, and the poses."""
+    from core.assets import figures
+    return jsonify({"bases": figures.bases(), "poses": list(figures.ORDER) + ["holding:<object>"]})
+
+
+@bp.post("/assets/figure")
+def draw_figure():
+    """A library character in a new pose, drawn once by the AI and saved for every later video.
+    Body: {"base": "school_girl", "pose": "back+walking" | "seated" | "holding:bat" ..., "name": optional, "context": optional}.
+    A figure that is already in the library is returned as it is, without asking the AI."""
+    from core import ai
+    from core.agents import llm
+    from core.assets import ai_props, figures
+    data = request.get_json() or {}
+    base = str(data.get("base") or "")
+    try:
+        pose = figures.normalize_pose(data.get("pose"))
+        figures.base_shapes(base)
+    except ai_props.PropError as e:
+        return jsonify({"error": str(e)}), 400
+    name = re.sub(r"\s+", " ", str(data.get("name") or "")).strip()[:40]
+    cfg = _host.load_cfg()
+    if not figures.find_figure(LIBRARY_ROOT, base, pose) and not (ai.split_keys(cfg.get("gemini_api_key")) or llm.ai_available(cfg)):
+        return jsonify({"error": "No AI is set up yet. Open Settings and add a Gemini key, then try again."}), 400
+    try:
+        res = figures.ensure_figure(ai_props.props_ask_fn(cfg, 3000), LIBRARY_ROOT, base, pose, name, str(data.get("context") or "")[:120])
+    except (ai.AIError, RuntimeError) as e:
+        return jsonify({"error": str(e)}), 502
+    except OSError:
+        return jsonify({"error": "The new figure could not be saved in the library folder (is it read-only?)."}), 500
+    if not res["ok"]:
+        why = "; ".join(res["errors"][:2])
+        return jsonify({"error": f"The AI could not draw a good figure in {res['attempts']} tries ({why}). Try again."}), 422
+    vocab.refresh_props()
+    shapes = (res.get("spec") or (AssetRegistry(LIBRARY_ROOT).load().get(res["id"], "prop") or {}).get("params") or {}).get("shapes")
+    return jsonify({"ok": True, "id": res["id"], "label": _label(res["id"]), "new": res["created"], "attempts": res["attempts"],
+                    "image": _png(ai_props.render_prop({"shapes": shapes}, 320)) if shapes else ""})
+
+
 @bp.delete("/assets/<path:asset_id>")
 def remove_asset(asset_id):
     """Take an AI-drawn prop out of the library. The file is moved to props/_removed/ (recoverable)."""

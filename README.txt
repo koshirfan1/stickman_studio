@@ -104,6 +104,26 @@ SILENT ACTING AND SHOTS WITH NOBODY (Director v2, step 2)
   Plans that use none of this are stored and drawn exactly as before (no new fields are written, frame hashes unchanged).
   The fake cast id "none" is not needed any more.
 
+FIGURES: A CHARACTER IN A NEW POSE (Director v2, step 4)
+---------------------------------------------------------
+  A figure is a library character (one that has a vector drawing: school girl/boy, grandfather, doctor, chef ... not the three
+  original code-drawn ones) redrawn by the AI in a pose it does not have. It is saved as a normal prop (source "vector", origin
+  "generated", params.base = the character id, params.pose = the pose), so the library, name matching and prop_art treat it
+  like any prop, and it can be placed and moved with the prop objects of step 3.
+    poses:  back | seated | walking | holding:<object>   and combinations joined by "+"   (back+walking = walking away)
+    POST /v2/assets/figure  {"base": "school_girl", "pose": "back+walking", "name": "girl walking away"?, "context"?}
+    GET  /v2/assets/figure-bases                     the characters a figure can be made from
+    python: core.assets.figures.ensure_figure(ask_fn, library_root, base, pose, name="")
+  - ONE request per new figure (up to 3 redraws if the checks fail); a saved figure is never redrawn: the same character in the
+    same pose returns the saved one with zero AI calls. If every attempt fails nothing is saved (a label card is returned).
+  - The AI gets the base character's shapes as the reference and the rule "keep the same colours, proportions and outline style;
+    change only what the pose needs", then the usual shape validation and quality checks, plus these figure checks:
+      all poses     enough shapes for a person, something changed from the reference, the reference colours kept
+      back          no face shapes (eyes, mouth, nose, cheeks), and the head is covered by hair (no skin showing on it)
+      seated        the head is lower than standing, and the bench legs or feet reach the ground line
+      other poses   the person keeps the reference height
+  - The checks are structural: they cannot see whether a bat is really in the hand or the legs really stride. Look at new figures.
+
 PLACED AND MOVING PROPS (Director v2, step 3)
 ---------------------------------------------
   An entry of a shot's "props" is a plain id (as always: a fixed slot in the back row) or an object:
