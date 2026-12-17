@@ -573,7 +573,8 @@ class StorybookRenderer(Renderer):
             if pic is not None:
                 y = st["y"] + props_plan.bob_offset(o, now)
                 items.append((y, st["x"], pic, o.get("shadow", True)))
-        for y, x, pic, shadow in sorted(items, key=lambda t: t[0]):                # the one lower in the picture is in front
+        # standing props: the one lower in the picture is nearer; props in the air (shadow false) come last, in front of all of them
+        for y, x, pic, shadow in sorted(items, key=lambda t: (t[3] is False, t[0])):
             fy, fx = int(y * self.H), int(x * self.W)
             if shadow:
                 sw, sh_ = int(pic.width * .95), max(6, int(pic.width * .16))

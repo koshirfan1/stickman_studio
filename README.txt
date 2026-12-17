@@ -104,6 +104,31 @@ SILENT ACTING AND SHOTS WITH NOBODY (Director v2, step 2)
   Plans that use none of this are stored and drawn exactly as before (no new fields are written, frame hashes unchanged).
   The fake cast id "none" is not needed any more.
 
+DIRECTOR V2: THE AI DESIGNS EVERY SHOT (Director v2, step 5)
+-------------------------------------------------------------
+  Script + exact line times + the voices of each role + what the library has  ->  a shot plan with motion  ->  a finished video.
+    POST /v2/projects/<id>/timing  {"voice": "estimate" | "eleven:auto" | "eleven:<voice id>"}
+         makes each line's voice ONCE (cached, so the render afterwards costs nothing) and saves timing.json: the exact start and
+         end of every line, the ones the render will use. "estimate" = from the text length, no voices, says so. A quota or rate
+         limit stops cleanly (429 + the finished lines); run again to continue. GET returns it (source "none" when the words changed).
+    POST /v2/projects/<id>/design  {"voice": ...}     timing -> Director v2 -> review in one call. Answer: used_ai_director,
+         warnings, assets (what was reused / drawn), the project. Without an AI the simple planner makes the shots and the answer
+         says so; a rate limit or a plan that never becomes valid does the same, with the reason.
+    python: pipeline.design(project_dir, cfg, timing=...), pipeline.run_step(d, "shots") (v2 whenever timing.json fits the script)
+  - The AI is told: the lines with their start/end seconds, who speaks each role (voice name, gender, age), the painted places, the
+    drawn props by size, the saved figures, the characters, and the story rules (one idea per shot; weather and time follow the mood;
+    a shrinking figure leaves; a floating heart swaps to a broken one on the turning word; same place unless the story moves).
+    It answers JSON only: shots (location, time, weather, pose, talk, cast, props incl. moving props, camera, why) and "needs".
+  - Needs (things the library lacks), in this order, at most 8 NEW assets per video: the library (free), a saved figure (free),
+    a colour variant made by code (free), a very similar drawn prop (free), else one AI drawing (figures: core/assets/figures.py).
+    What cannot be built (no AI, the cap, a drawing that keeps failing) is left out with a note; the video is still made.
+  - Checked by code, then sent back ONCE with the exact errors: every shot has a character or a prop; every time (path, visible,
+    swap) lies inside its shot (a shot is on screen from just before its first line to just before the next shot's first line);
+    positions stay inside the picture. Still wrong after the redraw: times and positions are pulled inside, and it is noted.
+  - The reviewer (v3) also checks: a prop that leaves the picture, one hidden behind another (a figure passing behind a bench),
+    times outside the shot, a caption over a figure's face (not for a figure seen from behind), an empty shot.
+  - shot "pose" (normal | question | excited) and "why" (one line) are stored; "talk": false keeps the mouths still.
+
 FIGURES: A CHARACTER IN A NEW POSE (Director v2, step 4)
 ---------------------------------------------------------
   A figure is a library character (one that has a vector drawing: school girl/boy, grandfather, doctor, chef ... not the three
@@ -135,7 +160,8 @@ PLACED AND MOVING PROPS (Director v2, step 3)
   video. path = keyframes, linear between them (ease: linear | in | out | inout; a keyframe's ease is the one of the move TO
   it); before the first keyframe the prop waits there, after the last it stays. A keyframe without x, y or scale keeps the one
   before. bob = vertical sine (fraction of the frame height). swap changes the picture at that second, not the place.
-  The one lower in the picture is drawn in front. Placed props are drawn behind the characters, like the back row.
+  Placed props standing on the ground: the one lower in the picture is in front. Props in the air (shadow false: flying, floating)
+  are in front of all of them, so a ball is never hidden by the person who hit it. Placed props are drawn behind the characters.
   Plain-id shots render exactly as before (a test pins the frame). Bad values are dropped with a note, never guessed.
   Code: core/props_plan.py (validation + motion maths), StorybookRenderer.layer_props.
 

@@ -12,8 +12,8 @@ and editing script.json re-plans the shots but does not re-write the script.
 """
 import os
 
-from core import props_plan
-from core.agents import SCHEMA_VERSION, director, llm, offline, reviewer, schemas, script_writer, vocab
+from core import props_plan, voice_timing
+from core.agents import SCHEMA_VERSION, asset_builder, director, director_v2, llm, offline, reviewer, schemas, script_writer, vocab
 from core.assets import prop_art
 from core.project import format as fmt
 
@@ -47,13 +47,15 @@ def _inputs(project_dir, step):
     script = read(project_dir, "script.json")
     if script is None:
         raise RuntimeError("No script.json yet: run the 'script' step first.")
+    timing = timing_for(project_dir, script)          # exact line times, when they were made for THIS script
+    when = [timing["inputs"]] if timing else []
     if step == "shots":
-        return brief, _hash(script["lines"], brief.get("use_ai", True))
+        return brief, _hash(script["lines"], brief.get("use_ai", True), *when)
     shots = read(project_dir, "shots.json")
     if shots is None:
         raise RuntimeError("No shots.json yet: run the 'shots' step first.")
     if step == "review":      # the review also depends on what the renderer can draw: a newly drawn prop must re-run it
-        return brief, _hash(script["lines"], shots["shots"], _drawn_state(shots), brief.get("size"))
+        return brief, _hash(script["lines"], shots["shots"], _drawn_state(shots), brief.get("size"), *when)
     return brief, _hash(script["lines"], shots["shots"])
 
 
@@ -79,8 +81,24 @@ def _done(project_dir, step, h, source, warnings=None):
         fmt.mark_step_done(project_dir, "analysis", h, source, warnings)
 
 
-def run_step(project_dir, step, cfg=None, force=False, ask_fn=None):
-    """Run one step. Returns {"step", "status": "done"|"cached", "source", "warnings": [...]}."""
+def timing_for(project_dir, script):
+    """timing.json when it belongs to this script (same lines with words), else None. With it the shots are planned by
+    Director v2 against the exact seconds; without it the older planner is used."""
+    try:
+        doc = read(project_dir, "timing.json")
+    except fmt.ProjectFileError:
+        return None
+    return doc if voice_timing.fits(doc, script) else None
+
+
+def save_timing(project_dir, doc):
+    _write(project_dir, "timing.json", doc)
+    return doc
+
+
+def run_step(project_dir, step, cfg=None, force=False, ask_fn=None, opts=None):
+    """Run one step. Returns {"step", "status": "done"|"cached", "source", "warnings": [...]}.
+    opts (all optional): {"draw_ask": the AI that draws new props and figures, "library_root": where new assets are saved}."""
     if step not in STEPS:
         raise ValueError(f"Unknown step '{step}'. Steps: {', '.join(STEPS)}")
     brief, h = _inputs(project_dir, step)
@@ -94,11 +112,14 @@ def run_step(project_dir, step, cfg=None, force=False, ask_fn=None):
         _write(project_dir, "script.json", script)
     elif step == "shots":
         script = read(project_dir, "script.json")
-        source, out, warnings = _do_shots(brief, script, cfg, ask_fn)
-        _write(project_dir, "analysis.json", dict(out["analysis"], source=source))
+        source, out, warnings = _do_shots(brief, script, cfg, ask_fn, timing_for(project_dir, script), project_dir, opts or {})
+        _write(project_dir, "analysis.json", dict(out["analysis"], source=source, **({"assets": out["assets"]} if out.get("assets") else {})))
         _write(project_dir, "shots.json", dict(out["shots"], source=source))
     else:
-        rep = reviewer.review(read(project_dir, "script.json"), read(project_dir, "shots.json"), size=brief.get("size"))
+        script = read(project_dir, "script.json")
+        timing = timing_for(project_dir, script)
+        extra = {"timing": timing} if timing else {}           # only when there are exact times, so plain projects review as before
+        rep = reviewer.review(script, read(project_dir, "shots.json"), size=brief.get("size"), **extra)
         _write(project_dir, "review.json", dict(rep, schema_version=SCHEMA_VERSION))
         source = "rules"
         warnings = [f"{i['where']}: {i['message']}" for i in rep["issues"]]
@@ -124,14 +145,54 @@ def _do_script(brief, cfg, ask_fn, roles=()):
                                      brief["notes"], ask_fn=ask_fn)
 
 
-def _do_shots(brief, script, cfg, ask_fn):
-    if ask_fn or (brief["use_ai"] and llm.ai_available(cfg)):
+def _plan_v2(cfg, script, timing, ask_fn, project_dir, opts):
+    """Director v2 for a script whose line times are known. New props and figures are built by an AI that draws (opts["draw_ask"],
+    else the configured one) and saved in the library; what the library has is reused first."""
+    from core import voice_library
+    from core.assets import ai_props
+    from core.assets.registry import LIBRARY_ROOT
+    draw = opts.get("draw_ask") or (ai_props.props_ask_fn(cfg, 3000) if llm.ai_available(cfg) else None)
+    builder = asset_builder.Builder(opts.get("library_root") or LIBRARY_ROOT, ask_fn=draw)
+    voices = voice_library.role_voice_summary(read(project_dir, "voices.json"), voice_library.load()) if project_dir else []
+    return director_v2.plan(cfg, script, timing, voices, ask_fn=ask_fn, builder=builder)
+
+
+def _do_shots(brief, script, cfg, ask_fn, timing=None, project_dir=None, opts=None):
+    available = bool(ask_fn or (brief["use_ai"] and llm.ai_available(cfg)))
+    if timing and available:
+        try:
+            out = _plan_v2(cfg, script, timing, ask_fn, project_dir, opts or {})
+            notes = ["repaired: " + r for r in out.get("repairs", [])]
+            return "ai-v2", out, notes
+        except Exception as e:   # whatever went wrong (rate limit, key, a plan that never became valid), the video still gets a plan
+            return "offline", offline.plan(script), [f"The AI director could not plan the video ({str(e)[:160]}); the simple planner was used."]
+    if timing and not available:
+        return "offline", offline.plan(script), ["No AI is set up (or it is switched off), so the simple planner was used instead of the AI director."]
+    if available:
         try:
             out = director.plan(cfg, script, ask_fn=ask_fn)
             return "ai", out, ["repaired: " + r for r in out.get("repairs", [])]
         except Exception as e:   # the offline planner keeps the pipeline alive whatever went wrong
             return "offline", offline.plan(script), [f"AI planning failed ({e}); the offline planner was used."]
     return "offline", offline.plan(script), []
+
+
+def design(project_dir, cfg=None, ask_fn=None, timing=None, opts=None):
+    """The one-click flow after the voices are made: script -> exact line times -> every shot designed (Director v2) -> review.
+    `timing` = the timing document (voice_timing.from_voices when the voices were made, else None for an estimate from the text).
+    A script that is not written yet is read from the brief first. If the AI is not available the simple planner makes the shots and
+    `used_ai_director` is False with the reason in `warnings`. Returns {"timing", "shots", "review", "warnings", "assets", "used_ai_director"}."""
+    run_step(project_dir, "script", cfg, ask_fn=ask_fn)
+    script = read(project_dir, "script.json")
+    save_timing(project_dir, timing if timing is not None else voice_timing.estimate(script))
+    shots = run_step(project_dir, "shots", cfg, force=True, ask_fn=ask_fn, opts=opts)
+    review = run_step(project_dir, "review", cfg, force=True)
+    doc = read(project_dir, "timing.json")
+    analysis = read(project_dir, "analysis.json") or {}
+    return {"timing": {"source": doc["source"], "total": doc["total"], "lines": len(doc["lines"])},
+            "shots": shots, "review": review, "used_ai_director": shots["source"] == "ai-v2",
+            "warnings": list(dict.fromkeys(doc.get("warnings", []) + shots["warnings"] + review["warnings"])),
+            "assets": analysis.get("assets", [])}
 
 
 def run_all(project_dir, cfg=None, force=False, ask_fn=None):
@@ -266,7 +327,7 @@ def to_engine_scenes(script, shots_doc, mouth="audio"):
                                "Run the 'shots' step again.")
         scene = {"text": ln["text"], "theme": vocab.to_engine_theme(sh["time"], sh["weather"]),
                  **({"role": ln["role"]} if ln.get("role") else {}),
-                 "pose": vocab.to_engine_pose(sh["emotion"]), "speaker": order.index(ln["speaker"]),
+                 "pose": sh.get("pose") or vocab.to_engine_pose(sh["emotion"]), "speaker": order.index(ln["speaker"]),
                  "speaker_id": ln["speaker"],
                  "location": sh["location"], "time": sh["time"], "weather": sh["weather"]}
         cast_present = sh.get("cast_present") or []

@@ -18,7 +18,7 @@ from core.agents.schemas import SchemaError
 from core.assets import prop_art
 from core.assets.registry import LIBRARY_ROOT, AssetRegistry
 from core.project import format as pfmt
-from core import props_plan, tts_eleven, voice_casting, voice_library, voice_lines
+from core import props_plan, tts_eleven, voice_casting, voice_library, voice_lines, voice_timing
 from core.agents import voice_caster
 from core.character_profiles import load_profiles, voice_route
 
@@ -940,6 +940,110 @@ def voice_estimate(pid):
     return jsonify(estimate)
 
 
+def _voice_setup(d, data, voice, natural):
+    """The ElevenLabs side of a render or of the line times, for voice "eleven:auto" (cast every character by itself) or
+    "eleven:<voice id>": checks the key, casts characters that have no voice, and returns ("eleven:<fallback id>", tts settings).
+    natural=True: the video follows the audio (no speeding up to fit a length)."""
+    cfg = _host.load_cfg()
+    if not (cfg.get("eleven_api_key") or "").strip():
+        raise ValueError("No ElevenLabs API key. Add one in Settings or choose another voice.")
+    ecfg = _host._eleven_cfg(cfg)
+    vcfg = _voice_cfg(d)                  # the project's voice map: role -> voice, narrator, gap
+    ecfg.update(vcfg)
+    ecfg["natural_timing"] = natural
+    script = _rd(d, "script.json") or {}
+    speakers = list(dict.fromkeys(str(ln.get("speaker") or "") for ln in script.get("lines") or [] if ln.get("text")))
+    spoken = [{"role": ln.get("role"), "speaker_id": str(ln.get("speaker") or "")} for ln in script.get("lines") or [] if ln.get("text")]
+    routes = _speaker_routes(data)
+    fallback = voice.split(":", 1)[1]
+    fallback = "" if fallback == "auto" else tts_eleven.check_voice_id(fallback)
+    missing = voice_lines.uncovered(spoken, vcfg, routes, fallback)
+    if missing and not fallback:
+        # Nobody picked a voice for these characters: choose by gender / storyteller and remember it, so the
+        # same character keeps the same voice (and the cached audio stays valid) in every later render.
+        # With a Voice Library the choice is made among the person's own voices only (never a stock voice).
+        try:
+            _host.auto_cast(missing, cfg=ecfg)
+        except Exception as e:
+            raise ValueError("These characters have no voice yet: " + ", ".join(missing) +
+                             ". Assign one in Audio > Character voices. (" + str(e) + ")")
+        routes = _speaker_routes(data)
+        missing = voice_lines.uncovered(spoken, vcfg, routes, fallback)
+        if missing:
+            raise ValueError("No voice could be chosen for: " + ", ".join(missing) + ".")
+    if not fallback:
+        fallback = (routes[speakers[0]]["voice_id"] if speakers and speakers[0] in routes else
+                    vcfg["narrator_voice"] or next(iter(vcfg["role_voices"].values()), "") or
+                    next(iter(routes.values()), {}).get("voice_id", ""))
+        if not fallback:
+            raise ValueError("No voice is set. Give every role a voice, or choose one voice for the whole video.")
+    ecfg["speaker_voices"] = routes
+    strength = voice_caster.strength_of(data.get("delivery"))
+    if strength > 0:                       # opt-in: the feeling of each shot shapes how its line is spoken
+        shots_doc = _rd(d, "shots.json") or {}
+        ecfg["line_settings"] = [e["settings"] for e in voice_caster.plan_delivery(script, shots_doc, load_profiles(), strength)]
+    return "eleven:" + fallback, ecfg
+
+
+# ------------------------------------------------------------------ exact line times and the one-click design (Director v2)
+def _spoken_scenes(script):
+    """What voice_lines.pick_voice reads for each line that has words, in order (the lines of the voice batch)."""
+    return [{"text": ln["text"], "role": ln.get("role"), "speaker_id": str(ln.get("speaker") or "")}
+            for ln in script.get("lines") or [] if str(ln.get("text") or "").strip()]
+
+
+def _make_timing(d, data):
+    """timing.json for the project: from the voices ("voice": "eleven:auto" | "eleven:<id>": each line is made once and cached, so
+    the render afterwards costs nothing) or an estimate from the text ("estimate", the default)."""
+    script = _rd(d, "script.json")
+    if not script:
+        raise ValueError("Write the script first.")
+    voice = str(data.get("voice") or "estimate")
+    if not re.fullmatch(r"[\w:.\-]{1,80}", voice):
+        raise ValueError("Invalid voice")
+    if not voice.startswith("eleven:"):
+        return voice_timing.estimate(script, float(data["duration"]) if data.get("duration") else None)
+    voice, ecfg = _voice_setup(d, data, voice, natural=True)
+    return voice_timing.from_voices(script, _spoken_scenes(script), ecfg, voice.split(":", 1)[1])
+
+
+def _stopped(e):
+    """A voice batch that stopped (quota, rate limit): which lines are finished, so the screen can say so."""
+    return jsonify({"error": str(e), "stopped_at_line": e.line, "finished_lines": e.done}), (429 if e.status_code == 429 else 502)
+
+
+@bp.post("/projects/<pid>/timing")
+def timing_make(pid):
+    d, data = _dir(pid), request.get_json() or {}
+    try:
+        doc = _make_timing(d, data)
+    except tts_eleven.VoiceBatchStopped as e:
+        return _stopped(e)
+    return jsonify(pipeline.save_timing(d, doc))
+
+
+@bp.get("/projects/<pid>/timing")
+def timing_get(pid):
+    d = _dir(pid)
+    script = _rd(d, "script.json")
+    return jsonify((script and pipeline.timing_for(d, script)) or {"source": "none", "lines": []})
+
+
+@bp.post("/projects/<pid>/design")
+def design(pid):
+    """Voices -> exact line times -> every shot designed by the AI director -> review, in one call. Body: {"voice": "estimate" |
+    "eleven:auto" | "eleven:<id>"}. Without an AI the simple planner makes the shots and the answer says so (used_ai_director)."""
+    d, data = _dir(pid), request.get_json() or {}
+    cfg = _host.load_cfg()
+    pipeline.run_step(d, "script", cfg)
+    try:
+        timing = _make_timing(d, data)
+    except tts_eleven.VoiceBatchStopped as e:
+        return _stopped(e)
+    out = pipeline.design(d, cfg, timing=timing)
+    return jsonify(dict(out, project=view(d)))
+
+
 @bp.post("/projects/<pid>/render")
 def render(pid):
     d, data = _dir(pid), request.get_json() or {}
@@ -964,48 +1068,7 @@ def render(pid):
     # A voice the person chose is respected: silent / offline / Edge stay as they are and never spend ElevenLabs
     # credits. Only an ElevenLabs voice ("eleven:<id>", or "eleven:auto" = cast every character by itself) does.
     if voice.startswith("eleven:"):
-        cfg = _host.load_cfg()
-        if not (cfg.get("eleven_api_key") or "").strip():
-            raise ValueError("No ElevenLabs API key. Add one in Settings or choose another voice.")
-        ecfg = _host._eleven_cfg(cfg)
-        vcfg = _voice_cfg(d)                  # the project's voice map: role -> voice, narrator, gap
-        ecfg.update(vcfg)
-        ecfg["natural_timing"] = not data.get("duration")   # the video follows the audio unless a length was asked for
-        script = _rd(d, "script.json") or {}
-        speakers = list(dict.fromkeys(str(ln.get("speaker") or "") for ln in script.get("lines") or [] if ln.get("text")))
-        spoken = [{"role": ln.get("role"), "speaker_id": str(ln.get("speaker") or "")} for ln in script.get("lines") or [] if ln.get("text")]
-        routes = _speaker_routes(data)
-        fallback = voice.split(":", 1)[1]
-        fallback = "" if fallback == "auto" else tts_eleven.check_voice_id(fallback)
-        missing = voice_lines.uncovered(spoken, vcfg, routes, fallback)
-        if missing and not fallback:
-            # Nobody picked a voice for these characters: choose by gender / storyteller and remember it, so the
-            # same character keeps the same voice (and the cached audio stays valid) in every later render.
-            # With a Voice Library the choice is made among the person's own voices only (never a stock voice).
-            try:
-                _host.auto_cast(missing, cfg=ecfg)
-            except Exception as e:
-                raise ValueError("These characters have no voice yet: " + ", ".join(missing) +
-                                 ". Assign one in Audio > Character voices. (" + str(e) + ")")
-            routes = _speaker_routes(data)
-            missing = voice_lines.uncovered(spoken, vcfg, routes, fallback)
-            if missing:
-                raise ValueError("No voice could be chosen for: " + ", ".join(missing) + ".")
-        if not fallback:
-            fallback = (routes[speakers[0]]["voice_id"] if speakers and speakers[0] in routes else
-                        vcfg["narrator_voice"] or next(iter(vcfg["role_voices"].values()), "") or
-                        next(iter(routes.values()), {}).get("voice_id", ""))
-            if not fallback:
-                raise ValueError("No voice is set. Give every role a voice, or choose one voice for the whole video.")
-        voice = "eleven:" + fallback
-        kw["voice"] = voice
-        kw["tts_cfg"] = ecfg
-        kw["tts_cfg"]["speaker_voices"] = routes
-        strength = voice_caster.strength_of(data.get("delivery"))
-        if strength > 0:                       # opt-in: the feeling of each shot shapes how its line is spoken
-            shots_doc = _rd(d, "shots.json") or {}
-            kw["tts_cfg"]["line_settings"] = [e["settings"] for e in
-                                              voice_caster.plan_delivery(script, shots_doc, load_profiles(), strength)]
+        kw["voice"], kw["tts_cfg"] = _voice_setup(d, data, voice, natural=not data.get("duration"))   # the video follows the audio unless a length was asked for
     job_id = str(uuid.uuid4())
     with _host.JOBS_LOCK:
         _host.JOBS[job_id] = {"status": "processing", "progress": 0, "message": "Starting...", "error": None, "output": None}

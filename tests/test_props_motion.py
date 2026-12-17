@@ -157,6 +157,30 @@ class Motion(Drawn):
         self.assertTrue(_diff(self.frame([near, far]), self.frame([far, near])).getbbox() is None)    # the order of the list is not the order of depth
 
 
+class InFront(Drawn):
+    PERSON = {"id": "prop.blue_box", "x": .5, "y": .85, "height": .3}                          # standing on the ground
+    BALL = {"id": "prop.red_box", "x": .5, "y": .62, "height": .06}                              # high up, inside the person's box
+
+    def centre_pixel(self, props):
+        return self.frame(props).getpixel((int(.5 * W), int(.62 * H) - int(.03 * H)))
+
+    def test_a_prop_in_the_air_is_in_front_of_one_on_the_ground_even_when_it_is_higher_in_the_picture(self):
+        alone = self.centre_pixel([self.PERSON])
+        flying = dict(self.BALL, shadow=False)
+        self.assertNotEqual(self.centre_pixel([self.PERSON, flying]), alone)                   # the ball shows on top of the person
+        self.assertEqual(self.centre_pixel([self.PERSON, flying]), self.centre_pixel([flying, self.PERSON]))   # the list order never decides
+
+    def test_the_same_ball_standing_on_the_ground_is_behind_the_person(self):
+        standing = self.BALL                                                                     # shadow true (the default): on the ground
+        self.assertEqual(self.centre_pixel([self.PERSON, standing]), self.centre_pixel([self.PERSON]))
+
+    def test_the_rule_in_one_place(self):
+        self.assertTrue(props_plan.in_front({"y": .55, "floating": True}, {"y": .85}))
+        self.assertFalse(props_plan.in_front({"y": .55}, {"y": .85}))
+        self.assertTrue(props_plan.in_front({"y": .85}, {"y": .55}))
+        self.assertFalse(props_plan.in_front({"y": .55, "floating": True}, {"y": .85, "floating": True}))   # two in the air: by height
+
+
 class Maths(unittest.TestCase):
     def test_keyframes_without_x_or_scale_keep_the_one_before(self):
         o = {"id": "prop.a", "x": .1, "y": .9, "path": [{"t": 0, "scale": .8}, {"t": 2, "y": .5}]}

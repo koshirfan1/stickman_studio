@@ -153,6 +153,11 @@ def normalize_shots(data, script, repairs=None):
         if talk is not None and not isinstance(talk, bool):
             repairs.append(f"{label}: 'talk' must be true or false; ignored")
             talk = None
+        pose = sh.get("pose")
+        if pose is not None and pose not in vocab.ENGINE_POSES:
+            repairs.append(f"{label}: 'pose' must be one of {', '.join(vocab.ENGINE_POSES)}; ignored")
+            pose = None
+        why = _s(sh.get("why"), 140)
         if len(present) > 3:
             repairs.append(f"{label}: at most three characters can appear; extra characters dropped")
             present = present[:3]
@@ -184,7 +189,8 @@ def normalize_shots(data, script, repairs=None):
         shots.append({"id": f"s{n:02d}", "line_ids": ids, "location": loc, "time": tm, "weather": wx,
                       "cast_present": present, "speaker": speaker, "emotion": emo, "props": props,
                       "camera": camera, "transition_in": transition,
-                      **({"cast": []} if nobody else {}), **({} if talk is None else {"talk": talk})})
+                      **({"cast": []} if nobody else {}), **({} if talk is None else {"talk": talk}),
+                      **({} if pose is None else {"pose": pose}), **({"why": why} if why else {})})
         prev = {"location": loc, "time": tm, "weather": wx}
         for c in present:
             if c not in cast_ids:

@@ -6,7 +6,7 @@ hospital will look like the bazaar, or that a prop has no drawing yet. Given the
 other or outside the picture, a prop hidden behind the cast. Every issue carries a `code` (stable, for the UI
 and for other agents) and, where there is an obvious way out, a `fix` that is only ever offered, never applied.
 """
-from core import props_plan
+from core import props_plan, voice_timing
 from core.agents import vocab
 from core.assets.manifest import EMOTIONS, TIMES, WEATHERS
 from core.assets.registry import default_registry
@@ -18,6 +18,9 @@ CHARACTERS_OVERLAP = .50   # share of the smaller character that lies under the 
 OFF_SCREEN = .05           # share of a character / caption that may stick out of the picture
 PROP_HIDDEN = .70          # share of a prop that may lie behind the characters
 STUCK_SHOTS = 10           # this many shots in a row in the same place and at the same time of day
+PROP_OFF_FRAME = .50       # share of a placed prop that may lie outside the picture
+TIME_MARGIN = .10          # seconds a prop's time may lie outside its shot
+SAMPLES = 5                # moments of a shot at which placed props are measured (plus the times of their keyframes)
 
 
 def _tags(kind, ident):
@@ -73,10 +76,82 @@ def _layout_issues(add, lines, shots, size, cap_scale):
                 add("warn", sh["id"], f"Prop '{prop['id']}' is mostly hidden behind the characters.", "prop_hidden")
 
 
-def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0):
+def _figure_params(prop_id):
+    return (default_registry().get(prop_id, "prop") or {}).get("params") or {}
+
+
+def _sample_times(objs, window):
+    """Seconds of a shot at which to look at its placed props: evenly spread over the shot, plus every keyframe inside it."""
+    ts = set()
+    if window and window[1] > window[0]:
+        ts.update(window[0] + (window[1] - window[0]) * k / (SAMPLES - 1) for k in range(SAMPLES))
+    for o in objs:
+        ts.update(t for _, t in props_plan.times(o) if not window or window[0] <= t <= window[1])
+    return sorted(round(t, 3) for t in ts)[:12] or [0.0]
+
+
+def _placed_issues(add, lines, shots, windows, timing, size, cap_scale):
+    """What measuring the placed props shows: one that leaves the picture, one hidden behind another, a caption over a figure's face."""
+    from core import layout
+    W, H = size
+    for sh in shots:
+        objs = props_plan.objects(sh["props"])
+        if not objs:
+            continue
+        flagged = set()
+        for t in _sample_times(objs, windows.get(sh["id"])):
+            boxes = layout.placed_prop_boxes(sh["props"], t, size)
+            for b in boxes:
+                if layout.outside_fraction(b["box"], size) > PROP_OFF_FRAME and ("off", b["src"]) not in flagged:
+                    flagged.add(("off", b["src"]))
+                    add("warn", sh["id"], f"'{b['src']}' leaves the picture at about {t:g} s.", "prop_off_frame")
+            for pid in {p["id"]: p for p in layout.prop_boxes(sh["props"], size)}.values():   # the back-row props are always behind
+                if boxes and ("slot", pid["id"]) not in flagged and layout.covered_fraction(pid["box"], [b["box"] for b in boxes], size) > PROP_HIDDEN:
+                    flagged.add(("slot", pid["id"]))
+                    add("warn", sh["id"], f"'{pid['id']}' is hidden behind '{boxes[0]['src']}' at about {t:g} s.", "prop_hidden_by_prop")
+            for b in boxes:
+                front = [o["box"] for o in boxes if o is not b and props_plan.in_front(o, b)]
+                hid = ("hid", b["src"])
+                if front and hid not in flagged and layout.covered_fraction(b["box"], front, size) > PROP_HIDDEN:
+                    flagged.add(hid)
+                    cover = next(o["src"] for o in boxes if o is not b and props_plan.in_front(o, b))
+                    add("warn", sh["id"], f"'{b['src']}' is hidden behind '{cover}' at about {t:g} s.", "prop_hidden_by_prop")
+        by_time = voice_timing.by_line(timing)
+        for lid in sh["line_ids"]:
+            cap = layout.caption_box((lines.get(lid) or {}).get("text"), size, cap_scale)
+            span = by_time.get(lid)
+            if not cap or not span:
+                continue
+            for b in layout.placed_prop_boxes(sh["props"], (span[0] + span[1]) / 2, size):
+                params = _figure_params(b["id"])
+                if not params.get("base") or "back" in str(params.get("pose")).split("+"):
+                    continue                                              # not a person, or seen from behind: no face to cover
+                head = (b["box"][0], b["box"][1], b["box"][2], b["box"][1] + int((b["box"][3] - b["box"][1]) * layout.HEAD_PART))
+                if layout.area(head) and layout.overlap(cap["box"], head) / layout.area(head) > FACE_COVERED and ("face", lid, b["src"]) not in flagged:
+                    flagged.add(("face", lid, b["src"]))
+                    add("warn", sh["id"], f"The caption of line {lid} covers the face of '{b['src']}'. Move the figure or split the line.",
+                        "caption_covers_figure", {"action": "split_line", "line": lid})
+
+
+def _motion_issues(add, shots, windows):
+    """Checks that need no drawing: an empty shot, and times that fall outside the shot the prop is in."""
+    for sh in shots:
+        if not sh["props"] and not sh["cast_present"]:
+            add("warn", sh["id"], "The shot is empty: no character and no prop.", "empty_shot")
+        w = windows.get(sh["id"])
+        for o in props_plan.objects(sh["props"]):
+            for what, t in props_plan.times(o) if w else ():
+                if t < w[0] - TIME_MARGIN or t > w[1] + TIME_MARGIN:
+                    add("warn", sh["id"], f"'{o['id']}' has {what} s, but the shot is on screen from {w[0]:g} to {w[1]:g} s.",
+                        "prop_time_outside")
+                    break
+
+
+def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0, timing=None):
     """-> {"ok": bool, "issues": [{"level": "error|warn", "code", "where", "message", "fix"?}], "summary": {...}}
     `drawn` = what the renderer can draw ({"location": set, "prop": set}); asked of the renderer when not given.
-    `size` = (width, height) of the video; when given, the layout checks run too (they need the renderer's geometry)."""
+    `size` = (width, height) of the video; when given, the layout checks run too (they need the renderer's geometry).
+    `timing` = timing.json (core/voice_timing.py); when given, the times of moving props are checked against their shot too."""
     if drawn is None:
         try:
             from core.assets import drawn as drawn_mod
@@ -152,9 +227,12 @@ def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0):
         if words > MAX_WORDS_PER_LINE or len(ln["text"]) > MAX_CAPTION_CHARS:
             add("warn", f"line {ln['id']}", f"Long caption ({words} words); it may not fit the screen. Consider splitting it.")
 
+    windows = voice_timing.shot_windows(shots, timing) if timing else {}
+    _motion_issues(add, shots, windows)
     if size:
         try:
             _layout_issues(add, lines, shots, tuple(int(v) for v in size), cap_scale)
+            _placed_issues(add, lines, shots, windows, timing, tuple(int(v) for v in size), cap_scale)
         except Exception:                       # the layout checks are a bonus: never let them stop the review
             pass
     run = best = 0

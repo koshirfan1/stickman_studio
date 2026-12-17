@@ -152,6 +152,14 @@ def state_at(obj, now, default_xy=(.5, .75)):
     return {"id": shown, "x": x, "y": y, "scale": s, "visible": not vis or vis[0] <= now <= vis[1]}
 
 
+def in_front(a, b):
+    """Is placed prop `a` (id, y, shadow) drawn in front of `b`? Things that stand on the ground are ordered by their feet line (the
+    one lower in the picture is nearer); things that fly or float (shadow: false) are in the air, so they are always in front of the
+    ones on the ground: a ball is never hidden by the person who hit it."""
+    key = lambda o: (o.get("floating", False), o["y"])      # noqa: E731
+    return key(a) > key(b)
+
+
 def bob_offset(obj, now):
     """Vertical shift in fractions of the frame height (a small sine; 0 when the prop does not bob)."""
     amp = obj.get("bob") or 0.0
@@ -168,3 +176,20 @@ def first_moment(props, default):
         elif o.get("visible"):
             times.append(o["visible"][0])
     return min(times) if times else default
+
+
+def times(o):
+    """[(what, seconds)] a prop object says about time: its keyframes, its visible range and its swap."""
+    out = [(f"path keyframe {k['t']}", k["t"]) for k in o.get("path") or []]
+    out += [(f"visible {t}", t) for t in o.get("visible") or []]
+    if o.get("swap"):
+        out.append((f"swap at {o['swap']['at']}", o["swap"]["at"]))
+    return out
+
+
+def coords(o):
+    """[(value, 'x' | 'y')] of every position a prop object names."""
+    out = [(o[k], k) for k in ("x", "y") if k in o]
+    for kf in o.get("path") or []:
+        out += [(kf[k], k) for k in ("x", "y") if k in kf]
+    return out

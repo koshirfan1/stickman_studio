@@ -69,6 +69,7 @@ TIMES = {t: _TIME_WORDS[t] for t in _TIME_IDS}
 WEATHERS = {w: _WEATHER_WORDS[w] for w in _WEATHER_IDS}
 EMOTIONS = {e: _EMOTION_WORDS[e] for e in _EMOTION_IDS}
 EMOTION_LIST, TIME_LIST, WEATHER_LIST = tuple(EMOTIONS), tuple(TIMES), tuple(WEATHERS)
+ENGINE_POSES = ("normal", "question", "excited")      # how the characters of a shot stand (a shot may name one; else the emotion decides)
 CAMERA_SHOTS = ("wide", "medium", "close")
 CAMERA_MOVES = ("none", "slow_push", "pan_left", "pan_right")
 TRANSITIONS = ("cut", "fade", "slide")

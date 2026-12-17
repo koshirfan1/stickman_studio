@@ -86,6 +86,27 @@ def prop_boxes(props, size):
     return out
 
 
+def placed_prop_boxes(props, now, size):
+    """[{"id", "src", "box", "y"}] for the placed props (objects) that are visible at second `now`, where the renderer draws them
+    (id = the picture shown then, src = the prop's own id; y = its feet line, a bigger y is in front)."""
+    from core import props_plan
+    W, H = size
+    R = _renderer(W, H)
+    out = []
+    for o in props_plan.objects(props):
+        st = props_plan.state_at(o, now)
+        if not st["visible"] or st["scale"] <= 0:
+            continue
+        pic = R._free_picture(st["id"], o.get("height"), st["scale"]) or R._free_picture(o["id"], o.get("height"), st["scale"])
+        if pic is None:
+            continue
+        y = st["y"] + props_plan.bob_offset(o, now)
+        left, bottom = int(st["x"] * W) - pic.width // 2, int(y * H)
+        out.append({"id": st["id"], "src": o["id"], "box": (left, bottom - pic.height, left + pic.width, bottom), "y": y,
+                    "floating": o.get("shadow") is False})
+    return out
+
+
 # ---------------------------------------------------------------- measuring
 def area(box):
     return max(0.0, box[2] - box[0]) * max(0.0, box[3] - box[1])
