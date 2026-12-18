@@ -309,5 +309,61 @@ class Routes(Flow):
         self.assertNotEqual(res["source"], "ai-v2")
 
 
+class Jobs(Flow):
+    def wait(self, job_id):
+        import time
+        for _ in range(400):
+            j = self.c.get(f"/status/{job_id}").get_json()
+            if j["status"] != "processing":
+                return j
+            time.sleep(.05)
+        self.fail("the job did not finish")
+
+    def test_the_design_runs_as_a_job_with_progress_and_the_same_answer(self):
+        pid = self.project()
+        r = self.c.post(f"/v2/projects/{pid}/design", json={"voice": "eleven:" + NARR, "async": True})
+        self.assertEqual(r.status_code, 200)
+        job = self.wait(r.get_json()["job_id"])
+        self.assertEqual((job["status"], job["progress"], job["error"]), ("completed", 100, None))
+        self.assertTrue(job["result"]["used_ai_director"])
+        self.assertEqual(len(job["result"]["project"]["shots"]["shots"]), 3)
+        self.assertNotIn(KEY, json.dumps(job))
+
+    def test_the_timing_job_reports_each_line_and_returns_the_times(self):
+        pid = self.project()
+        pipeline.run_step(self.folder(pid), "script")
+        seen = []
+        real = voice_timing.from_voices
+
+        def spy(script, scenes, cfg, fallback, progress=None):
+            return real(script, scenes, cfg, fallback, lambda f, m: (seen.append(m), progress(f, m)))
+        with patch.object(voice_timing, "from_voices", spy):
+            job = self.wait(self.c.post(f"/v2/projects/{pid}/timing", json={"voice": "eleven:" + NARR, "async": True}).get_json()["job_id"])
+        self.assertEqual(job["status"], "completed")
+        self.assertEqual(job["result"]["source"], "voices")
+        self.assertTrue(any("1" in m for m in seen), seen)                      # the voices said which line they were on
+
+    def test_a_stopped_batch_in_a_job_says_which_lines_are_finished(self):
+        pid = self.project()
+        real = self.net.__call__
+        n = {"calls": 0}
+
+        def limited(method, url, headers, body=None, timeout=120):
+            if "/v1/text-to-speech/" in url:
+                n["calls"] += 1
+                if n["calls"] >= 3:
+                    raise tts_eleven.ElevenError("quota exceeded", 429)
+            return real(method, url, headers, body, timeout)
+        with patch.object(tts_eleven, "_request", limited):
+            job = self.wait(self.c.post(f"/v2/projects/{pid}/design", json={"voice": "eleven:" + NARR, "async": True}).get_json()["job_id"])
+        self.assertEqual((job["status"], job["done_lines"], job["stopped_at_line"]), ("failed", [1, 2], 3))
+        self.assertNotIn(KEY, json.dumps(job))
+
+    def test_a_bad_voice_is_a_failed_job_not_a_crash(self):
+        job = self.wait(self.c.post(f"/v2/projects/{self.project()}/design", json={"voice": "no spaces allowed!", "async": True}).get_json()["job_id"])
+        self.assertEqual(job["status"], "failed")
+        self.assertIn("Invalid voice", job["error"])
+
+
 if __name__ == "__main__":
     unittest.main()

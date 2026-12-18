@@ -225,7 +225,9 @@ async function pollJob(id, onTick) {
 
 /* One click: script, scenes, render. Used by "Make video" in Auto mode. */
 async function autoMake() {
-  const rows = [['script', 'Write the script'], ['scenes', 'Plan the scenes'], ['render', 'Render the video']];
+  // With ElevenLabs voices the shots are designed against the exact line times (voices first); otherwise the older planner is used.
+  const director = !!(S.cfg && S.cfg.has_eleven_api_key) && String(renderSettings().voice).startsWith('eleven:');
+  const rows = [['script', 'Write the script'], ['scenes', director ? 'Make the voices and design every shot' : 'Plan the scenes'], ['render', 'Render the video']];
   const state = {};
   const list = h('ul', { class: 'auto-list' });
   const bar = h('div', { class: 'progress' }, h('span', { style: { width: '0%' } }));
@@ -249,7 +251,10 @@ async function autoMake() {
     if (stepState('script') !== 'done') await runStep('script');
     set('script', 'done');
     set('scenes', 'run');
-    if (stepState('shots') !== 'done') await runStep('shots');
+    if (director) {
+      await runDesign(renderSettings().voice, (j) => { bar.firstChild.style.width = `${j.progress}%`; note.textContent = j.message || ''; });
+      bar.firstChild.style.width = '0%';
+    } else if (stepState('shots') !== 'done') await runStep('shots');
     set('scenes', 'done');
     set('render', 'run');
     const job = await startRender();
@@ -262,7 +267,7 @@ async function autoMake() {
     renderWork();
   } catch (e) {
     set(at, 'fail');
-    note.textContent = e.message;
+    note.textContent = typeof jobProblem === 'function' ? jobProblem(e) : e.message;
     note.classList.add('error-text');
     close.hidden = false;
     await refreshProject().catch(() => {});
@@ -358,6 +363,7 @@ async function setMode(mode) {
 async function init() {
   $$('#mode .seg-btn').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
   $('#btn-settings').addEventListener('click', () => ST.openSettings());
+  $('#btn-voices').addEventListener('click', () => ST.openVoices());
   if (!window.api) {
     $('#work').append(h('div', { class: 'page' }, h('h1', {}, 'Open this in the desktop app'), h('p', { class: 'lede' }, 'Studio needs the Stickman Studio desktop app to reach its local engine.')));
     return;

@@ -161,6 +161,7 @@ def get_vocab():
         "times": list(vocab.TIMES), "weathers": list(vocab.WEATHERS), "emotions": list(vocab.EMOTIONS),
         "camera_shots": list(vocab.CAMERA_SHOTS), "camera_moves": list(vocab.CAMERA_MOVES), "transitions": list(vocab.TRANSITIONS),
         "max_props": vocab.MAX_PROPS_PER_SHOT,
+        "engine_poses": list(vocab.ENGINE_POSES),
     })
 
 
@@ -776,12 +777,14 @@ def vl_update(lid):
 
 @bp.delete("/voice-library/<lid>")
 def vl_delete(lid):
-    """A voice that saved projects use is only deleted after the person confirms ({"confirm": true})."""
+    """A voice that saved projects use is only deleted after the person confirms (?confirm=1 or {"confirm": true})."""
     entry = voice_library.find(voice_library.load(), lid)
     if not entry:
         raise LookupError("That voice is not in your library.")
     users = voice_library.used_by(projects_root(), entry)
-    if users and not (request.get_json(silent=True) or {}).get("confirm"):
+    # confirmed by ?confirm=1 (the screen) or {"confirm": true} in the body: a DELETE body does not always arrive (see electron/main.js)
+    confirmed = request.args.get("confirm") in ("1", "true") or bool((request.get_json(silent=True) or {}).get("confirm"))
+    if users and not confirmed:
         return jsonify({"error": f"'{entry['name']}' is used by {len(users)} saved project(s). Delete it anyway?",
                         "needs_confirm": True, "used_by": users}), 409
     voice_library.delete(lid)
@@ -992,7 +995,7 @@ def _spoken_scenes(script):
             for ln in script.get("lines") or [] if str(ln.get("text") or "").strip()]
 
 
-def _make_timing(d, data):
+def _make_timing(d, data, progress=None):
     """timing.json for the project: from the voices ("voice": "eleven:auto" | "eleven:<id>": each line is made once and cached, so
     the render afterwards costs nothing) or an estimate from the text ("estimate", the default)."""
     script = _rd(d, "script.json")
@@ -1004,7 +1007,7 @@ def _make_timing(d, data):
     if not voice.startswith("eleven:"):
         return voice_timing.estimate(script, float(data["duration"]) if data.get("duration") else None)
     voice, ecfg = _voice_setup(d, data, voice, natural=True)
-    return voice_timing.from_voices(script, _spoken_scenes(script), ecfg, voice.split(":", 1)[1])
+    return voice_timing.from_voices(script, _spoken_scenes(script), ecfg, voice.split(":", 1)[1], progress)
 
 
 def _stopped(e):
@@ -1012,9 +1015,39 @@ def _stopped(e):
     return jsonify({"error": str(e), "stopped_at_line": e.line, "finished_lines": e.done}), (429 if e.status_code == 429 else 502)
 
 
+def _start_job(work):
+    """Run work(progress) in the background and return the job id; the screen polls GET /status/<id> (as for a render). The
+    finished job carries `result`; a failure carries `error` (and, for a stopped voice batch, done_lines / stopped_at_line)."""
+    host = _host
+    job_id = str(uuid.uuid4())
+    with host.JOBS_LOCK:
+        host.JOBS[job_id] = {"status": "processing", "progress": 0, "message": "Starting...", "error": None, "output": None}
+
+    def progress(f, msg):
+        with host.JOBS_LOCK:
+            if job_id in host.JOBS:
+                host.JOBS[job_id].update(progress=int(max(0.0, min(1.0, f)) * 100), message=msg)
+
+    def run():
+        try:
+            done = {"status": "completed", "progress": 100, "message": "Done", "error": None, "output": None, "result": work(progress)}
+        except Exception as e:
+            done = {"status": "failed", "progress": 0, "message": "", "error": str(e), "output": None}
+            if isinstance(e, tts_eleven.VoiceBatchStopped):
+                done.update(done_lines=e.done, stopped_at_line=e.line, total_lines=e.total)
+        with host.JOBS_LOCK:
+            host.JOBS[job_id] = done
+            host._prune_jobs()
+    threading.Thread(target=run, daemon=True).start()
+    return job_id
+
+
 @bp.post("/projects/<pid>/timing")
 def timing_make(pid):
+    """Body {"voice": ..., "async": true?}. With async the answer is {"job_id"} and the finished job's `result` is the timing."""
     d, data = _dir(pid), request.get_json() or {}
+    if data.get("async"):
+        return jsonify({"job_id": _start_job(lambda progress: pipeline.save_timing(d, _make_timing(d, data, progress)))})
     try:
         doc = _make_timing(d, data)
     except tts_eleven.VoiceBatchStopped as e:
@@ -1029,19 +1062,31 @@ def timing_get(pid):
     return jsonify((script and pipeline.timing_for(d, script)) or {"source": "none", "lines": []})
 
 
+def _design(d, data, progress=None):
+    """voices -> exact times -> Director v2 -> review. progress(f, message) is optional."""
+    note = progress or (lambda f, m: None)
+    cfg = _host.load_cfg()
+    pipeline.run_step(d, "script", cfg)
+    timing = _make_timing(d, data, (lambda f, m: note(f * .6, m)) if progress else None)
+    note(.62, "The AI is designing every shot...")
+    out = pipeline.design(d, cfg, timing=timing)
+    note(.97, "Checking the plan...")
+    vocab.refresh_props()
+    return dict(out, project=view(d))
+
+
 @bp.post("/projects/<pid>/design")
 def design(pid):
     """Voices -> exact line times -> every shot designed by the AI director -> review, in one call. Body: {"voice": "estimate" |
-    "eleven:auto" | "eleven:<id>"}. Without an AI the simple planner makes the shots and the answer says so (used_ai_director)."""
+    "eleven:auto" | "eleven:<id>", "async": true?}. Without an AI the simple planner makes the shots and the answer says so
+    (used_ai_director). With async the answer is {"job_id"} and the finished job's `result` is this answer."""
     d, data = _dir(pid), request.get_json() or {}
-    cfg = _host.load_cfg()
-    pipeline.run_step(d, "script", cfg)
+    if data.get("async"):
+        return jsonify({"job_id": _start_job(lambda progress: _design(d, data, progress))})
     try:
-        timing = _make_timing(d, data)
+        return jsonify(_design(d, data))
     except tts_eleven.VoiceBatchStopped as e:
         return _stopped(e)
-    out = pipeline.design(d, cfg, timing=timing)
-    return jsonify(dict(out, project=view(d)))
 
 
 @bp.post("/projects/<pid>/render")

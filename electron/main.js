@@ -168,12 +168,14 @@ function waitForPythonReady(retries = 40, delay = 500) {
 // IPC: Forward HTTP requests to Python Flask backend
 ipcMain.handle('python-request', async (event, { endpoint, method = 'POST', body }) => {
   const url = `${getPythonBaseUrl()}${endpoint}`;
+  // Node sends no Content-Length for DELETE (or GET), so a JSON body would never reach Flask: give every body its length.
+  const payload = body !== undefined && body !== null ? JSON.stringify(body) : null;
   return new Promise((resolve, reject) => {
     const req = http.request(
       url,
       {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(payload !== null ? { 'Content-Length': Buffer.byteLength(payload) } : {}) },
         timeout: 600000, // 10 min max (Whisper first-run model download / AI / long ops)
       },
       (res) => {
@@ -195,8 +197,8 @@ ipcMain.handle('python-request', async (event, { endpoint, method = 'POST', body
       reject(new Error('Request timeout'));
     });
 
-    if (body !== undefined && body !== null) {
-      req.write(JSON.stringify(body));
+    if (payload !== null) {
+      req.write(payload);
     }
     req.end();
   });

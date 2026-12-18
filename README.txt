@@ -104,6 +104,28 @@ SILENT ACTING AND SHOTS WITH NOBODY (Director v2, step 2)
   Plans that use none of this are stored and drawn exactly as before (no new fields are written, frame hashes unchanged).
   The fake cast id "none" is not needed any more.
 
+STUDIO SCREENS FOR VOICES AND THE DIRECTOR (Director v2, step 6)
+-----------------------------------------------------------------
+  My voices (microphone button, top bar)   your saved ElevenLabs voices: Voice ID + Look up (fills name, gender, age, languages, tags
+       from ElevenLabs; what it cannot tell is flagged for you to check), Play sample (shows the character cost first; nothing is
+       spent until you say yes; a repeated sample is free), edit, favourite, default narrator, delete (a voice that saved videos use
+       asks first). A failed lookup says why and you can still save the voice by typing its name and gender.
+  Script screen > Voices for this video    for each role (and the narrator): pick a saved voice or paste any Voice ID; Pick voices for me
+       (casts from your library, nobody shares a voice while enough fit; a role nothing fits says "Needs a voice"); the cost; Make
+       voices (progress per line; a quota stop says which lines are finished and kept, run again to continue); Design video (voices ->
+       exact times -> every shot designed -> review, then the scenes open). Without an ElevenLabs key it plans with estimated times.
+  Scenes screen   each shot card shows why the shot is as it is, a "Mouths move with the voice" switch, how the characters stand, the
+       props, and Placed and moving props with what each one does in plain words (moves from 7.5 s to 10.2 s, gets smaller, changes
+       into Broken heart at 9.4 s, in the air); across/down/height can be changed or the prop removed.
+  Auto mode       with ElevenLabs voices it makes the voices, designs every shot with the director and renders, in one click.
+  Everything is built with h() (no markup from user or AI text), every control has a <label for>, status areas are aria-live, failures
+  are shown in the page (never alert()), and the screens never see or store an API key.
+  Tests: tests/test_ui.py runs the screens in a headless DOM (jsdom) against the real backend with fake voices and a fake AI
+  (tests/ui/server.py, tests/ui/run.js). One-time:  cd tests/ui && npm install   (without it the browser run is skipped).
+  Background jobs: POST .../timing and .../design take {"async": true} and answer {"job_id"}; poll GET /status/<id> as for a render.
+  DELETE routes: a body may not arrive (Node sends no Content-Length for DELETE; electron/main.js now sets it), so the screen confirms
+  with ?confirm=1.
+
 DIRECTOR V2: THE AI DESIGNS EVERY SHOT (Director v2, step 5)
 -------------------------------------------------------------
   Script + exact line times + the voices of each role + what the library has  ->  a shot plan with motion  ->  a finished video.

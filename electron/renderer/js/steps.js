@@ -168,11 +168,35 @@ ST.script = function script(root) {
     pageHead('Script', 'Each line is one spoken sentence or two. Press Enter for a new line. Everything saves as you type.', badge, again, next),
     stepState('script') === 'stale' ? h('p', { class: 'notice' }, 'The brief changed after this script was written. Keep the script as it is, or write it again from the new brief.') : null,
     h('div', { class: 'row gap' }, field('Title on screen', title), field('Subtitle', sub)),
-    list, h('div', { class: 'row between' }, add, foot)));
+    list, h('div', { class: 'row between' }, add, foot),
+    ST.voicePanel()));
   paintLines();
   paintFoot();
   badge.set('idle');
 };
+
+/* ---------------------------------------------------------------- props that are placed and moved (Director v2) */
+const isPlacedProp = (p) => p && typeof p === 'object';
+const plainProps = (props) => (props || []).filter((p) => typeof p === 'string');
+const placedProps = (props) => (props || []).filter(isPlacedProp);
+const propLabel = (id) => { const v = S.vocab && S.vocab.props.find((x) => x.id === id); return v ? v.label : titleCase(String(id).replace(/^prop\./, '')); };
+const secs = (t) => `${Math.round(t * 10) / 10} s`;
+
+/* One sentence about what a placed prop does, for the person who reads the shot card. */
+function motionSummary(o) {
+  const bits = [];
+  const path = o.path || [];
+  if (path.length > 1) {
+    const a = path[0], b = path[path.length - 1];
+    bits.push(`moves from ${secs(a.t)} to ${secs(b.t)}`);
+    if (a.scale != null && b.scale != null && Math.abs(a.scale - b.scale) > 0.05) bits.push(b.scale < a.scale ? `gets smaller, to ${Math.round((b.scale / a.scale) * 100)}%` : `gets bigger, to ${Math.round((b.scale / a.scale) * 100)}%`);
+  } else if (o.x != null) bits.push('stands in place');
+  if (o.swap) bits.push(`changes into ${propLabel(o.swap.to)} at ${secs(o.swap.at)}`);
+  if (o.visible) bits.push(`shown ${secs(o.visible[0])} to ${secs(o.visible[1])}`);
+  if (o.shadow === false) bits.push('in the air');
+  if (o.bob) bits.push('bobs as it goes');
+  return bits.join(', ') || 'placed in the picture';
+}
 
 /* ---------------------------------------------------------------- 3. Scenes: storyboard strip, shot editor, stage */
 ST.scenes = function scenes(root) {
@@ -207,7 +231,8 @@ ST.scenes = function scenes(root) {
       badge.set('saving');
       try {
         const res = await call(`/v2/projects/${S.pid}/shots`, 'PUT', { shots: shots() });
-        setProject(res);
+        // An edit made while this save was on its way is still waiting to be saved: keep it (the answer holds the older shots).
+        setProject(save.pending() ? { ...res, shots: S.p.shots } : res);
         refreshAssets();
         badge.set(save.pending() ? 'dirty' : 'saved');
         if (res.repairs && res.repairs.length) toast(`Adjusted while saving: ${res.repairs[0]}`);
@@ -293,6 +318,26 @@ ST.scenes = function scenes(root) {
       h('ul', {}, issues.map((i) => h('li', { class: i.level }, h('span', { class: 'issue-where' }, i.where), i.message)))));
   };
 
+  /* ---- props that are placed and moved: what they do, where they start, and a way to remove them */
+  const placedList = (sh) => {
+    const objs = placedProps(sh.props);
+    if (!objs.length) return null;
+    const change = (o, patch) => { edit({ props: sh.props.map((p) => (p === o ? { ...o, ...patch } : p)) }); paintEditor(); };
+    const num = (o, key, label, id) => {
+      const moves = !!(o.path && o.path.length);
+      const inp = h('input', { class: 'input num', id, type: 'number', min: key === 'height' ? 0.02 : 0, max: 1, step: 0.01, value: o[key] == null ? '' : o[key], disabled: moves && key !== 'height' });
+      inp.onchange = () => { const v = Number(inp.value); if (inp.value === '' || !(v >= 0 && v <= 1)) { toast(`${label} must be between 0 and 1.`, 'error'); inp.value = o[key] == null ? '' : o[key]; return; } change(o, { [key]: v }); };
+      return h('div', { class: 'field small-field' }, h('label', { class: 'field-label', for: id }, label), inp);
+    };
+    return h('div', { class: 'placed', role: 'group', 'aria-label': 'Placed and moving props' },
+      h('span', { class: 'field-label' }, 'Placed and moving props'),
+      objs.map((o, i) => h('div', { class: 'placed-row' },
+        h('div', { class: 'placed-main' }, h('strong', {}, propLabel(o.id)), h('span', { class: 'muted small' }, motionSummary(o))),
+        h('div', { class: 'row gap end' }, num(o, 'x', 'Across', `px-${sh.id}-${i}`), num(o, 'y', 'Down (feet line)', `py-${sh.id}-${i}`), num(o, 'height', 'Height', `ph-${sh.id}-${i}`),
+          h('button', { class: 'icon-btn', type: 'button', title: 'Remove this prop', 'aria-label': `Remove ${propLabel(o.id)}`, onclick: () => { edit({ props: sh.props.filter((p) => p !== o) }); paintEditor(); } }, icon('trash'))))),
+      h('p', { class: 'hint' }, 'A prop that moves follows its path, so only its height can be changed here. Ask for the shots to be designed again to change the motion.'));
+  };
+
   /* ---- editor for the selected shot */
   const editor = h('div', { class: 'editor' });
   const paintEditor = () => {
@@ -309,8 +354,13 @@ ST.scenes = function scenes(root) {
     const trans = select(S.vocab.transitions.map((x) => [x, titleCase(x)]), sh.transition_in, { disabled: first });
     trans.onchange = () => edit({ transition_in: trans.value });
     const lines = sh.line_ids.map((id) => lineOf(id)).filter(Boolean);
+    const talk = h('input', { type: 'checkbox', id: 'shot-talk', checked: sh.talk !== false });
+    talk.onchange = () => edit({ talk: talk.checked });
+    const pose = select([['', 'Automatic'], ...S.vocab.engine_poses.map((x) => [x, titleCase(x)])], sh.pose || '', { id: 'shot-pose' });
+    pose.onchange = () => edit({ pose: pose.value || undefined });
     editor.replaceChildren(
       h('div', { class: 'editor-head' }, h('h2', {}, `Shot ${sh.id}`), h('span', { class: 'muted small' }, `${plural(shots().length, 'shot')} in this video`)),
+      sh.why ? h('p', { class: 'why' }, sh.why) : null,
       h('blockquote', { class: `quote sp-${sh.speaker}` }, lines.map((l) => h('p', { dir: 'auto' }, l.text)), h('footer', {}, `${castName(sh.speaker)} speaks. Change the speaker or the words in the script.`)),
       h('p', { class: 'legend' }, 'Fields marked ', plannedTag(), ' are saved in the plan but not drawn in the video yet.'),
       field('Place', loc, { planned: !(locOf(sh.location) || {}).drawn }),
@@ -318,11 +368,15 @@ ST.scenes = function scenes(root) {
       field('Weather', chipGroup(['clear', 'cloudy', 'rain', 'fog'].filter((x) => S.vocab.weathers.includes(x)).map((x) => [x, titleCase(x)]), sh.weather, (v) => edit({ weather: v })), { group: true }),
       field('Mood', emo),
       field('Who is in the shot', chipGroup(S.vocab.cast.map((c) => [c.id, c.name]), sh.cast_present, (v) => edit({ cast_present: v }), { multi: true, locked: [sh.speaker] }), { group: true, planned: true }),
-      field(`Props, up to ${S.vocab.max_props}`, chipGroup(S.vocab.props.map((x) => [x.id, x.label, { dashed: !x.drawn, title: x.also || '' }]), sh.props, (v) => {
+      field(`Props, up to ${S.vocab.max_props}`, chipGroup(S.vocab.props.map((x) => [x.id, x.label, { dashed: !x.drawn, title: x.also || '' }]), plainProps(sh.props), (v) => {
         if (v.length > S.vocab.max_props) { toast(`A shot can have up to ${S.vocab.max_props} props.`); return false; }
-        edit({ props: v });
+        edit({ props: [...v, ...placedProps(cur().props)] });       // placed props (below) are kept as they are
         return true;
       }, { multi: true }), { group: true, planned: true }),
+      placedList(sh),
+      h('div', { class: 'row gap' },
+        h('label', { class: 'check', for: 'shot-talk' }, talk, ' Mouths move with the voice'),
+        field('How the characters stand', pose, { hint: 'Automatic follows the mood.' })),
       h('div', { class: 'row gap' }, field('Camera', camShot, { planned: true }), field('Camera move', camMove, { planned: true })),
       field('Transition into this shot', trans, { planned: true, hint: first ? 'The first shot has nothing before it.' : 'Between two different places, the video fades automatically.' }));
     paintStageNote();

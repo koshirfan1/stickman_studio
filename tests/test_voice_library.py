@@ -294,6 +294,13 @@ class InAProject(Base):
         self.c.post(f"/v2/projects/{pid}/voices/cast", json={"roles": ["Girl"], "apply": True})
         self.assertNotIn("problems", self.c.get(f"/v2/projects/{pid}/voices").get_json())
 
+    def test_the_screen_confirms_with_a_query_string_because_a_delete_body_may_not_arrive(self):
+        lib, pid = self.fill_library(), self.project()
+        self.c.post(f"/v2/projects/{pid}/voices/cast", json={"roles": ["Girl"], "apply": True})
+        json_header = {"content_type": "application/json"}                                                  # as the app sends it, with no body
+        self.assertEqual(self.c.delete(f"/v2/voice-library/{lib['girl']['id']}", **json_header).status_code, 409)     # no body at all: asks
+        self.assertEqual(self.c.delete(f"/v2/voice-library/{lib['girl']['id']}?confirm=1", **json_header).status_code, 200)
+
     def test_a_voice_no_project_uses_is_deleted_without_asking(self):
         lib = self.fill_library()
         self.assertEqual(self.c.delete(f"/v2/voice-library/{lib['boy']['id']}", json={}).status_code, 200)

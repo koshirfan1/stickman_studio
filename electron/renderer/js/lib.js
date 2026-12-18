@@ -50,6 +50,8 @@ const ICONS = {
   spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
   search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4',
   film: 'M4 5h16v14H4zM8 5v14M16 5v14M4 9h4M4 15h4M16 9h4M16 15h4',
+  mic: 'M12 15a3 3 0 003-3V6a3 3 0 00-6 0v6a3 3 0 003 3zM6 11a6 6 0 0012 0M12 17v4M9 21h6',
+  star: 'M12 4l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.6-4.8 2.6 1-5.4-4-3.8 5.4-.7z',
 };
 function icon(name) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -68,6 +70,7 @@ async function call(endpoint, method = 'GET', body) {
   if (res.status >= 400) {
     const err = new Error((res.data && res.data.error) || `The request failed (${res.status}).`);
     err.status = res.status;
+    err.data = res.data;          // the screen may need more than the message (for example which videos use a voice)
     throw err;
   }
   return res.data;
