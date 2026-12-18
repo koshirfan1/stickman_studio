@@ -31,9 +31,12 @@ PROJECT STRUCTURE
 INSTALL & RUN (Windows)
 -----------------------
   1. Install Python 3.10+ (tick "Add Python to PATH") and Node.js 18+.
-  2. Double-click `run.bat` OR run manually:
-       pip install -r backend/requirements.txt
-       npm run install:electron
+  2. Double-click `run.bat`. It creates the Python virtual environment, installs
+     backend dependencies, installs Electron dependencies if missing, and starts the app.
+     To run manually from the project root:
+       python -m venv venv
+       venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+       npm --prefix electron install
        npm start
   3. CLI / Skill usage:
        python -m core.cli --audio voice.mp3 --out video.mp4 --whisper-model small --ai-enrich

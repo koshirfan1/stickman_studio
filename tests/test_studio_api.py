@@ -28,10 +28,17 @@ class StudioApi(unittest.TestCase):
         self._cfg = api.CFG_FILE
         api.CFG_FILE = os.path.join(self.tmp.name, "config.json")      # never read the real settings (and its keys)
         studio._THUMBS.clear()
+        from core.assets import prop_art
+        self._props = patch.object(prop_art, "ROOT", os.path.join(self.tmp.name, "my_props"))     # not the props this computer drew itself
+        self._props.start()
+        prop_art._cache.clear()
         self.c = api.app.test_client()
 
     def tearDown(self):
         api.CFG_FILE = self._cfg
+        self._props.stop()
+        from core.assets import prop_art
+        prop_art._cache.clear()
         os.environ.pop("STICKMAN_PROJECTS", None)
         self.tmp.cleanup()
 

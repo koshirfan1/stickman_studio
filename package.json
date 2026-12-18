@@ -7,8 +7,8 @@
   "author": "Stickman Studio",
   "license": "MIT",
   "scripts": {
-    "start": "electron .",
-    "dev": "electron .",
+    "start": "npm --prefix electron start",
+    "dev": "npm --prefix electron start",
     "pack": "electron-builder --dir",
     "dist": "electron-builder"
   },

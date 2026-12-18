@@ -55,6 +55,9 @@ def renderer(look="storybook", size=(270, 480)):
 
 
 class OldProjectsRenderTheSame(unittest.TestCase):
+    # The captions are drawn with the first font engine.py finds: Arial Bold on Windows, DejaVu Sans Bold elsewhere. GOLDEN was taken
+    # with DejaVu, so the letters (and so the hashes) differ on a Windows computer that has Arial. Nothing else about the pictures does.
+    @unittest.skipIf(os.path.exists("C:/Windows/Fonts/arialbd.ttf"), "GOLDEN was captured with DejaVu Sans Bold; this computer draws captions with Arial Bold")
     def test_backgrounds_and_frames_match_the_pre_layer_renderer(self):
         got = {}
         for th in ("day", "night", "rain"):
