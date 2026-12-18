@@ -7,6 +7,7 @@ from core import scene as scene_mod
 from core import voice_lines
 from core import timeline as timeline_mod
 from core import sfx as sfx_mod
+from core import fx as fx_mod
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SR = 24000
@@ -370,7 +371,7 @@ class Renderer:
         if cur: lines.append(cur)
         return lines
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None):
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None):
         # (props and the extended cast are only drawn by the storybook look)
         # the classic stickman only knows rain / day / night: a v2 `look` is mapped down to the nearest one
         if look: theme = scene_mod.legacy_theme(scene_mod.Look(*look))
@@ -417,22 +418,31 @@ def make_renderer(W, H, title, sub, captions, style=None, cap_scale=1.0):
         return StorybookRenderer(W, H, title, sub, captions, style, cap_scale)
     return Renderer(W, H, title, sub, captions, style, cap_scale)
 
-def sfx_cues_for(plan, timings, total):
-    """The sound-effect cues of a scene plan: [{"id","at","vol"}] in time order, plus notes about dropped ones.
-    A cue belongs to a shot (all its lines); it must start inside the shot's time on the audio, else it is dropped."""
+def _shot_items(plan, timings, total, field, what):
+    """The `field` items (sfx cues or fx) of a scene plan, in time order, plus notes about dropped ones.
+    An item belongs to a shot (all its lines); it must start inside the shot's time on the audio, else it is dropped."""
     shots, notes = {}, []
     for sc, (a, b) in zip(plan, timings):
-        if not sc.get("sfx"): continue
+        if not sc.get(field): continue
         k = sc.get("shot") or id(sc)
-        w = shots.setdefault(k, {"cues": sc["sfx"], "a": a, "b": b})
+        w = shots.setdefault(k, {"items": sc[field], "a": a, "b": b})
         w["a"], w["b"] = min(w["a"], a), max(w["b"], b)
     out = []
     for k, w in shots.items():
-        kept = sfx_mod.in_window(w["cues"], w["a"], min(w["b"], total), notes, f"shot {k}")
+        kept = sfx_mod.in_window(w["items"], w["a"], min(w["b"], total), notes, f"shot {k}", what)
         out += [c for c in kept if c["at"] < total]
     out.sort(key=lambda c: c["at"])
+    return out, notes
+
+def sfx_cues_for(plan, timings, total):
+    """The sound-effect cues of a scene plan: [{"id","at","vol"}] in time order, plus notes about dropped ones."""
+    out, notes = _shot_items(plan, timings, total, "sfx", "sound")
     if len(out) > sfx_mod.MAX_CUES: notes.append(f"only the first {sfx_mod.MAX_CUES} effects are used"); out = out[:sfx_mod.MAX_CUES]
     return out, notes
+
+def fx_for(plan, timings, total):
+    """The camera effects (punch, shake) of a scene plan in time order, plus notes about dropped ones."""
+    return _shot_items(plan, timings, total, "fx", "effect")
 
 def sfx_filter(cues, first, base, mix):
     """ffmpeg filter graph: the voice (and music, built by `base`) plus every cue delayed to its second. Ends in [a].
@@ -577,6 +587,10 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         if plan and len(plan) == len(sents):
             sfx_cues, notes = sfx_cues_for(plan, timings, total)
             if notes: msg += " Sound effects: " + " ".join(notes[:3]) + (f" (+{len(notes) - 3} more)" if len(notes) > 3 else "")
+        fx_list = []
+        if plan and len(plan) == len(sents):
+            fx_list, fnotes = fx_for(plan, timings, total)
+            if fnotes: msg += " Camera effects: " + " ".join(fnotes[:3]) + (f" (+{len(fnotes) - 3} more)" if len(fnotes) > 3 else "")
         mus = (f"[2:a]volume={clamp(float(music_vol), 0.0, 1.0)}[m];[1:a][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2"
                if has_music else "")
         if has_music: cmd += ["-stream_loop", "-1", "-i", music]
@@ -596,8 +610,9 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                 for i in range(n):
                     now = i / fps
                     m = tl.at(now)
+                    tf = fx_mod.at_time(fx_list, now) if fx_list else None
                     ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]) and m.talk, m.theme, m.text, m.kind, m.fade,
-                                           m.speaker, m.look, m.props, m.cast_present).tobytes())
+                                           m.speaker, m.look, m.props, m.cast_present, **({"fx": tf} if tf else {})).tobytes())
                     if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")
                 ff.stdin.close()
             except (BrokenPipeError, OSError):

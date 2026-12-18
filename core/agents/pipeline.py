@@ -352,6 +352,8 @@ def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True):
             scene["talk"] = False                          # only written when false: older plans stay exactly as they were
         if sfx and sh.get("sfx"):                          # only written when the shot has cues: older plans stay exactly as they were
             scene["sfx"], scene["shot"] = sh["sfx"], sh["id"]
+        if sh.get("fx"):
+            scene["fx"], scene["shot"] = sh["fx"], sh["id"]
         drawn = [p for p in sh.get("props") or [] if prop_art.has_art(props_plan.prop_id(p))]
         if drawn:   # only props with a drawing change the picture; `prop_art` makes a redrawn prop count as a change
             scene["props"], scene["prop_art"] = drawn, prop_art.fingerprint(props_plan.ids(drawn))

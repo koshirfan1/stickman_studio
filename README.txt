@@ -118,6 +118,17 @@ SOUND EFFECTS (Comedy mode, step 1)
   The effects are mixed over the voice (and music) without changing the voice level or the video length. A project without cues
   renders with exactly the same ffmpeg command and audio as before.
 
+CAMERA EFFECTS: PUNCH AND SHAKE (Comedy mode, step 2)
+-----------------------------------------------------
+  A shot asks for them:  "fx": [{"type": "punch", "at": 3.2, "scale": 1.3, "hold": 0.6},
+                                {"type": "shake", "at": 5.0, "amp": 0.012, "dur": 0.4}]      (at = seconds from the start of the video)
+  punch  snaps into the centre of the picture (scale 1.0-1.6, default 1.25) in 0.08 s, holds (0-3 s, default 0.6), eases back in 0.2 s.
+  shake  slides the picture around, dying away over dur (0.05-2 s, default 0.4); amp is a fraction of the width (0-0.05, default 0.012).
+         Edges are repeated, never black. The movement is a fixed function of the time, so two renders give identical frames.
+  Drawn on the finished picture (background, props, characters, weather) and under the caption, which never zooms or shakes.
+  Out-of-range numbers, unknown types and a missing "at" are dropped with a note; an effect that starts outside its shot is dropped at
+  render. Plans without "fx" render exactly as before. Only the storybook look draws effects.
+
 STUDIO SCREENS FOR VOICES AND THE DIRECTOR (Director v2, step 6)
 -----------------------------------------------------------------
   My voices (microphone button, top bar)   your saved ElevenLabs voices: Voice ID + Look up (fills name, gender, age, languages, tags

@@ -706,7 +706,7 @@ class StorybookRenderer(Renderer):
                 d.text((W // 2, y), ln, font=self.Fc, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(40, 24, 16)); y += r(CAPTION_STEP)
         return img
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None):
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None):
         """`look` wins over `theme`; props and selected cast ids add drawn layers."""
         theme = theme if theme in THEMES else "day"
         look = scn.Look(*look) if look else scn.from_theme(theme)
@@ -720,6 +720,9 @@ class StorybookRenderer(Renderer):
         img = self._layer_characters(img, look, i, e, talk, kind, speaker, cast_present)
         img = self.layer_weather(img, look)
         img.paste(self.grain, (0, 0), self.grain)
+        if fx:                                    # punch-in / shake: on the finished picture, under the caption
+            from core import fx as fx_mod
+            img = fx_mod.apply(img, fx)
         img = self.layer_text(img, text)
         if fade > 0:
             img = Image.blend(img, Image.new("RGB", (self.W, self.H), (0, 0, 0)), min(1, fade))

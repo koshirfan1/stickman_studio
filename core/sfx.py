@@ -106,12 +106,12 @@ def clean_cues(raw, repairs=None, label="shot"):
     return out
 
 
-def in_window(cues, start, end, repairs=None, label="shot"):
+def in_window(cues, start, end, repairs=None, label="shot", what="sound"):
     """Keep the cues that start inside [start, end] (seconds); drop the others with a note."""
     keep = []
     for c in cues:
         if start - 1e-6 <= c["at"] <= end + 1e-6:
             keep.append(c)
         elif repairs is not None:
-            repairs.append(f"{label}: sound '{c['id']}' at {c['at']}s is outside the shot ({start:.2f}-{end:.2f}s); dropped")
+            repairs.append(f"{label}: {what} '{c.get('id') or c.get('type')}' at {c['at']}s is outside the shot ({start:.2f}-{end:.2f}s); dropped")
     return keep
