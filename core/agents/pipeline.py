@@ -309,7 +309,19 @@ def project_mouth(project_dir):
         return "audio"
 
 
-def to_engine_scenes(script, shots_doc, mouth="audio"):
+def project_sfx(project_dir):
+    """(on, volume) for the project's sound effects: `sfx` (default on) and `sfx_vol` (0 to 1, default 0.7) of the brief."""
+    from core import sfx
+    try:
+        b = read(project_dir, "brief.json") or {}
+    except fmt.ProjectFileError:
+        b = {}
+    v = b.get("sfx_vol")
+    ok = isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= 1
+    return b.get("sfx") is not False, float(v) if ok else sfx.DEFAULT_MIX
+
+
+def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True):
     """v2 plan -> the scene list core.engine.generate() understands (theme/pose/speaker per line).
 
     Today's renderer knows 3 themes, 3 poses and 3 speakers (the storybook cast), so richer data is mapped down.
@@ -338,6 +350,8 @@ def to_engine_scenes(script, shots_doc, mouth="audio"):
         talk = sh.get("talk")                              # the shot's own choice wins over the project default
         if (mouth == "still") if talk is None else (not talk):
             scene["talk"] = False                          # only written when false: older plans stay exactly as they were
+        if sfx and sh.get("sfx"):                          # only written when the shot has cues: older plans stay exactly as they were
+            scene["sfx"], scene["shot"] = sh["sfx"], sh["id"]
         drawn = [p for p in sh.get("props") or [] if prop_art.has_art(props_plan.prop_id(p))]
         if drawn:   # only props with a drawing change the picture; `prop_art` makes a redrawn prop count as a change
             scene["props"], scene["prop_art"] = drawn, prop_art.fingerprint(props_plan.ids(drawn))
@@ -345,11 +359,11 @@ def to_engine_scenes(script, shots_doc, mouth="audio"):
     return scenes
 
 
-def plan_hash(script, shots_doc, mouth="audio"):
+def plan_hash(script, shots_doc, mouth="audio", sfx=True):
     """Fingerprint of everything that changes the picture or the words of a video (None if the plan cannot be rendered yet).
     A render whose fingerprint differs from the current plan is out of date."""
     try:
-        return _hash(to_engine_scenes(script, shots_doc, mouth), script.get("title"), script.get("subtitle"))
+        return _hash(to_engine_scenes(script, shots_doc, mouth, sfx), script.get("title"), script.get("subtitle"))
     except (KeyError, ValueError, TypeError, RuntimeError):
         return None
 
@@ -371,7 +385,9 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
     if script is None or shots is None:
         raise RuntimeError("Nothing to render yet: run the script and shots steps first.")
     mouth = project_mouth(project_dir)
-    scenes = to_engine_scenes(script, shots, mouth)
+    sfx_on, sfx_vol = project_sfx(project_dir)
+    scenes = to_engine_scenes(script, shots, mouth, sfx_on)
+    has_sfx = any(sc.get("sfx") for sc in scenes)
     if not duration:
         duration = max(6.0, round(sum(len(sc["text"].split()) for sc in scenes) / 2.5, 1))
     out = os.path.abspath(out or os.path.join(project_dir, "out", "video.mp4"))
@@ -381,7 +397,8 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
               [voice, float(duration), size, int(fps), look, bool(captions), music, float(music_vol), float(cap_scale),
                tts_cfg.get("model"), tts_cfg.get("speaker_voices", {}), tts_cfg.get("line_settings")]
               + ([tts_cfg.get("role_voices"), tts_cfg.get("narrator_voice"), tts_cfg.get("line_gap"), tts_cfg.get("natural_timing")]
-                 if any(k in tts_cfg for k in ("role_voices", "narrator_voice", "line_gap", "natural_timing")) else []))
+                 if any(k in tts_cfg for k in ("role_voices", "narrator_voice", "line_gap", "natural_timing")) else [])
+              + ([("sfx", sfx_vol)] if has_sfx else []))
     last = fmt.get_step_status(project_dir, "render")
     if not force and last.get("hash") == h and last.get("out") == out and os.path.exists(out):
         return {"status": "cached", "output": out, "message": last.get("message", "")}
@@ -390,7 +407,7 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
         script="", out=out, duration=float(duration), audio=None, voice=voice, theme="auto", size=size, fps=int(fps),
         title=script.get("title", ""), sub=script.get("subtitle", ""), captions=bool(captions), progress=progress,
         scenes=scenes, style={"look": look}, music=music, music_vol=float(music_vol), cap_scale=float(cap_scale),
-        tts_cfg=tts_cfg, use_whisper=False)
+        tts_cfg=tts_cfg, use_whisper=False, sfx_vol=sfx_vol)
     fmt.mark_step_done(project_dir, "render", h, "engine",
-                       extra={"out": path, "message": msg, "plan": plan_hash(script, shots, mouth)})
+                       extra={"out": path, "message": msg, "plan": plan_hash(script, shots, mouth, sfx_on)})
     return {"status": "done", "output": path, "message": msg}

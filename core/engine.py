@@ -6,6 +6,7 @@ from PIL import Image, ImageDraw, ImageFont
 from core import scene as scene_mod
 from core import voice_lines
 from core import timeline as timeline_mod
+from core import sfx as sfx_mod
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SR = 24000
@@ -416,11 +417,41 @@ def make_renderer(W, H, title, sub, captions, style=None, cap_scale=1.0):
         return StorybookRenderer(W, H, title, sub, captions, style, cap_scale)
     return Renderer(W, H, title, sub, captions, style, cap_scale)
 
+def sfx_cues_for(plan, timings, total):
+    """The sound-effect cues of a scene plan: [{"id","at","vol"}] in time order, plus notes about dropped ones.
+    A cue belongs to a shot (all its lines); it must start inside the shot's time on the audio, else it is dropped."""
+    shots, notes = {}, []
+    for sc, (a, b) in zip(plan, timings):
+        if not sc.get("sfx"): continue
+        k = sc.get("shot") or id(sc)
+        w = shots.setdefault(k, {"cues": sc["sfx"], "a": a, "b": b})
+        w["a"], w["b"] = min(w["a"], a), max(w["b"], b)
+    out = []
+    for k, w in shots.items():
+        kept = sfx_mod.in_window(w["cues"], w["a"], min(w["b"], total), notes, f"shot {k}")
+        out += [c for c in kept if c["at"] < total]
+    out.sort(key=lambda c: c["at"])
+    if len(out) > sfx_mod.MAX_CUES: notes.append(f"only the first {sfx_mod.MAX_CUES} effects are used"); out = out[:sfx_mod.MAX_CUES]
+    return out, notes
+
+def sfx_filter(cues, first, base, mix):
+    """ffmpeg filter graph: the voice (and music, built by `base`) plus every cue delayed to its second. Ends in [a].
+    Each cue is padded with silence so all inputs stay active, which keeps amix's 1/N scaling constant; volume=N undoes it."""
+    n, parts = len(cues), []
+    for j, c in enumerate(cues):
+        ms = int(round(c["at"] * 1000))
+        vol = clamp(float(c.get("vol", sfx_mod.DEFAULT_VOL)) * clamp(float(mix), 0.0, 1.0), 0.0, 1.0)
+        parts.append(f"[{first + j}:a]volume={vol:.4f},adelay={ms}|{ms},apad[x{j}]")
+    head = (base + "[v0];[v0]") if base else "[1:a]"
+    ins = "".join(f"[x{j}]" for j in range(n))
+    parts.append(f"{head}{ins}amix=inputs={n + 1}:duration=first:dropout_transition=0,volume={n + 1}[a]")
+    return ";".join(parts)
+
 # ------------------------------------------------------------------ main
 def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", theme="auto",
              size=(1080, 1920), fps=30, title="", sub="", captions=True, progress=None,
              scenes=None, style=None, music=None, music_vol=0.15, cap_scale=1.0,
-             use_whisper=False, whisper_model="small", whisper_lang=None, tts_cfg=None):
+             use_whisper=False, whisper_model="small", whisper_lang=None, tts_cfg=None, sfx_vol=sfx_mod.DEFAULT_MIX):
     P = progress or (lambda f, m: None)
     W, H = (int(v) // 2 * 2 for v in size)  # libx264 needs even dimensions
     if not (64 <= W <= 4096 and 64 <= H <= 4096): raise RuntimeError("Video size must be between 64 and 4096 pixels.")
@@ -541,9 +572,19 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         os.makedirs(os.path.dirname(outp), exist_ok=True)
         cmd = [ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-i", audio_path]
         part = os.path.join(os.path.dirname(outp), f".part-{uuid.uuid4().hex}{os.path.splitext(outp)[1]}")
-        if music and os.path.exists(music):
-            cmd += ["-stream_loop", "-1", "-i", music, "-filter_complex",
-                    f"[2:a]volume={clamp(float(music_vol), 0.0, 1.0)}[m];[1:a][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2[a]", "-map", "0:v", "-map", "[a]"]
+        has_music = bool(music and os.path.exists(music))
+        sfx_cues = []
+        if plan and len(plan) == len(sents):
+            sfx_cues, notes = sfx_cues_for(plan, timings, total)
+            if notes: msg += " Sound effects: " + " ".join(notes[:3]) + (f" (+{len(notes) - 3} more)" if len(notes) > 3 else "")
+        mus = (f"[2:a]volume={clamp(float(music_vol), 0.0, 1.0)}[m];[1:a][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2"
+               if has_music else "")
+        if has_music: cmd += ["-stream_loop", "-1", "-i", music]
+        if sfx_cues:   # laid over the voice (and music): the voice keeps its level and the video keeps its length
+            for c in sfx_cues: cmd += ["-i", sfx_mod.path_for(c["id"])]
+            cmd += ["-filter_complex", sfx_filter(sfx_cues, 3 if has_music else 2, mus, sfx_vol), "-map", "0:v", "-map", "[a]"]
+        elif has_music:
+            cmd += ["-filter_complex", mus + "[a]", "-map", "0:v", "-map", "[a]"]
         cmd += ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", part]
         errlog = open(os.path.join(tmp, "ffmpeg.log"), "w+b")
         ff = None

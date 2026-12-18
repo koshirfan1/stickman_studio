@@ -107,6 +107,17 @@ SILENT ACTING AND SHOTS WITH NOBODY (Director v2, step 2)
   Plans that use none of this are stored and drawn exactly as before (no new fields are written, frame hashes unchanged).
   The fake cast id "none" is not needed any more.
 
+SOUND EFFECTS (Comedy mode, step 1)
+-----------------------------------
+  Ten short sounds made by code with ffmpeg (nothing shipped or downloaded): pop, whoosh, boing, thud, slap, ding,
+  record_scratch, slurp, gasp, sparkle. Each is under 1.5 s and cached in ~/.stickman_studio/sfx by id + generator version.
+  A shot asks for them:  "sfx": [{"id": "boing", "at": 3.2, "vol": 0.8}]   (at = seconds from the start of the video, vol 0-1, default 0.8)
+  Unknown ids, non-numbers and bad volumes are dropped with a note in the shot repairs; a cue that falls outside its shot's time on the
+  audio is dropped at render and reported in the render message. At most 6 cues per shot.
+  Brief:  PUT /v2/projects/<id>/brief  {"sfx": true|false, "sfx_vol": 0.7}  (default on, 0.7 = how loud effects are against the voice).
+  The effects are mixed over the voice (and music) without changing the voice level or the video length. A project without cues
+  renders with exactly the same ffmpeg command and audio as before.
+
 STUDIO SCREENS FOR VOICES AND THE DIRECTOR (Director v2, step 6)
 -----------------------------------------------------------------
   My voices (microphone button, top bar)   your saved ElevenLabs voices: Voice ID + Look up (fills name, gender, age, languages, tags

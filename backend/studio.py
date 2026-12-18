@@ -35,7 +35,7 @@ def _drawn():
 
 
 RENDER_LOOKS = ("storybook", "stickman")
-BRIEF_FIELDS = ("topic", "script", "language", "style", "minutes", "notes", "use_ai", "mode", "size", "platform", "mouth")
+BRIEF_FIELDS = ("topic", "script", "language", "style", "minutes", "notes", "use_ai", "mode", "size", "platform", "mouth", "sfx", "sfx_vol")
 
 
 def register(app, host):
@@ -122,7 +122,7 @@ def view(d):
     if last.get("out"):
         render = {"out": last["out"], "exists": os.path.exists(last["out"]), "at": last.get("at"),
                   "message": last.get("message", ""),
-                  "stale": bool(script and shots and last.get("plan") != pipeline.plan_hash(script, shots, pipeline.project_mouth(d)))}
+                  "stale": bool(script and shots and last.get("plan") != pipeline.plan_hash(script, shots, pipeline.project_mouth(d), pipeline.project_sfx(d)[0]))}
     return {"id": os.path.basename(d), "brief": _rd(d, "brief.json"), "script": script, "analysis": _rd(d, "analysis.json"),
             "shots": shots, "review": _rd(d, "review.json"), "steps": _step_states(d), "render": render}
 
@@ -377,6 +377,11 @@ def put_brief(pid):
         brief["mode"] = "step"
     if "mouth" in brief and brief["mouth"] not in ("audio", "still"):
         raise ValueError("Mouth must be 'audio' (follows the voice) or 'still'.")
+    if "sfx" in brief and not isinstance(brief["sfx"], bool):
+        raise ValueError("Sound effects must be on (true) or off (false).")
+    if "sfx_vol" in brief and (isinstance(brief["sfx_vol"], bool) or not isinstance(brief["sfx_vol"], (int, float))
+                               or not 0 <= brief["sfx_vol"] <= 1):
+        raise ValueError("Sound effect volume must be a number from 0 to 1.")
     pipeline._write(d, "brief.json", brief)
     return jsonify(view(d))
 
