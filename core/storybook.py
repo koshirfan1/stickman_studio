@@ -625,7 +625,17 @@ class StorybookRenderer(Renderer):
                                         fill=(130, 30, 30, 255), outline=(52, 32, 24, 255), width=1)
         return picture
 
+    def _speaker_head(self):
+        """(x, y) in pixels of the middle of the speaker's head as last drawn, or None (nobody on screen)."""
+        got = getattr(self, "_speaker_pic", None)
+        bb = got[0].getchannel("A").getbbox() if got else None
+        if not bb:
+            return None
+        from core.layout import HEAD_PART
+        return (got[1] + (bb[0] + bb[2]) / 2, got[2] + bb[1] + (bb[3] - bb[1]) * HEAD_PART / 2)
+
     def _layer_characters(self, img, look, i, e, talk, kind, speaker, cast_present):
+        self._speaker_pic = None
         if cast_present is not None:
             return self._layer_selected_characters(img, look, i, e, talk, kind, speaker, cast_present)
         W, H = self.W, self.H
@@ -643,6 +653,8 @@ class StorybookRenderer(Renderer):
             else:
                 ci = self._static_char(k, ps, i, (i + k * 37) % 90 < 3)
             items.append((y, x, ci, ps))
+            if k == speaker:
+                self._speaker_pic = (ci, int(x - ci.width / 2), int(y - GY * ps))
         items.sort(key=lambda t: t[0])
 
         sa = scn.shadow_alpha(look)
@@ -685,6 +697,8 @@ class StorybookRenderer(Renderer):
                 if cid == speaker_id and talk:
                     picture = self._speaking_picture(picture, float(e))
             items.append((y * H, x * W, picture, int(GY * ps)))
+            if cid == speaker_id:
+                self._speaker_pic = (picture, int(x * W - picture.width / 2), int(y * H - int(GY * ps)))
 
         shadow_alpha = scn.shadow_alpha(look)
         for y, x, picture, feet in sorted(items, key=lambda item: item[0]):
@@ -716,7 +730,7 @@ class StorybookRenderer(Renderer):
                 d.text((W // 2, y), ln, font=self.Fc, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(40, 24, 16)); y += r(CAPTION_STEP)
         return img
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None):
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None):
         """`look` wins over `theme`; props and selected cast ids add drawn layers."""
         theme = theme if theme in THEMES else "day"
         look = scn.Look(*look) if look else scn.from_theme(theme)
@@ -729,6 +743,9 @@ class StorybookRenderer(Renderer):
         img = self.layer_props(img, look, now, props)
         img = self._layer_characters(img, look, i, e, talk, kind, speaker, cast_present)
         img = self.layer_weather(img, look)
+        if camera:                                # close-up / push / pan: on the layers, before grain, effects and caption
+            from core import camera as camera_mod
+            img = camera_mod.apply(img, camera_mod.window(camera, camera.get("p", 0), (self.W, self.H), self._speaker_head()))
         img.paste(self.grain, (0, 0), self.grain)
         if fx:                                    # punch-in / shake: on the finished picture, under the caption
             from core import fx as fx_mod

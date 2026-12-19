@@ -459,7 +459,7 @@ ST.scenes = function scenes(root) {
       h('div', { class: 'row gap' },
         h('label', { class: 'check', for: 'shot-talk' }, talk, ' Mouths move with the voice'),
         field('How the characters stand', pose, { hint: 'Automatic follows the mood.' })),
-      h('div', { class: 'row gap' }, field('Camera', camShot, { planned: true }), field('Camera move', camMove, { planned: true })),
+      h('div', { class: 'row gap' }, field('Camera', camShot), field('Camera move', camMove)),
       field('Transition into this shot', trans, { planned: true, hint: first ? 'The first shot has nothing before it.' : 'Between two different places, the video fades automatically.' }));
     paintStageNote();
   };

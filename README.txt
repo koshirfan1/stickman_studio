@@ -292,6 +292,17 @@ STUDIO (WIZARD) UI
   Then move down the rail: Script (edit lines, saved as you type) -> Scenes (storyboard strip, per-shot place/time/weather/mood, live picture)
   -> Assets (what is drawn vs only planned) -> Audio (voice, music, captions) -> Preview (render + player) -> Export (title, description, hashtags).
   "Auto" mode (top right) runs script, scenes and render in one click. "Classic editor" keeps the older all-in-one screen.
-  Things the plan can name but the video cannot show yet (locations without a painter, props without artwork, camera moves,
+  Things the plan can name but the video cannot show yet (locations without a painter, props without artwork,
   transitions, separate voices per character) are marked "planned" in the UI.
   UI check:  pip install playwright && playwright install chromium && python tools/ui_smoke.py
+
+CAMERA (core/camera.py)
+-----------------------
+  Each shot has "camera": {"shot": wide|medium|close, "move": none|slow_push|pan_left|pan_right}.
+  wide and medium standing still are the picture exactly as before (all old plans say medium), so nothing changes for them.
+  close zooms in 1.6x on the speaker's head (the speaker's picture is recorded while the characters are drawn).
+  slow_push zooms in about 12% over the shot, pan_left / pan_right slide about 3% of the width either way (with a small
+  fixed zoom so the picture's edge never shows). A move starts with the shot's first line and ends where the next shot starts.
+  The camera works on the background, props, characters and weather; the grain, the comedy effects (punch, shake, label) and
+  the caption are added after, so the caption never zooms. Only scenes with close or a move carry a "camera" key.
+  Same plan -> same frames, a second render is identical. Tests: tests/test_camera.py.

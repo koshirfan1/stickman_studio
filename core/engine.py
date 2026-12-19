@@ -8,6 +8,7 @@ from core import voice_lines
 from core import timeline as timeline_mod
 from core import sfx as sfx_mod
 from core import fx as fx_mod
+from core import camera as camera_mod
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SR = 24000
@@ -371,7 +372,7 @@ class Renderer:
         if cur: lines.append(cur)
         return lines
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None):
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None):
         # (props and the extended cast are only drawn by the storybook look)
         # the classic stickman only knows rain / day / night: a v2 `look` is mapped down to the nearest one
         if look: theme = scene_mod.legacy_theme(scene_mod.Look(*look))
@@ -607,6 +608,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         if plan and len(plan) == len(sents):
             fx_list, fnotes = fx_for(plan, timings, total)
             if fnotes: msg += " Camera effects: " + " ".join(fnotes[:3]) + (f" (+{len(fnotes) - 3} more)" if len(fnotes) > 3 else "")
+        cam_track = camera_mod.track(plan, timings, total) if plan and len(plan) == len(sents) else []
         mus = (f"[2:a]volume={clamp(float(music_vol), 0.0, 1.0)}[m];[1:a][m]amix=inputs=2:duration=first:dropout_transition=0,volume=2"
                if has_music else "")
         if has_music: cmd += ["-stream_loop", "-1", "-i", music]
@@ -632,7 +634,8 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                         for lb in tf["labels"]:
                             lb["pos"] = label_place(lb, (W, H), m, head_cache)
                     ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]) and m.talk, m.theme, m.text, m.kind, m.fade,
-                                           m.speaker, m.look, m.props, m.cast_present, **({"fx": tf} if tf else {})).tobytes())
+                                           m.speaker, m.look, m.props, m.cast_present, **({"fx": tf} if tf else {}),
+                                           **({"camera": cam} if (cam := camera_mod.at(cam_track, now)) else {})).tobytes())
                     if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")
                 ff.stdin.close()
             except (BrokenPipeError, OSError):

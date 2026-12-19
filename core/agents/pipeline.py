@@ -13,7 +13,7 @@ and editing script.json re-plans the shots but does not re-write the script.
 import os
 
 from core import props_plan, voice_timing
-from core import comedy
+from core import camera as camera_mod, comedy
 from core.agents import SCHEMA_VERSION, asset_builder, director, director_v2, llm, offline, reviewer, schemas, script_writer, vocab
 from core.assets import prop_art
 from core.project import format as fmt
@@ -358,6 +358,8 @@ def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True):
             scene["sfx"], scene["shot"] = sh["sfx"], sh["id"]
         if sh.get("fx"):
             scene["fx"], scene["shot"] = sh["fx"], sh["id"]
+        if camera_mod.active(sh.get("camera")):          # medium and wide standing still are today's picture: nothing is written
+            scene["camera"], scene["shot"] = dict(sh["camera"]), sh["id"]
         drawn = [p for p in sh.get("props") or [] if props_plan.is_sign(p) or prop_art.has_art(props_plan.prop_id(p))]
         if drawn:   # only props with a drawing change the picture; `prop_art` makes a redrawn prop count as a change
             scene["props"], scene["prop_art"] = drawn, prop_art.fingerprint(props_plan.ids(drawn))
