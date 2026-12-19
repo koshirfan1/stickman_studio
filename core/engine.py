@@ -434,6 +434,22 @@ def _shot_items(plan, timings, total, field, what):
     out.sort(key=lambda c: c["at"])
     return out, notes
 
+def label_place(lb, size, moment, cache):
+    """Where a label goes in this moment: an explicit place is kept; `auto` avoids the heads of the characters on screen and the caption."""
+    if lb["pos"] in fx_mod.LABEL_Y: return lb["pos"]
+    from core import layout
+    from core.agents import vocab
+    ids = list(vocab.CAST)
+    sp = ids[moment.speaker] if 0 <= int(moment.speaker or 0) < len(ids) else ids[0]
+    key = (tuple(moment.cast_present) if moment.cast_present is not None else None, sp, moment.text)
+    if key not in cache:
+        cast = list(moment.cast_present) if moment.cast_present is not None else [sp]
+        heads = [c["head"] for c in layout.character_boxes(cast, sp, size)] if (moment.cast_present is None or cast) else []
+        cap = layout.caption_box(moment.text, size)
+        cache[key] = (heads, cap["box"] if cap else None)
+    heads, cap = cache[key]
+    return fx_mod.place_label(lb["text"], size, "auto", heads, cap)
+
 def sfx_cues_for(plan, timings, total):
     """The sound-effect cues of a scene plan: [{"id","at","vol"}] in time order, plus notes about dropped ones."""
     out, notes = _shot_items(plan, timings, total, "sfx", "sound")
@@ -600,6 +616,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         elif has_music:
             cmd += ["-filter_complex", mus + "[a]", "-map", "0:v", "-map", "[a]"]
         cmd += ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", part]
+        head_cache = {}
         errlog = open(os.path.join(tmp, "ffmpeg.log"), "w+b")
         ff = None
         try:
@@ -611,6 +628,9 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                     now = i / fps
                     m = tl.at(now)
                     tf = fx_mod.at_time(fx_list, now) if fx_list else None
+                    if tf and tf["labels"]:
+                        for lb in tf["labels"]:
+                            lb["pos"] = label_place(lb, (W, H), m, head_cache)
                     ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]) and m.talk, m.theme, m.text, m.kind, m.fade,
                                            m.speaker, m.look, m.props, m.cast_present, **({"fx": tf} if tf else {})).tobytes())
                     if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")

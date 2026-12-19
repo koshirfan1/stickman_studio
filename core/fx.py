@@ -4,18 +4,25 @@ A shot asks for them:  "fx": [{"type": "punch", "at": 3.2, "scale": 1.3, "hold":
                               {"type": "shake", "at": 5.0, "amp": 0.012, "dur": 0.4}]
 `at` is seconds from the start of the video. Everything is a pure function of the time, so two renders give identical frames.
 """
+import functools
 import math
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
-TYPES = ("punch", "shake")
+TYPES = ("punch", "shake", "label")
 MAX_PER_SHOT = 6
 PUNCH_SCALE = (1.0, 1.6)
 PUNCH_DEFAULT, HOLD_DEFAULT, HOLD_MAX = 1.25, 0.6, 3.0
 PUNCH_IN, PUNCH_OUT = 0.08, 0.2          # seconds: it snaps in, holds, then eases back
 AMP_MAX, AMP_DEFAULT = 0.05, 0.012       # shake size as a fraction of the picture's width
 DUR_MAX, DUR_DEFAULT = 2.0, 0.4
+LABEL_MAX_TEXT = 24
+LABEL_DUR = (0.2, 6.0)
+LABEL_DUR_DEFAULT = 1.2
+LABEL_POS = ("auto", "top", "middle", "bottom")
+LABEL_Y = {"top": .17, "middle": .42, "bottom": .60}   # centre of the label as a fraction of the picture height
+LABEL_POP = 0.15                                       # seconds it takes to pop in
 
 
 def _num(v):
@@ -42,7 +49,20 @@ def clean(raw, repairs=None, label="shot"):
             rep.append(f"{label}: effect '{t}' needs a time 'at' in seconds; dropped")
             continue
         e = {"type": t, "at": round(float(at), 3)}
-        spec = ({"scale": PUNCH_SCALE, "hold": (0.0, HOLD_MAX)} if t == "punch" else {"amp": (0.0, AMP_MAX), "dur": (0.05, DUR_MAX)})
+        if t == "label":
+            from core import sign_art
+            text = sign_art.clean_text(f.get("text")) if isinstance(f.get("text"), str) else None
+            if text is None or len(text) > LABEL_MAX_TEXT:
+                rep.append(f"{label}: a label needs 'text' of 1 to {LABEL_MAX_TEXT} characters; dropped")
+                continue
+            pos = f.get("pos", "auto")
+            if pos not in LABEL_POS:
+                rep.append(f"{label}: label 'pos' must be one of {', '.join(LABEL_POS)}; using auto")
+                pos = "auto"
+            e["text"] = text
+            if pos != "auto":
+                e["pos"] = pos
+        spec = ({"dur": LABEL_DUR} if t == "label" else {"scale": PUNCH_SCALE, "hold": (0.0, HOLD_MAX)} if t == "punch" else {"amp": (0.0, AMP_MAX), "dur": (0.05, DUR_MAX)})
         bad = False
         for k, (lo, hi) in spec.items():
             if k in f:
@@ -75,13 +95,18 @@ def _phases(at, n):
 
 
 def at_time(fxs, now):
-    """The combined transform at `now`: (scale, dx, dy) with dx/dy as fractions of the picture's width, or None when idle."""
-    scale, dx, dy, live = 1.0, 0.0, 0.0, False
+    """The combined effect at `now`: {"scale", "dx", "dy", "labels"} (dx/dy are fractions of the picture's width; each label is
+    {"text", "age", "pos"}), or None when nothing is happening."""
+    scale, dx, dy, labels, live = 1.0, 0.0, 0.0, [], False
     for n, f in enumerate(fxs or ()):
         t = now - f["at"]
         if t < 0:
             continue
-        if f["type"] == "punch":
+        if f["type"] == "label":
+            if t <= f.get("dur", LABEL_DUR_DEFAULT):
+                labels.append({"text": f["text"], "age": t, "pos": f.get("pos", "auto")})
+                live = True
+        elif f["type"] == "punch":
             hold = f.get("hold", HOLD_DEFAULT)
             if t > PUNCH_IN + hold + PUNCH_OUT:
                 continue
@@ -97,14 +122,74 @@ def at_time(fxs, now):
             dx += env * (0.6 * math.sin(2 * math.pi * 11 * t + a) + 0.4 * math.sin(2 * math.pi * 17 * t + b))
             dy += env * (0.6 * math.sin(2 * math.pi * 13 * t + c) + 0.4 * math.sin(2 * math.pi * 19 * t + d))
             live = True
-    return (scale, dx, dy) if live else None
+    return {"scale": scale, "dx": dx, "dy": dy, "labels": labels} if live else None
+
+
+# ---------------------------------------------------------------- labels (words that pop up over the picture)
+@functools.lru_cache(maxsize=64)
+def label_image(text, width):
+    """The label as an RGBA picture for a picture `width` pixels wide: bold letters with a dark outline, on two lines if long."""
+    from core import engine
+    d = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    size = max(12, int(width * .11))
+    while True:
+        font = engine.load_font(size)
+        words, lines, cur = text.split(" "), [], ""
+        for w in words:
+            trial = (cur + " " + w).strip()
+            if cur and d.textlength(trial, font=font) > width * .86:
+                lines.append(cur); cur = w
+            else:
+                cur = trial
+        lines.append(cur)
+        widest = max(d.textlength(ln, font=font) for ln in lines)
+        if (widest <= width * .9 and len(lines) <= 2) or size <= 12:
+            break
+        size = int(size * .9)
+    stroke, lh = max(2, size // 9), int(size * 1.15)
+    img = Image.new("RGBA", (int(widest) + 4 * stroke + 8, lh * len(lines) + 4 * stroke + 8), (0, 0, 0, 0))
+    dd = ImageDraw.Draw(img)
+    y = img.height // 2 - lh * (len(lines) - 1) // 2
+    for ln in lines:
+        dd.text((img.width // 2, y), ln, font=font, fill=(255, 230, 90), anchor="mm", stroke_width=stroke, stroke_fill=(50, 25, 15))
+        y += lh
+    return img
+
+
+def label_box(text, size, pos):
+    """(left, top, right, bottom) in pixels of a label at one of the LABEL_Y places."""
+    W, H = size
+    img = label_image(text, W)
+    cx, cy = W // 2, int(H * LABEL_Y[pos])
+    return (cx - img.width // 2, cy - img.height // 2, cx + img.width // 2, cy + img.height // 2)
+
+
+def place_label(text, size, pos="auto", heads=(), caption_box=None):
+    """Which place a label takes. An explicit `pos` is kept. `auto` picks the place covering no head (and as little of the caption
+    as possible); the first of top, middle, bottom wins a tie. `heads` and `caption_box` are boxes in pixels."""
+    if pos in LABEL_Y:
+        return pos
+    def cost(p):
+        b = label_box(text, size, p)
+        c = sum(_overlap(b, h) / max(1.0, _area(h)) for h in heads) * 10
+        return c + (_overlap(b, caption_box) / max(1.0, _area(b)) if caption_box else 0)
+    return min(("top", "middle", "bottom"), key=cost)
+
+
+def _area(b):
+    return max(0, b[2] - b[0]) * max(0, b[3] - b[1])
+
+
+def _overlap(a, b):
+    return _area((max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])))
 
 
 def apply(img, tf):
-    """Zoom into the centre (punch) and/or slide the picture (shake; the edges are repeated, never black)."""
+    """Zoom into the centre (punch), slide the picture (shake; edges are repeated, never black), then pop up the labels
+    (their `pos` must already be a real place: the engine resolves `auto` with place_label)."""
     if not tf:
         return img
-    scale, dx, dy = tf
+    scale, dx, dy = tf["scale"], tf["dx"], tf["dy"]
     W, H = img.size
     px, py = int(round(dx * W)), int(round(dy * W))
     if px or py:
@@ -116,4 +201,12 @@ def apply(img, tf):
         cw, ch = W / scale, H / scale
         x0, y0 = (W - cw) / 2, (H - ch) / 2
         img = img.resize((W, H), Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch))
+    for lb in tf.get("labels") or ():
+        pic = label_image(lb["text"], W)
+        u = min(1.0, lb["age"] / LABEL_POP)
+        k = 0.4 + 0.6 * _smooth(u) + 0.12 * math.sin(math.pi * u)          # pops in, overshoots a little, settles
+        if k != 1.0:
+            pic = pic.resize((max(1, int(pic.width * k)), max(1, int(pic.height * k))), Image.LANCZOS)
+        cx, cy = W // 2, int(H * LABEL_Y[lb["pos"] if lb["pos"] in LABEL_Y else "top"])
+        img.paste(pic, (cx - pic.width // 2, cy - pic.height // 2), pic)
     return img

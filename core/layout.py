@@ -97,7 +97,7 @@ def placed_prop_boxes(props, now, size):
         st = props_plan.state_at(o, now)
         if not st["visible"] or st["scale"] <= 0:
             continue
-        pic = R._free_picture(st["id"], o.get("height"), st["scale"]) or R._free_picture(o["id"], o.get("height"), st["scale"])
+        pic = R._free_picture(st["id"], o.get("height"), st["scale"], o.get("text")) or R._free_picture(o["id"], o.get("height"), st["scale"], o.get("text"))
         if pic is None:
             continue
         y = st["y"] + props_plan.bob_offset(o, now)

@@ -1,5 +1,5 @@
 """ScriptWriter: topic/idea -> script.json (lines with speaker). A person's own script skips the AI."""
-from core import ai
+from core import ai, comedy
 from core.agents import llm, schemas, vocab
 from core.character_profiles import load_profiles
 
@@ -31,7 +31,8 @@ def write(cfg, topic, minutes=1.0, language="English (UK)", style="Storytelling"
         bible = "\nApproved character Bible:\n" + bible + "\n"
     user = (f"Write a short video script.\nTopic / idea: {topic}\nTarget length: about {words} spoken words "
             f"(stay within 10%), around {n_lines} lines.\nLanguage: {ai.LANGS.get(language, language)}.\nStyle: {style}.\n"
-            f"{('Extra instructions: ' + notes) if notes else ''}{bible}\n\n{SCHEMA}")
+            f"{('Extra instructions: ' + notes) if notes else ''}{bible}\n\n{SCHEMA}"
+            + (("\n\n" + comedy.SCRIPT_GUIDE) if comedy.is_comedy(style) else ""))
 
     def norm(data):
         data.setdefault("language", language)

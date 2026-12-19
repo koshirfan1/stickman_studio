@@ -10,6 +10,9 @@ t, visible and swap.at = seconds from the start of the video. Pure functions: no
 """
 import math
 
+SIGN_ID = "prop.sign"       # a sign with words on it, drawn by code (core/sign_art.py): {"id": "prop.sign", "text": "SALE", ...}
+SIGN_ALIASES = ("prop.sign", "sign")
+
 MAX_OBJECT_PROPS = 8        # animated props per shot (plain ids keep the old limit of vocab.MAX_PROPS_PER_SHOT)
 MAX_KEYFRAMES = 24
 EASES = ("linear", "in", "out", "inout")
@@ -21,12 +24,18 @@ def prop_id(p):
     return p if isinstance(p, str) else str(p.get("id") or "") if isinstance(p, dict) else ""
 
 
+def is_sign(p):
+    """True for a sign entry (an object whose id is the sign)."""
+    return isinstance(p, dict) and str(p.get("id") or "").strip().lower() in SIGN_ALIASES
+
+
 def ids(props, swaps=True):
-    """Every prop id a shot needs drawn, in order, without repeats. swaps=True includes the picture a prop swaps to."""
+    """Every prop id a shot needs drawn from the library, in order, without repeats. swaps=True includes the picture a prop
+    swaps to. A sign is drawn by code, so it is never in this list."""
     out = []
     for p in props or ():
         for pid in (prop_id(p), (p.get("swap") or {}).get("to") if swaps and isinstance(p, dict) and isinstance(p.get("swap"), dict) else ""):
-            if pid and pid not in out:
+            if pid and pid != SIGN_ID and pid not in out:
                 out.append(pid)
     return out
 
@@ -47,10 +56,23 @@ def _num(v, lo, hi):
     return max(lo, min(hi, float(v)))
 
 
+def _clean_sign(raw, resolve, repairs, label):
+    from core import sign_art
+    text = sign_art.clean_text(raw.get("text"))
+    if text is None:
+        repairs.append(f"{label}: a sign needs 'text' of 1 to {sign_art.MAX_TEXT} characters; dropped")
+        return None
+    out = clean_object(dict(raw, id="__sign__"), lambda v: SIGN_ID if v == "__sign__" else resolve(v), repairs, label)
+    out["text"] = text
+    return out
+
+
 def clean_object(raw, resolve, repairs, label):
     """Validate one prop object from a plan (written by a person or the AI). Returns the clean object or None.
     resolve(value) -> a known prop id or None. Problems that can be mended are mended and noted in `repairs`; a prop
     whose id is unknown is dropped. Times are never invented: a bad keyframe is dropped, not guessed."""
+    if is_sign(raw):
+        return _clean_sign(raw, resolve, repairs, label)
     pid = resolve(raw.get("id"))
     if pid is None:
         repairs.append(f"{label}: unknown prop '{str(raw.get('id'))[:40]}' dropped")

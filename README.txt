@@ -129,6 +129,34 @@ CAMERA EFFECTS: PUNCH AND SHAKE (Comedy mode, step 2)
   Out-of-range numbers, unknown types and a missing "at" are dropped with a note; an effect that starts outside its shot is dropped at
   render. Plans without "fx" render exactly as before. Only the storybook look draws effects.
 
+TEXT GAGS: SIGNS AND LABELS (Comedy mode, step 3)
+-------------------------------------------------
+  Sign   a board on a post with words on it, drawn by code (no library file needed). It is an ordinary placed prop in the shot:
+         {"id": "prop.sign", "text": "SALE", "x": .7, "y": .6, "height": .2, "path": [...], "visible": [3.0, 6.0], "bob": .004}
+         "sign" works as a short id. Text is 1-24 characters (spaces tidied, two lines if long); a sign with no or too long text is dropped
+         with a note. x, y, height, path, bob, shadow, visible and ease work as for any prop object. Not part of the "props drawn" lists.
+  Label  words that pop up over the picture:  "fx": [{"type": "label", "text": "WAIT WHAT?", "at": 4.0, "dur": 1.2, "pos": "auto"}]
+         text 1-24 characters, dur 0.2-6 s (default 1.2), pos = auto (default) | top | middle | bottom.
+         It pops in over 0.15 s, is drawn after punch and shake (so it does not jitter), and sits under the caption.
+         auto picks the place that covers no character's head (and the least of the caption); an explicit pos is kept, and the
+         Reviewer warns ("label_covers_face") when it would cover a face. Heads come from core/layout.py, the same numbers the
+         caption check uses; figures that are only props are not checked.
+
+COMEDY STYLE (Comedy mode, step 4)
+----------------------------------
+  Set the brief's style to "comedy" (any case; PUT /v2/projects/<id>/brief {"style": "comedy"}). Then:
+  - the script writer is told the shape of a short comedy: a hook, a baseline, a chain of small scenes that escalate, one peak, and an end
+    on the last punchline (core/comedy.py, SCRIPT_GUIDE). Your own pasted script is never changed.
+  - the Director v2 is also told the real vocabulary (the sound ids, punch / shake / label with their ranges, the sign prop) and that
+    every "at" lies inside its shot. It may fill "sfx", "fx" and signs from that vocabulary only; unknown ids and types are dropped with a
+    note, a time outside its shot goes back to the AI once with the exact numbers, and if it is still wrong it is moved inside the shot.
+  - any other style: nothing about comedy is sent, and sound or camera effects an AI adds anyway are left out with a note.
+    The simple (offline) planner never adds effects, so a failed AI call gives a plain video.
+  - the Reviewer also checks: an effect outside its shot ("effect_outside_shot", it would be left out), more than 4 effects in one shot
+    ("too_many_effects"), and for comedy a plan with no gags at all ("comedy_no_gags") or an effect on every shot of 4+
+    ("comedy_effects_everywhere"). Warnings only.
+  Changing the style to comedy makes the shots and review steps stale (re-plan); other styles keep their old results.
+
 STUDIO SCREENS FOR VOICES AND THE DIRECTOR (Director v2, step 6)
 -----------------------------------------------------------------
   My voices (microphone button, top bar)   your saved ElevenLabs voices: Voice ID + Look up (fills name, gender, age, languages, tags

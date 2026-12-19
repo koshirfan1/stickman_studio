@@ -6,7 +6,7 @@ hospital will look like the bazaar, or that a prop has no drawing yet. Given the
 other or outside the picture, a prop hidden behind the cast. Every issue carries a `code` (stable, for the UI
 and for other agents) and, where there is an obvious way out, a `fix` that is only ever offered, never applied.
 """
-from core import props_plan, voice_timing
+from core import comedy, props_plan, voice_timing
 from core.agents import vocab
 from core.assets.manifest import EMOTIONS, TIMES, WEATHERS
 from core.assets.registry import default_registry
@@ -70,6 +70,16 @@ def _layout_issues(add, lines, shots, size, cap_scale):
             elif covered:
                 add("warn", sh["id"], f"The caption of line {lid} ({cap['lines']} lines) reaches the head of {names(covered)}. Shorten or split the line.",
                     "caption_covers_face", {"action": "split_line", "line": lid})
+        from core import fx as fx_mod
+        for f in sh.get("fx") or ():
+            if f.get("type") != "label":
+                continue
+            where = fx_mod.place_label(f["text"], size, f.get("pos", "auto"), [w["head"] for w in people])
+            box = fx_mod.label_box(f["text"], size, where)
+            hit = [w["id"] for w in people if layout.area(w["head"]) and layout.overlap(box, w["head"]) / layout.area(w["head"]) > FACE_COVERED]
+            if hit:
+                add("warn", sh["id"], f"The label '{f['text']}' would cover the face of {names(hit)}. Pick another place (top, middle or bottom) or leave 'pos' out.",
+                    "label_covers_face")
         boxes = [w["box"] for w in people]
         for prop in layout.prop_boxes(sh["props"], size):
             if boxes and layout.covered_fraction(prop["box"], boxes, size) > PROP_HIDDEN:
@@ -147,11 +157,37 @@ def _motion_issues(add, shots, windows):
                     break
 
 
-def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0, timing=None):
+MAX_EFFECTS_PER_SHOT = 4
+
+
+def _comedy_issues(add, shots, windows, style):
+    """Sound and camera effects: each must start inside its shot (the render drops the others), a shot should not be crowded, and a
+    comedy that has none at all, or one on every shot, is worth a second look."""
+    for sh in shots:
+        items = [("sound", c) for c in sh.get("sfx") or []] + [("effect", f) for f in sh.get("fx") or []]
+        w = windows.get(sh["id"])
+        for what, it in items:
+            if w and not w[0] - 0.05 <= it["at"] <= w[1] + 0.05:
+                add("warn", sh["id"], f"The {what} '{it.get('id') or it.get('type')}' is at {it['at']:g} s but the shot is on screen from "
+                    f"{w[0]:g} to {w[1]:g} s: it will be left out.", "effect_outside_shot")
+        if len(items) > MAX_EFFECTS_PER_SHOT:
+            add("warn", sh["id"], f"{len(items)} sound and camera effects in one shot is crowded; keep the best {MAX_EFFECTS_PER_SHOT} or fewer.",
+                "too_many_effects")
+    if comedy.is_comedy(style) and shots:
+        has = [bool(sh.get("sfx") or sh.get("fx") or any(props_plan.is_sign(p) for p in sh["props"])) for sh in shots]
+        if not any(has):
+            add("warn", "shots", "The style is comedy but no shot has a sound effect, a camera effect or a sign. "
+                "Add a few on the punchlines (they are optional).", "comedy_no_gags")
+        elif all(has) and len(shots) >= 4:
+            add("warn", "shots", "Every shot has an effect, so none stands out. Keep them for the peak and the last punchline.", "comedy_effects_everywhere")
+
+
+def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0, timing=None, style=None):
     """-> {"ok": bool, "issues": [{"level": "error|warn", "code", "where", "message", "fix"?}], "summary": {...}}
     `drawn` = what the renderer can draw ({"location": set, "prop": set}); asked of the renderer when not given.
     `size` = (width, height) of the video; when given, the layout checks run too (they need the renderer's geometry).
-    `timing` = timing.json (core/voice_timing.py); when given, the times of moving props are checked against their shot too."""
+    `timing` = timing.json (core/voice_timing.py); when given, the times of moving props are checked against their shot too.
+    `style` = the brief's style; "comedy" also checks the comedy effects (and asks for some when the plan has none)."""
     if drawn is None:
         try:
             from core.assets import drawn as drawn_mod
@@ -229,6 +265,7 @@ def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0, timing=None)
 
     windows = voice_timing.shot_windows(shots, timing) if timing else {}
     _motion_issues(add, shots, windows)
+    _comedy_issues(add, shots, windows, style)
     if size:
         try:
             _layout_issues(add, lines, shots, tuple(int(v) for v in size), cap_scale)

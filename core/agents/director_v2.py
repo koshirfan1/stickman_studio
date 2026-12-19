@@ -10,7 +10,7 @@ from the start of the video, the same clock as timing.json.
 """
 import re
 
-from core import props_plan, voice_timing
+from core import comedy, props_plan, voice_timing
 from core.agents import asset_builder, llm, schemas, vocab
 from core.agents.schemas import SchemaError
 from core.assets import figures, prop_art
@@ -81,8 +81,10 @@ def voices_summary(voices):
                      for v in voices or [])
 
 
-def build_prompt(script, timing, voices=None, drawn=None):
+def build_prompt(script, timing, voices=None, drawn=None, style=None):
     parts = [RULES, "Library:\n" + library_summary(drawn)]
+    if comedy.is_comedy(style):
+        parts.insert(1, comedy.director_guide())
     if voices:
         parts.append("Voices (who speaks each role):\n" + voices_summary(voices))
     parts.append("Lines (id, speaker, text, start and end in seconds):\n" + llm.dumps(voice_timing.line_times(script, timing)))
@@ -112,6 +114,8 @@ def needs_of(data):
             add(n.get("name"), kind, n.get("base"), n.get("pose"))
     for sh in data.get("shots") or []:
         for p in (sh.get("props") or []) if isinstance(sh, dict) else []:
+            if props_plan.is_sign(p):                    # a sign is drawn by code: it is never a need
+                continue
             ref = p.get("id") if isinstance(p, dict) else p
             to = (p.get("swap") or {}).get("to") if isinstance(p, dict) and isinstance(p.get("swap"), dict) else None
             for r in (ref, to):
@@ -150,6 +154,10 @@ def validate(shots, timing):
     errors = []
     for sh in shots:
         w = windows.get(sh["id"])
+        for what, item in [("sound", c) for c in sh.get("sfx") or []] + [("effect", f) for f in sh.get("fx") or []]:
+            if w and not w[0] - MARGIN <= item["at"] <= w[1] + MARGIN:
+                errors.append(f"shot {sh['id']}: the {what} '{item.get('id') or item.get('type')}' is at {item['at']} s but the shot is on screen "
+                              f"from {w[0]} to {w[1]} s; keep every 'at' inside the shot")
         objs = props_plan.objects(sh["props"])
         if not sh["props"] and not sh["cast_present"]:
             errors.append(f"shot {sh['id']} is empty: give it a character or a prop")
@@ -172,6 +180,11 @@ def clamp(shots, timing):
     notes = []
     for sh in shots:
         w = windows.get(sh["id"])
+        for item in (sh.get("sfx") or []) + (sh.get("fx") or []):
+            if w and not w[0] <= item["at"] <= w[1]:
+                moved = round(min(max(item["at"], w[0]), w[1]), 3)
+                notes.append(f"shot {sh['id']}: '{item.get('id') or item.get('type')}' was moved from {item['at']} s to {moved} s, into the shot")
+                item["at"] = moved
         for o in props_plan.objects(sh["props"]):
             def cl(t, w=w):
                 return t if not w else round(min(max(t, w[0]), w[1]), 3)
@@ -195,7 +208,7 @@ def clamp(shots, timing):
 
 
 # ---------------------------------------------------------------- the plan
-def plan(cfg, script, timing, voices=None, ask_fn=None, builder=None):
+def plan(cfg, script, timing, voices=None, ask_fn=None, builder=None, style=None):
     """-> {"analysis", "shots", "repairs", "assets": [log...]} (validated). `builder` (asset_builder.Builder) finds or draws what
     the plan names that the library lacks. Network, key and rate-limit errors propagate: the caller falls back to the simple
     planner. A plan with errors is sent back ONCE with the exact errors; if it is still wrong the times and positions are
@@ -204,7 +217,7 @@ def plan(cfg, script, timing, voices=None, ask_fn=None, builder=None):
         raise RuntimeError("The line times do not match this script: make the voices (or the estimate) again.")
     from core.assets.registry import LIBRARY_ROOT
     builder = builder or asset_builder.Builder(LIBRARY_ROOT, ask_fn=None)      # nothing can be drawn without an AI: only reuse
-    prompt = build_prompt(script, timing, voices)
+    prompt = build_prompt(script, timing, voices, style=style)
     repairs, state = [], {"asks": 0}
 
     def counted(cfg_, system, user, max_tokens):
@@ -221,6 +234,8 @@ def plan(cfg, script, timing, voices=None, ask_fn=None, builder=None):
             if entry["how"] in ("failed", "skipped", "variant_failed", "figure_invalid"):
                 repairs.append(f"'{entry['name']}': {entry['note']}")
         out = schemas.normalize_shots(apply_mapping(data, mapping), script, repairs)
+        if not comedy.is_comedy(style):                  # comedy effects belong to the comedy style only
+            comedy.strip(out["shots"]["shots"], repairs)
         errors = validate(out["shots"]["shots"], timing)
         if errors and state["asks"] < 2:
             raise SchemaError("; ".join(errors[:6]))

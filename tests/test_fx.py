@@ -49,17 +49,17 @@ class Motion(unittest.TestCase):
     def test_punch_snaps_in_holds_and_eases_out(self):
         f = [{"type": "punch", "at": 1.0, "scale": 1.4, "hold": 0.5}]
         self.assertIsNone(fx.at_time(f, 0.99))
-        self.assertAlmostEqual(fx.at_time(f, 1.0 + fx.PUNCH_IN + 0.2)[0], 1.4)
-        self.assertAlmostEqual(fx.at_time(f, 1.0 + fx.PUNCH_IN + 0.5)[0], 1.4)
-        mid = fx.at_time(f, 1.0 + fx.PUNCH_IN + 0.5 + fx.PUNCH_OUT / 2)[0]
+        self.assertAlmostEqual(fx.at_time(f, 1.0 + fx.PUNCH_IN + 0.2)["scale"], 1.4)
+        self.assertAlmostEqual(fx.at_time(f, 1.0 + fx.PUNCH_IN + 0.5)["scale"], 1.4)
+        mid = fx.at_time(f, 1.0 + fx.PUNCH_IN + 0.5 + fx.PUNCH_OUT / 2)["scale"]
         self.assertTrue(1.0 < mid < 1.4)
         self.assertIsNone(fx.at_time(f, 1.0 + fx.PUNCH_IN + 0.5 + fx.PUNCH_OUT + 0.01))
 
     def test_shake_is_bounded_dies_away_and_is_the_same_every_time(self):
         f = [{"type": "shake", "at": 2.0, "amp": 0.03, "dur": 0.5}]
         pts = [fx.at_time(f, 2.0 + k / 30) for k in range(15)]
-        self.assertTrue(all(p[0] == 1.0 and abs(p[1]) <= 0.03 * 1.01 and abs(p[2]) <= 0.03 * 1.01 for p in pts))
-        self.assertTrue(any(abs(p[1]) > 0.002 for p in pts[:5]))
+        self.assertTrue(all(p["scale"] == 1.0 and abs(p["dx"]) <= 0.03 * 1.01 and abs(p["dy"]) <= 0.03 * 1.01 for p in pts))
+        self.assertTrue(any(abs(p["dx"]) > 0.002 for p in pts[:5]))
         self.assertIsNone(fx.at_time(f, 2.51))
         self.assertEqual(pts, [fx.at_time(f, 2.0 + k / 30) for k in range(15)])
 
@@ -73,7 +73,7 @@ class Pixels(unittest.TestCase):
 
     def test_punch_zooms_the_picture_but_not_the_caption(self):
         R = renderer(288, 512)
-        zf = (1.5, 0, 0)
+        zf = {"scale": 1.5, "dx": 0, "dy": 0, "labels": []}
         band = lambda a: a.astype(int)
         letters = lambda t, f=None: (band(frame(R, fx_=f, text=t)) != band(frame(R, fx_=f, text=""))).any(axis=2)   # pixels the caption changed
         plain, zoom = letters("Hello there"), letters("Hello there", zf)
@@ -84,7 +84,7 @@ class Pixels(unittest.TestCase):
     def test_shake_moves_the_picture_without_black_edges(self):
         R = renderer()
         plain = frame(R, text="")
-        moved = frame(R, fx_=(1.0, 0.03, -0.02), text="")
+        moved = frame(R, fx_={"scale": 1.0, "dx": 0.03, "dy": -0.02, "labels": []}, text="")
         self.assertFalse(np.array_equal(plain, moved))
         self.assertGreater(moved[0].mean(), 20)                           # edges are repeated, not black
         self.assertGreater(moved[:, 0].mean(), 20)

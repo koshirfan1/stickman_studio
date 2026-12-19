@@ -541,10 +541,20 @@ class StorybookRenderer(Renderer):
             img.paste(pic, (fx - pic.width // 2, fy - pic.height), pic)
         return img
 
-    def _free_picture(self, prop_id, height_frac, scale):
+    def _free_picture(self, prop_id, height_frac, scale, text=None):
         """A placed prop at the size it has right now. The prop is drawn once at full size and resized from that; an explicit
         height may be wider than the old 36% cap, it is only kept inside the frame's width."""
         from core.assets import prop_art
+        if prop_id == "prop.sign":                       # a sign is drawn by code (core/sign_art.py), its words come from the shot
+            from core import sign_art
+            h = self.H * (height_frac or .2) * scale
+            cap = self.W if height_frac else self.W * .5
+            key = ("sign", text, round(h), round(cap))
+            if key not in self._free_cache:
+                if len(self._free_cache) > 240:
+                    self._free_cache.clear()
+                self._free_cache[key] = sign_art.image(text, h, max_width_px=cap)
+            return self._free_cache[key]
         if prop_id not in self._prop_base:
             self._prop_base[prop_id] = prop_art.base_image(prop_id)
         base = self._prop_base[prop_id]
@@ -567,9 +577,9 @@ class StorybookRenderer(Renderer):
             st = props_plan.state_at(o, now)
             if not st["visible"] or st["scale"] <= 0:
                 continue
-            pic = self._free_picture(st["id"], o.get("height"), st["scale"])
+            pic = self._free_picture(st["id"], o.get("height"), st["scale"], o.get("text"))
             if pic is None and st["id"] != o["id"]:
-                pic = self._free_picture(o["id"], o.get("height"), st["scale"])   # the swap target has no drawing: keep the first
+                pic = self._free_picture(o["id"], o.get("height"), st["scale"], o.get("text"))   # the swap target has no drawing: keep the first
             if pic is not None:
                 y = st["y"] + props_plan.bob_offset(o, now)
                 items.append((y, st["x"], pic, o.get("shadow", True)))
