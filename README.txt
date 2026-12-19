@@ -157,6 +157,19 @@ COMEDY STYLE (Comedy mode, step 4)
     ("comedy_effects_everywhere"). Warnings only.
   Changing the style to comedy makes the shots and review steps stale (re-plan); other styles keep their old results.
 
+COMEDY IN THE SCREENS (Comedy mode, step 5)
+-------------------------------------------
+  Brief      "Comedy mode" switch: sets the style to comedy (Style is greyed out while it is on; switching it off goes back to Storytelling).
+  Scenes     each shot card has a "Comedy: sounds, effects and a sign" section: sound effects and camera effects (punch in, shake, pop-up words)
+             as chips you click to remove, with an add row (what, at which second, words). Times count from the start of the video; when the
+             voices exist the card says when the shot is on screen and refuses a time outside it. A sign is added with its words and then
+             listed with the other placed props (move or remove it there). Half-typed values survive the card repainting after a save.
+             The big picture on the right does not show the effects; they appear in the rendered video.
+  Audio      "Sound effects" switch and volume (the brief's sfx and sfx_vol).
+  Backend    GET /v2/vocab has a "comedy" block (sound ids, effect types, limits); the project view has "windows" ({shot id: [start, end]})
+             when exact line times exist.
+  Tests      tests/ui/run.js drives all of it in the headless DOM (29 checks); tests/test_comedy_style.py covers the two backend additions.
+
 STUDIO SCREENS FOR VOICES AND THE DIRECTOR (Director v2, step 6)
 -----------------------------------------------------------------
   My voices (microphone button, top bar)   your saved ElevenLabs voices: Voice ID + Look up (fills name, gender, age, languages, tags

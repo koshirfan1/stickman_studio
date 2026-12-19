@@ -333,3 +333,10 @@ dialog.drawer { margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min
 .input.num { width: 100%; }
 .why { color: var(--ink-2); font-style: italic; margin: -6px 0 12px; }
 @media (max-width: 880px) { .vp-row { grid-template-columns: 1fr; } }
+
+/* Comedy: sound effects, camera effects and a sign on a shot card */
+.comedy-box { margin: 10px 0 14px; border: 1px solid var(--rule); border-radius: var(--r-m); padding: 9px 12px; background: var(--white); }
+.comedy-box > summary { cursor: pointer; font-weight: 600; }
+.comedy-box .field { margin-top: 10px; }
+.chip.cue { background: var(--white); }
+.chip.cue:hover { border-color: #b3261e; }

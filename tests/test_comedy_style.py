@@ -199,3 +199,35 @@ class EndToEnd(TmpLibrary):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StudioApi(unittest.TestCase):
+    """What the screens need from the backend: the comedy vocabulary and when each shot is on screen."""
+    def setUp(self):
+        from backend import api
+        from core.assets import prop_art
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        os.environ["STICKMAN_PROJECTS"] = os.path.join(self.tmp.name, "projects")
+        self.addCleanup(os.environ.pop, "STICKMAN_PROJECTS", None)
+        p = patch.object(api, "CFG_FILE", os.path.join(self.tmp.name, "config.json")); p.start(); self.addCleanup(p.stop)
+        p = patch.object(prop_art, "ROOT", os.path.join(self.tmp.name, "props")); p.start(); self.addCleanup(p.stop)
+        prop_art._cache.clear(); self.addCleanup(prop_art._cache.clear)
+        self.c = api.app.test_client()
+
+    def test_the_vocabulary_lists_what_the_screens_can_offer(self):
+        cv = self.c.get("/v2/vocab").get_json()["comedy"]
+        self.assertEqual([x["id"] for x in cv["sfx"]], list(sfx.IDS))
+        self.assertEqual([x["id"] for x in cv["fx"]], ["punch", "shake", "label"])
+        self.assertEqual((cv["style"], cv["sign_id"], cv["text_max"]), ("comedy", "prop.sign", 24))
+
+    def test_a_project_knows_when_each_shot_is_on_screen_only_with_exact_times(self):
+        pid = self.c.post("/v2/projects", json={"script": "Chacha: Pehli baat.\nChacha: Doosri baat.", "name": "T"}).get_json()["id"]
+        self.assertNotIn("windows", self.c.get(f"/v2/projects/{pid}").get_json())
+        from backend import studio
+        d = studio._dir(pid)
+        pipeline.run_step(d, "script")
+        pipeline.save_timing(d, voice_timing.estimate(pipeline.read(d, "script.json"), 8.0))
+        pipeline.run_step(d, "shots")
+        win = self.c.get(f"/v2/projects/{pid}").get_json()["windows"]
+        self.assertEqual(set(win), {s["id"] for s in pipeline.read(d, "shots.json")["shots"]})
+        self.assertTrue(all(a < b for a, b in win.values()))

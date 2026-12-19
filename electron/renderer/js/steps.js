@@ -60,13 +60,16 @@ ST.brief = function brief(root) {
   const topic = h('textarea', { class: 'textarea', rows: 3, dir: 'auto', value: b.topic || '' });
   const own = h('textarea', { class: 'textarea', rows: 7, dir: 'auto', value: b.script || '', placeholder: 'Optional. When this is filled, the AI does not write the script.' });
   const lang = select(S.opts.languages.map((l) => [l, l]), b.language);
-  const style = select(S.opts.styles.map((x) => [x, x]), b.style);
+  const comedyOn = String(b.style || '').trim().toLowerCase() === 'comedy';
+  const style = select(S.opts.styles.map((x) => [x, x]), comedyOn ? 'Storytelling' : b.style, { disabled: comedyOn });   // switching Comedy off goes back to a normal style
+  const comedy = h('input', { type: 'checkbox', id: 'brief-comedy', checked: comedyOn });
+  comedy.onchange = () => { style.disabled = comedy.checked; };
   const mins = h('input', { class: 'input', type: 'number', min: 0.5, max: 30, step: 0.5, value: b.minutes });
   const notes = h('textarea', { class: 'textarea', rows: 2, dir: 'auto', value: b.notes || '', placeholder: 'For example: keep it funny, end with a question.' });
   const save = h('button', { class: 'btn primary', type: 'button' }, 'Save brief');
   save.onclick = () => busy(save, 'Saving...', async () => {
     const was = stepState('script');
-    const p = await call(`/v2/projects/${S.pid}/brief`, 'PUT', { topic: topic.value, script: own.value, language: lang.value, style: style.value, minutes: Number(mins.value), notes: notes.value });
+    const p = await call(`/v2/projects/${S.pid}/brief`, 'PUT', { topic: topic.value, script: own.value, language: lang.value, style: comedy.checked ? 'comedy' : style.value, minutes: Number(mins.value), notes: notes.value });
     setProject(p);
     toast(p.steps.script.status === 'stale' && was !== 'stale' ? 'Brief saved. The script no longer matches it.' : 'Brief saved.');
   });
@@ -76,6 +79,8 @@ ST.brief = function brief(root) {
     field('Topic or idea', topic),
     field('Your own script', own, { hint: 'Start a line with a character name and a colon to choose the speaker.' }),
     h('div', { class: 'row gap' }, field('Language', lang), field('Style', style), field('Length, minutes', mins)),
+    h('div', { class: 'field' }, h('label', { class: 'check', for: 'brief-comedy' }, comedy, ' Comedy mode'),
+      h('span', { class: 'hint' }, 'The script is written as a short comedy (a hook, jokes that build, an end on the last punchline) and the director may add sound effects, zooms, shakes, pop-up words and signs. Your own script is never changed.')),
     field('Extra instructions', notes)));
 };
 
@@ -332,10 +337,86 @@ ST.scenes = function scenes(root) {
     return h('div', { class: 'placed', role: 'group', 'aria-label': 'Placed and moving props' },
       h('span', { class: 'field-label' }, 'Placed and moving props'),
       objs.map((o, i) => h('div', { class: 'placed-row' },
-        h('div', { class: 'placed-main' }, h('strong', {}, propLabel(o.id)), h('span', { class: 'muted small' }, motionSummary(o))),
+        h('div', { class: 'placed-main' }, h('strong', {}, o.text ? `Sign: \u201c${o.text}\u201d` : propLabel(o.id)), h('span', { class: 'muted small' }, motionSummary(o))),
         h('div', { class: 'row gap end' }, num(o, 'x', 'Across', `px-${sh.id}-${i}`), num(o, 'y', 'Down (feet line)', `py-${sh.id}-${i}`), num(o, 'height', 'Height', `ph-${sh.id}-${i}`),
-          h('button', { class: 'icon-btn', type: 'button', title: 'Remove this prop', 'aria-label': `Remove ${propLabel(o.id)}`, onclick: () => { edit({ props: sh.props.filter((p) => p !== o) }); paintEditor(); } }, icon('trash'))))),
+          h('button', { class: 'icon-btn', type: 'button', title: 'Remove this prop', 'aria-label': `Remove ${o.text ? `the sign ${o.text}` : propLabel(o.id)}`, onclick: () => { edit({ props: sh.props.filter((p) => p !== o) }); paintEditor(); } }, icon('trash'))))),
       h('p', { class: 'hint' }, 'A prop that moves follows its path, so only its height can be changed here. Ask for the shots to be designed again to change the motion.'));
+  };
+
+  /* ---- Comedy: sound effects, camera effects and a sign. The planner may fill these; a person can add and remove them. */
+  const comedyBox = (sh) => {
+    const cv = S.vocab.comedy;
+    if (!cv) return null;
+    const win = (S.p.windows || {})[sh.id];
+    const t0 = win ? Math.round((win[0] + 0.3) * 10) / 10 : 1;
+    const hint = win ? `This shot is on screen from ${secs(win[0])} to ${secs(win[1])}. Times count from the start of the video.`
+      : 'Times count from the start of the video. Make the voices first to see when this shot is on screen.';
+    const outside = (t) => win && (t < win[0] - 0.05 || t > win[1] + 0.05);
+    /* What is half typed or chosen survives a repaint of the card (a save answers by repainting it). */
+    S.comedyDraft = S.comedyDraft || {};
+    const draft = (S.comedyDraft[sh.id] = S.comedyDraft[sh.id] || {});
+    const keep = (key, el, fallback) => {
+      if (draft[key] != null) el.value = draft[key];
+      else if (fallback != null) el.value = fallback;
+      el.addEventListener('input', () => { draft[key] = el.value; });
+      el.addEventListener('change', () => { draft[key] = el.value; });
+      return el;
+    };
+    const timeInput = (id, key) => keep(key, h('input', { class: 'input num', id, type: 'number', min: 0, step: 0.1 }), t0);
+    const readTime = (inp) => {
+      const v = Number(inp.value);
+      if (inp.value === '' || !(v >= 0)) { toast('Give the time in seconds, from the start of the video.', 'error'); return null; }
+      if (outside(v)) { toast(`That time is outside this shot (${secs(win[0])} to ${secs(win[1])}); the video would leave it out.`, 'error'); return null; }
+      return Math.round(v * 100) / 100;
+    };
+    const sfxList = sh.sfx || [], fxList = sh.fx || [];
+    const nice = (id) => titleCase(String(id).replace(/_/g, ' '));
+    const fxName = (f) => (f.type === 'label' ? `Words \u201c${f.text}\u201d` : (cv.fx.find((x) => x.id === f.type) || { label: nice(f.type) }).label);
+    const chip = (text, label, remove) => h('button', { type: 'button', class: 'chip cue', title: 'Click to remove', 'aria-label': `Remove ${label}`, onclick: remove }, text, h('span', { 'aria-hidden': 'true' }, ' \u00d7'));
+    const sfxChips = h('div', { class: 'chips' }, sfxList.map((c, i) => chip(`${nice(c.id)} at ${secs(c.at)}`, `${nice(c.id)} at ${secs(c.at)}`, () => { edit({ sfx: sfxList.filter((_, k) => k !== i) }); paintEditor(); })));
+    const fxChips = h('div', { class: 'chips' }, fxList.map((f, i) => chip(`${fxName(f)} at ${secs(f.at)}`, `${fxName(f)} at ${secs(f.at)}`, () => { edit({ fx: fxList.filter((_, k) => k !== i) }); paintEditor(); })));
+    const sfxPick = keep('sfxPick', select(cv.sfx.map((x) => [x.id, x.label]), draft.sfxPick || cv.sfx[0].id, { id: `sfx-pick-${sh.id}` }));
+    const sfxAt = timeInput(`sfx-at-${sh.id}`, 'sfxAt');
+    const sfxAdd = h('button', { class: 'btn quiet', type: 'button' }, 'Add sound');
+    sfxAdd.onclick = () => {
+      if (sfxList.length >= cv.sfx_max) { toast(`A shot can have up to ${cv.sfx_max} sounds.`); return; }
+      const at = readTime(sfxAt); if (at === null) return;
+      edit({ sfx: [...sfxList, { id: sfxPick.value, at }].sort((a, b) => a.at - b.at) }); delete draft.sfxAt; paintEditor();
+    };
+    const fxPick = keep('fxPick', select(cv.fx.map((x) => [x.id, x.label]), draft.fxPick || cv.fx[0].id, { id: `fx-pick-${sh.id}` }));
+    const fxAt = timeInput(`fx-at-${sh.id}`, 'fxAt');
+    const fxText = keep('fxText', h('input', { class: 'input', id: `fx-text-${sh.id}`, maxlength: String(cv.text_max), placeholder: 'WAIT WHAT?' }));
+    const fxTextField = h('div', { class: 'field small-field', hidden: fxPick.value !== 'label' }, h('label', { class: 'field-label', for: `fx-text-${sh.id}` }, 'Words'), fxText);
+    fxPick.onchange = () => { fxTextField.hidden = fxPick.value !== 'label'; };
+    const fxAdd = h('button', { class: 'btn quiet', type: 'button' }, 'Add effect');
+    fxAdd.onclick = () => {
+      if (fxList.length >= cv.fx_max) { toast(`A shot can have up to ${cv.fx_max} effects.`); return; }
+      const at = readTime(fxAt); if (at === null) return;
+      const one = { type: fxPick.value, at };
+      if (one.type === 'label') {
+        const words = fxText.value.replace(/\s+/g, ' ').trim();
+        if (!words || words.length > cv.text_max) { toast(`The words need 1 to ${cv.text_max} characters.`, 'error'); return; }
+        one.text = words;
+      }
+      edit({ fx: [...fxList, one].sort((a, b) => a.at - b.at) }); delete draft.fxAt; delete draft.fxText; paintEditor();
+    };
+    const signText = keep('signText', h('input', { class: 'input', id: `sign-text-${sh.id}`, maxlength: String(cv.text_max), placeholder: 'SALE' }));
+    const signAdd = h('button', { class: 'btn quiet', type: 'button' }, 'Add sign');
+    signAdd.onclick = () => {
+      const words = signText.value.replace(/\s+/g, ' ').trim();
+      if (!words || words.length > cv.text_max) { toast(`The sign needs 1 to ${cv.text_max} characters.`, 'error'); return; }
+      edit({ props: [...sh.props, { id: cv.sign_id, text: words, x: 0.72, y: 0.62, height: 0.2 }] }); delete draft.signText; paintEditor();
+    };
+    return h('details', { class: 'comedy-box', open: sfxList.length > 0 || fxList.length > 0 },
+      h('summary', {}, 'Comedy: sounds, effects and a sign'),
+      h('p', { class: 'hint' }, `${hint} The picture on the right shows the scene without these; they appear in the rendered video.`),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Sound effects'), sfxChips,
+        h('div', { class: 'row gap end' }, field('Sound', sfxPick), h('div', { class: 'field small-field' }, h('label', { class: 'field-label', for: `sfx-at-${sh.id}` }, 'At (seconds)'), sfxAt), sfxAdd)),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Camera effects and words'), fxChips,
+        h('div', { class: 'row gap end' }, field('Effect', fxPick), h('div', { class: 'field small-field' }, h('label', { class: 'field-label', for: `fx-at-${sh.id}` }, 'At (seconds)'), fxAt), fxTextField, fxAdd)),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'A sign'),
+        h('div', { class: 'row gap end' }, h('div', { class: 'field small-field' }, h('label', { class: 'field-label', for: `sign-text-${sh.id}` }, 'What it says'), signText), signAdd),
+        h('span', { class: 'hint' }, 'The sign is a prop: move or remove it in the list above.')));
   };
 
   /* ---- editor for the selected shot */
@@ -374,6 +455,7 @@ ST.scenes = function scenes(root) {
         return true;
       }, { multi: true }), { group: true, planned: true }),
       placedList(sh),
+      comedyBox(sh),
       h('div', { class: 'row gap' },
         h('label', { class: 'check', for: 'shot-talk' }, talk, ' Mouths move with the voice'),
         field('How the characters stand', pose, { hint: 'Automatic follows the mood.' })),
@@ -575,6 +657,15 @@ ST.audio = function audio(root) {
   const vol = h('input', { type: 'range', min: 0, max: 100, value: Math.round(r.music_vol * 100), 'aria-label': 'Music volume' });
   const volOut = h('output', {}, `${Math.round(r.music_vol * 100)}%`);
   vol.oninput = () => { volOut.textContent = `${vol.value}%`; saveRenderSettings({ music_vol: vol.value / 100 }); };
+  const sfxOn = h('input', { type: 'checkbox', id: 'sfx-on', checked: S.p.brief.sfx !== false });
+  const sfxNow = typeof S.p.brief.sfx_vol === 'number' ? S.p.brief.sfx_vol : 0.7;
+  const sfxVol = h('input', { type: 'range', id: 'sfx-vol', min: 0, max: 100, value: Math.round(sfxNow * 100), disabled: S.p.brief.sfx === false });
+  const sfxVolOut = h('output', { for: 'sfx-vol' }, `${Math.round(sfxNow * 100)}%`);
+  const saveSfx = debounce(async (patch) => {
+    try { setProject(await call(`/v2/projects/${S.pid}/brief`, 'PUT', patch)); } catch (e) { toast(e.message, 'error'); }
+  }, 300);
+  sfxOn.onchange = () => { sfxVol.disabled = !sfxOn.checked; saveSfx({ sfx: sfxOn.checked }); };
+  sfxVol.oninput = () => { sfxVolOut.textContent = `${sfxVol.value}%`; saveSfx({ sfx_vol: sfxVol.value / 100 }); };
   const pickMusic = h('button', { class: 'btn quiet', type: 'button' }, 'Choose music file');
   pickMusic.onclick = async () => {
     const f = await window.api.openFileDialog({ title: 'Select background music', filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'm4a', 'ogg', 'aac'] }] });
@@ -674,6 +765,10 @@ ST.audio = function audio(root) {
     field('Voice', voice, { hint: 'With an ElevenLabs key, Auto uses a premade ElevenLabs voice by default. Choose an Edge voice here to use it instead.' }), elevenNote,
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Background music'), h('div', { class: 'row gap center' }, pickMusic, musicName, clearBtn),
       h('div', { class: 'row gap center' }, h('span', { class: 'muted small' }, 'Volume'), vol, volOut)),
+    h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Sound effects'),
+      h('div', { class: 'row gap center' }, h('label', { class: 'check', for: 'sfx-on' }, sfxOn, 'Play sound effects'),
+        h('label', { class: 'muted small', for: 'sfx-vol' }, 'Volume'), sfxVol, sfxVolOut),
+      h('span', { class: 'hint' }, 'Used by shots that have sound effects (Comedy mode). Switched off, the video is made as if they were not there.')),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Captions'),
       h('div', { class: 'row gap center' }, h('label', { class: 'check' }, caps, 'Show captions'), field('Size', capSize))),
     h('section', { class: 'cast-voices' }, h('h2', {}, 'Character voices'),

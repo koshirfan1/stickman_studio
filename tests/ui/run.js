@@ -265,6 +265,84 @@ function pythonRequest(port) {
       assert.deepStrictEqual(bad.map((e) => e.id), []);
     });
 
+    /* ---------------------------------------------------------------- Comedy mode: sounds, effects, a sign, the switches */
+    await check('a shot card can add and remove sound effects, and a time outside the shot is refused', async () => {
+      click($$('.strip .frame')[1]);
+      await waitFor(() => $('.comedy-box'), 'the comedy box');
+      const win = S().p.windows['s02'];
+      assert(win && win[1] > win[0], 'the shot window is known once the voices exist');
+      assert(/on screen from/.test(txt($('.comedy-box'))));
+      type($('#sfx-pick-s02'), 'boing');
+      type($('#sfx-at-s02'), String(win[1] + 5));
+      click(byText('button', 'Add sound', $('.comedy-box')));
+      await waitFor(() => /outside this shot/.test(txt($('.toast'))), 'the refusal');
+      assert(!(await project()).shots.shots[1].sfx, 'nothing was saved');
+      const at = Math.round((win[0] + 0.3) * 100) / 100;
+      type($('#sfx-at-s02'), String(at));
+      click(byText('button', 'Add sound', $('.comedy-box')));
+      await waitFor(async () => { const c = (await project()).shots.shots[1].sfx; return c && c.length === 1 && c[0].id === 'boing' && c[0].at === at; }, 'the sound to be saved');
+      assert($$('.chip.cue').some((c) => /Boing at/.test(c.textContent)));
+      click($$('.chip.cue').find((c) => /Boing/.test(c.textContent)));
+      await waitFor(async () => !(await project()).shots.shots[1].sfx, 'the sound to be removed');
+    });
+    await check('camera effects and pop-up words are added, validated and saved', async () => {
+      const win = S().p.windows['s02'];
+      const at = Math.round((win[0] + 0.4) * 100) / 100;
+      type($('#fx-pick-s02'), 'punch');
+      type($('#fx-at-s02'), String(at));
+      click(byText('button', 'Add effect', $('.comedy-box')));
+      await waitFor(async () => { const f = (await project()).shots.shots[1].fx; return f && f[0].type === 'punch'; }, 'the punch to be saved');
+      type($('#fx-pick-s02'), 'label');
+      assert(!$('#fx-text-s02').closest('.field').hidden, 'the words box appears for pop-up words');
+      click(byText('button', 'Add effect', $('.comedy-box')));
+      await waitFor(() => /need 1 to 24/.test(txt($('.toast'))), 'the empty words are refused');
+      type($('#fx-text-s02'), 'WAIT WHAT?');
+      click(byText('button', 'Add effect', $('.comedy-box')));
+      await waitFor(async () => (await project()).shots.shots[1].fx.some((f) => f.type === 'label' && f.text === 'WAIT WHAT?'), 'the words to be saved');
+      assert($$('.chip.cue').some((c) => /Words/.test(c.textContent) && /WAIT WHAT\?/.test(c.textContent)));
+    });
+    await check('a sign is added as a prop with its words, listed with the other placed props, and removed again', async () => {
+      type($('#sign-text-s02'), 'SALE');
+      click(byText('button', 'Add sign', $('.comedy-box')));
+      await waitFor(async () => (await project()).shots.shots[1].props.some((o) => o.id === 'prop.sign' && o.text === 'SALE'), 'the sign to be saved');
+      await waitFor(() => /Sign: \u201cSALE\u201d/.test(txt($('.placed'))), 'the sign in the list');
+      click($('.placed-row button[aria-label="Remove the sign SALE"]'));
+      await waitFor(async () => !(await project()).shots.shots[1].props.some((o) => o.id === 'prop.sign'), 'the sign to be removed');
+    });
+    await check('the render says the effects, and the controls of the comedy box have labels', async () => {
+      const bad = $$('.comedy-box input, .comedy-box select').filter((e) => !(e.labels && e.labels.length) && !e.getAttribute('aria-label'));
+      assert.deepStrictEqual(bad.map((e) => e.id), []);
+      assert.deepStrictEqual($$('.comedy-box button.chip').filter((b) => !b.getAttribute('aria-label')).length, 0);
+    });
+    await check('the Brief has a Comedy switch that sets the style, and clearing it goes back to a normal style', async () => {
+      window.eval("go('brief')");
+      await waitFor(() => $('#brief-comedy'), 'the brief');
+      const before = (await project()).brief.style;
+      assert.strictEqual(before, 'Storytelling');
+      assert.strictEqual($('#brief-comedy').checked, false);
+      $('#brief-comedy').checked = true; fire($('#brief-comedy'), 'change');
+      click(byText('button', 'Save brief'));
+      await waitFor(async () => (await project()).brief.style === 'comedy' && S().p.brief.style === 'comedy', 'the style to be comedy');
+      window.eval("go('brief')");
+      await waitFor(() => $('#brief-comedy') && $('#brief-comedy').checked, 'the switch to show comedy');
+      $('#brief-comedy').checked = false; fire($('#brief-comedy'), 'change');
+      click(byText('button', 'Save brief'));
+      await waitFor(async () => (await project()).brief.style === before && S().p.brief.style === before, 'the old style to come back');
+    });
+    await check('the Audio screen has a sound effects switch and volume that are saved', async () => {
+      window.eval("go('audio')");
+      await waitFor(() => $('#sfx-on'), 'the audio screen');
+      assert.strictEqual($('#sfx-on').checked, true);
+      $('#sfx-vol').value = '40'; fire($('#sfx-vol'), 'input');
+      await waitFor(async () => (await project()).brief.sfx_vol === 0.4, 'the volume to be saved');
+      $('#sfx-on').checked = false; fire($('#sfx-on'), 'change');
+      await waitFor(async () => (await project()).brief.sfx === false, 'the switch to be saved');
+      assert.strictEqual($('#sfx-vol').disabled, true);
+      $('#sfx-on').checked = true; fire($('#sfx-on'), 'change');
+      await waitFor(async () => (await project()).brief.sfx === true, 'the switch to come back on');
+      assert(!$$('#sfx-on, #sfx-vol').some((e) => !(e.labels && e.labels.length)), 'both have labels');
+    });
+
     /* ---------------------------------------------------------------- a failure stays in the page */
     await check('a quota stop is explained in the page, and running again continues', async () => {
       click($('.crumb-link'));

@@ -18,7 +18,7 @@ from core.agents.schemas import SchemaError
 from core.assets import prop_art
 from core.assets.registry import LIBRARY_ROOT, AssetRegistry
 from core.project import format as pfmt
-from core import props_plan, tts_eleven, voice_casting, voice_library, voice_lines, voice_timing
+from core import comedy, fx, props_plan, sfx, sign_art, tts_eleven, voice_casting, voice_library, voice_lines, voice_timing
 from core.agents import voice_caster
 from core.character_profiles import load_profiles, voice_route
 
@@ -123,8 +123,21 @@ def view(d):
         render = {"out": last["out"], "exists": os.path.exists(last["out"]), "at": last.get("at"),
                   "message": last.get("message", ""),
                   "stale": bool(script and shots and last.get("plan") != pipeline.plan_hash(script, shots, pipeline.project_mouth(d), pipeline.project_sfx(d)[0]))}
-    return {"id": os.path.basename(d), "brief": _rd(d, "brief.json"), "script": script, "analysis": _rd(d, "analysis.json"),
-            "shots": shots, "review": _rd(d, "review.json"), "steps": _step_states(d), "render": render}
+    out = {"id": os.path.basename(d), "brief": _rd(d, "brief.json"), "script": script, "analysis": _rd(d, "analysis.json"),
+           "shots": shots, "review": _rd(d, "review.json"), "steps": _step_states(d), "render": render}
+    win = _windows(d, script, shots)
+    if win:                                  # only when exact line times exist: when each shot is on screen, for the effect times
+        out["windows"] = win
+    return out
+
+
+def _windows(d, script, shots):
+    """{shot id: [start, end]} in seconds from the start of the video, or {} when the line times are not known."""
+    try:
+        timing = pipeline.timing_for(d, script) if script and shots else None
+        return voice_timing.shot_windows(shots["shots"], timing) if timing else {}
+    except Exception:                        # a missing or old timing file is not a reason to fail the whole project view
+        return {}
 
 
 def _refresh_review(d):
@@ -162,6 +175,10 @@ def get_vocab():
         "camera_shots": list(vocab.CAMERA_SHOTS), "camera_moves": list(vocab.CAMERA_MOVES), "transitions": list(vocab.TRANSITIONS),
         "max_props": vocab.MAX_PROPS_PER_SHOT,
         "engine_poses": list(vocab.ENGINE_POSES),
+        "comedy": {"style": comedy.STYLE, "sign_id": props_plan.SIGN_ID, "text_max": sign_art.MAX_TEXT, "sfx_max": sfx.MAX_CUES_PER_SHOT,
+                   "fx_max": fx.MAX_PER_SHOT, "sfx_default_volume": sfx.DEFAULT_MIX,
+                   "sfx": [{"id": i, "label": _label(i)} for i in sfx.IDS],
+                   "fx": [{"id": "punch", "label": "Punch in"}, {"id": "shake", "label": "Shake"}, {"id": "label", "label": "Pop-up words"}]},
     })
 
 
