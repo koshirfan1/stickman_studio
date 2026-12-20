@@ -13,7 +13,7 @@ and editing script.json re-plans the shots but does not re-write the script.
 import os
 
 from core import props_plan, voice_timing
-from core import camera as camera_mod, comedy
+from core import camera as camera_mod, comedy, face as face_mod
 from core.agents import SCHEMA_VERSION, asset_builder, director, director_v2, llm, offline, reviewer, schemas, script_writer, vocab
 from core.assets import prop_art
 from core.project import format as fmt
@@ -325,7 +325,15 @@ def project_sfx(project_dir):
     return b.get("sfx") is not False, float(v) if ok else sfx.DEFAULT_MIX
 
 
-def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True):
+def project_faces(project_dir):
+    """True when the brief asks for expressive faces (`faces: "expressive"`); the default is the faces the characters always had."""
+    try:
+        return (read(project_dir, "brief.json") or {}).get("faces") == "expressive"
+    except fmt.ProjectFileError:
+        return False
+
+
+def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True, faces=False):
     """v2 plan -> the scene list core.engine.generate() understands (theme/pose/speaker per line).
 
     Today's renderer knows 3 themes, 3 poses and 3 speakers (the storybook cast), so richer data is mapped down.
@@ -358,6 +366,10 @@ def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True):
             scene["sfx"], scene["shot"] = sh["sfx"], sh["id"]
         if sh.get("fx"):
             scene["fx"], scene["shot"] = sh["fx"], sh["id"]
+        if faces or sh.get("expression"):                  # only written when asked for: older plans stay exactly as they were
+            scene["face"] = face_mod.preset_for(sh.get("emotion"))
+            if sh.get("expression"):
+                scene["expression"], scene["shot"] = sh["expression"], sh["id"]
         if sh.get("transition_in") == "slide" and ln["id"] == sh["line_ids"][0]:
             scene["transition"] = "slide"                  # only the shot's first line, only when asked: older plans stay as they were
         if camera_mod.active(sh.get("camera")):          # medium and wide standing still are today's picture: nothing is written
@@ -369,11 +381,11 @@ def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True):
     return scenes
 
 
-def plan_hash(script, shots_doc, mouth="audio", sfx=True):
+def plan_hash(script, shots_doc, mouth="audio", sfx=True, faces=False):
     """Fingerprint of everything that changes the picture or the words of a video (None if the plan cannot be rendered yet).
     A render whose fingerprint differs from the current plan is out of date."""
     try:
-        return _hash(to_engine_scenes(script, shots_doc, mouth, sfx), script.get("title"), script.get("subtitle"))
+        return _hash(to_engine_scenes(script, shots_doc, mouth, sfx, faces), script.get("title"), script.get("subtitle"))
     except (KeyError, ValueError, TypeError, RuntimeError):
         return None
 
@@ -396,7 +408,8 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
         raise RuntimeError("Nothing to render yet: run the script and shots steps first.")
     mouth = project_mouth(project_dir)
     sfx_on, sfx_vol = project_sfx(project_dir)
-    scenes = to_engine_scenes(script, shots, mouth, sfx_on)
+    faces_on = project_faces(project_dir)
+    scenes = to_engine_scenes(script, shots, mouth, sfx_on, faces_on)
     has_sfx = any(sc.get("sfx") for sc in scenes)
     if not duration:
         duration = max(6.0, round(sum(len(sc["text"].split()) for sc in scenes) / 2.5, 1))
@@ -419,5 +432,5 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
         scenes=scenes, style={"look": look}, music=music, music_vol=float(music_vol), cap_scale=float(cap_scale),
         tts_cfg=tts_cfg, use_whisper=False, sfx_vol=sfx_vol)
     fmt.mark_step_done(project_dir, "render", h, "engine",
-                       extra={"out": path, "message": msg, "plan": plan_hash(script, shots, mouth, sfx_on)})
+                       extra={"out": path, "message": msg, "plan": plan_hash(script, shots, mouth, sfx_on, faces_on)})
     return {"status": "done", "output": path, "message": msg}

@@ -6,7 +6,7 @@ They raise SchemaError only when nothing usable is left (e.g. zero lines).
 """
 import re
 
-from core import fx as fx_mod, props_plan, sfx as sfx_mod
+from core import face as face_mod, fx as fx_mod, props_plan, sfx as sfx_mod
 from core.agents import SCHEMA_VERSION, vocab
 
 
@@ -155,6 +155,7 @@ def normalize_shots(data, script, repairs=None):
             talk = None
         cues = sfx_mod.clean_cues(sh.get("sfx"), repairs, label)
         effects = fx_mod.clean(sh.get("fx"), repairs, label)
+        beats = face_mod.clean(sh.get("expression"), repairs, label)
         pose = sh.get("pose")
         if pose is not None and pose not in vocab.ENGINE_POSES:
             repairs.append(f"{label}: 'pose' must be one of {', '.join(vocab.ENGINE_POSES)}; ignored")
@@ -192,7 +193,7 @@ def normalize_shots(data, script, repairs=None):
                       "cast_present": present, "speaker": speaker, "emotion": emo, "props": props,
                       "camera": camera, "transition_in": transition,
                       **({"cast": []} if nobody else {}), **({} if talk is None else {"talk": talk}),
-                      **({} if pose is None else {"pose": pose}), **({"sfx": cues} if cues else {}), **({"fx": effects} if effects else {}),
+                      **({} if pose is None else {"pose": pose}), **({"sfx": cues} if cues else {}), **({"fx": effects} if effects else {}), **({"expression": beats} if beats else {}),
                       **({"why": why} if why else {})})
         prev = {"location": loc, "time": tm, "weather": wx}
         for c in present:

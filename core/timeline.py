@@ -11,8 +11,8 @@ from collections import namedtuple
 
 from core import scene as scene_mod
 
-Segment = namedtuple("Segment", "start end text kind speaker theme look props cast_present talk slide", defaults=((), None, True, False))
-Moment = namedtuple("Moment", "text kind speaker theme look fade props cast_present talk", defaults=((), None, True))
+Segment = namedtuple("Segment", "start end text kind speaker theme look props cast_present talk slide face beats", defaults=((), None, True, False, None, ()))
+Moment = namedtuple("Moment", "text kind speaker theme look fade props cast_present talk face beats", defaults=((), None, True, None, ()))
 
 LEAD = .05
 TAIL = .25
@@ -28,7 +28,7 @@ class Timeline:
 
     @classmethod
     def build(cls, sents, timings, theme_list, look_list, kinds, speakers, default_theme="day", props_list=None,
-              cast_list=None, talk_list=None, slide_list=None):
+              cast_list=None, talk_list=None, slide_list=None, face_list=None):
         """Parallel per-sentence lists (the shape the engine builds) -> a Timeline. `timings` may be empty: then there is
         no caption and no change of scene, only the first sentence's look."""
         segs = []
@@ -37,7 +37,8 @@ class Timeline:
                                 tuple(props_list[k]) if props_list and k < len(props_list) else (),
                                 tuple(cast_list[k]) if cast_list and k < len(cast_list) and cast_list[k] is not None else None,
                                 bool(talk_list[k]) if talk_list and k < len(talk_list) else True,
-                                bool(slide_list[k]) if slide_list and k < len(slide_list) else False))
+                                bool(slide_list[k]) if slide_list and k < len(slide_list) else False,
+                                *((face_list[k] if k < len(face_list) else (None, ())) if face_list else (None, ()))))
         tl = cls(segs, default_theme)
         tl._first = (theme_list[0], look_list[0]) if theme_list else None
         return tl
@@ -69,7 +70,7 @@ class Timeline:
         if i > 0 and seg.look != segs[i - 1].look and 0 <= now - seg.start < FADE:
             fade = 1 - (now - seg.start) / FADE
         return Moment(seg.text if shown else "", seg.kind if shown else "n", seg.speaker, seg.theme, seg.look, fade,
-                      seg.props, seg.cast_present, seg.talk)
+                      seg.props, seg.cast_present, seg.talk, seg.face, seg.beats)
 
     def slide_at(self, now):
         """During the first SLIDE seconds of a `slide` segment: (what the old shot still shows, how far the new one has come 0..1);
@@ -124,3 +125,11 @@ def slide_for(plan, sents):
     """True for the sentence that starts a shot whose transition is `slide` (only written into scenes by the v2 plan)."""
     have = bool(plan) and len(plan) == len(sents)
     return [bool(plan[k].get("transition") == "slide") if have else False for k in range(len(sents))]
+
+
+def face_for(plan, sents):
+    """(base face id, beats) per sentence, or None when no scene asks for faces (then nothing is drawn differently)."""
+    have = bool(plan) and len(plan) == len(sents)
+    if not have or not any(sc.get("face") for sc in plan):
+        return None
+    return [(sc.get("face"), tuple(sc.get("expression") or ())) for sc in plan]

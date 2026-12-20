@@ -9,6 +9,7 @@ from core import timeline as timeline_mod
 from core import sfx as sfx_mod
 from core import fx as fx_mod
 from core import camera as camera_mod
+from core import face as face_mod
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SR = 24000
@@ -372,7 +373,7 @@ class Renderer:
         if cur: lines.append(cur)
         return lines
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None):
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None, face=None):
         # (props and the extended cast are only drawn by the storybook look)
         # the classic stickman only knows rain / day / night: a v2 `look` is mapped down to the nearest one
         if look: theme = scene_mod.legacy_theme(scene_mod.Look(*look))
@@ -460,6 +461,13 @@ def sfx_cues_for(plan, timings, total):
 def fx_for(plan, timings, total):
     """The camera effects (punch, shake) of a scene plan in time order, plus notes about dropped ones."""
     return _shot_items(plan, timings, total, "fx", "effect")
+
+def face_kw(m, now):
+    """{"face": (speaker's face, the others' face)} for a moment whose scene asks for faces, else {} (the picture is unchanged)."""
+    if not m.face:
+        return {}
+    return {"face": (face_mod.at(m.face, m.beats, now), face_mod.at(m.face, (), now))}
+
 
 def sfx_filter(cues, first, base, mix):
     """ffmpeg filter graph: the voice (and music, built by `base`) plus every cue delayed to its second. Ends in [a].
@@ -589,6 +597,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         cast_list = timeline_mod.cast_for(plan, sents)
         talk_list = timeline_mod.talk_for(plan, sents)
         slide_list = timeline_mod.slide_for(plan, sents)
+        face_list = timeline_mod.face_for(plan, sents)
         if plan and len(plan) == len(sents):
             kinds = [POSES.get(sc.get("pose", "normal"), "n") for sc in plan]
         else:
@@ -626,7 +635,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
             ff = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=errlog, creationflags=NOWIN)
             tl = timeline_mod.Timeline.build(sents, timings, th_list, look_list, kinds, speakers,
                                              theme if theme in THEMES else "day", props_list, cast_list, talk_list,
-                                             slide_list if any(slide_list) else None)
+                                             slide_list if any(slide_list) else None, face_list)
             try:
                 for i in range(n):
                     now = i / fps
@@ -640,16 +649,16 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                     if sl:                         # the new shot slides in over the old one (which keeps its own picture and caption)
                         old, x = sl
                         im_old = R.frame(i, now, float(env[i]), bool(speaking[i]) and old.talk, old.theme, old.text, old.kind, 0,
-                                         old.speaker, old.look, old.props, old.cast_present)
+                                         old.speaker, old.look, old.props, old.cast_present, **face_kw(old, now))
                         im_new = R.frame(i, now, float(env[i]), bool(speaking[i]) and m.talk, m.theme, m.text, m.kind, 0,
                                          m.speaker, m.look, m.props, m.cast_present, **({"fx": tf} if tf else {}),
-                                         **({"camera": cam} if cam else {}))
+                                         **({"camera": cam} if cam else {}), **face_kw(m, now))
                         im = im_old.copy()
                         im.paste(im_new, (int(round(W * (1 - x))), 0))
                     else:
                         im = R.frame(i, now, float(env[i]), bool(speaking[i]) and m.talk, m.theme, m.text, m.kind, m.fade,
                                      m.speaker, m.look, m.props, m.cast_present, **({"fx": tf} if tf else {}),
-                                     **({"camera": cam} if cam else {}))
+                                     **({"camera": cam} if cam else {}), **face_kw(m, now))
                     ff.stdin.write(im.tobytes())
                     if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")
                 ff.stdin.close()

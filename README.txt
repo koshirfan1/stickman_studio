@@ -316,3 +316,20 @@ SLIDE TRANSITION AND COMEDY PACING
   Comedy only: the Director is told that shots of about 2 to 6 seconds work well, mostly hard cuts, and to cut away and come back
   to the same place when the story allows it; the Reviewer warns (never errors) about a comedy shot longer than 8 s
   (code comedy_long_shot). Other styles get neither. Tests: tests/test_slide.py.
+
+EXPRESSIVE FACES (core/face.py)
+-------------------------------
+  Off by default. Switch on per project with the brief field "faces": "expressive" (values: natural | expressive), or per shot with an
+  "expression" list. Otherwise the three code-drawn characters (Chacha, Gulu, Khala) keep the face they always had and every old
+  plan is stored, hashed and drawn exactly as before.
+  A face is one of 12 presets: neutral, happy, sad, angry, surprised, scared, thinking, shy, smug, deadpan, shout, laugh (the first
+  8 are the shot's "emotion" values, so an expressive project shows each shot's emotion on the face). A preset sets eye
+  openness, pupil size, brow slope and height, the mouth at rest, and the three mouth shapes used while talking.
+  Mouth shapes: closed, small, wide, oh, teeth, smile, frown, grin. While talking the shape follows the voice level in three steps
+  and the middle step alternates with "small" by frame number (no randomness).
+  Shot field "expression": [{"at": 7.45, "face": "angry"}, ...] changes the speaker's face at those seconds (seconds from the START of
+  the video, like fx). Up to 12 beats; unknown faces and bad times are dropped with a repair note; a beat outside its shot is
+  reported by the Director's check and dropped by its last-resort clamp. The speaker takes the beats, the others keep the shot's face.
+  Left out on purpose: the 12 static picture characters (no face changes), real lip-sync from phonemes, eyes that follow things.
+  Screens for faces (a switch in the Brief and beats on the shot card) and Director/Reviewer wording are Step 8 of the plan; until then
+  the field is set in brief.json / shots.json (or through the API: PUT brief {"faces": "expressive"}). Tests: tests/test_faces.py.

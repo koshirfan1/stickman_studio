@@ -104,8 +104,12 @@ CAST = [
 CW, CH, GY = 460, 700, 660   # design box of one character, feet on y = GY
 
 
-def draw_char(sp, ps, i, e, talk, kind, blink, ph):
-    """One character as an RGBA image CW*ps x CH*ps. e = voice level 0..1, ph = idle angle."""
+from core import face as face_mod
+
+
+def draw_char(sp, ps, i, e, talk, kind, blink, ph, face=None):
+    """One character as an RGBA image CW*ps x CH*ps. e = voice level 0..1, ph = idle angle.
+    `face` = a core/face.py id: brows, eyes and mouth come from that preset; None = the face this function always drew."""
     ss = 2
     k = ps * ss
     cwp, chp = int(CW * ps), int(CH * ps)
@@ -171,17 +175,20 @@ def draw_char(sp, ps, i, e, talk, kind, blink, ph):
     # eyes
     look = math.sin(i * .03) * 4
     ey = hy - hry * .1
-    for s in (-1, 1):
-        ex = cx + s * hrx * .38
-        rx_, ry_ = hrx * .2, hrx * (.27 if kind == "ex" and talk else .24)
-        if blink:
-            ink.line((ex - rx_, ey + 4), (ex + rx_, ey + 4), 4, dark(skin, .35))
-        else:
-            ink.ell(ex, ey, rx_, ry_, (252, 250, 245))
-            ink.ell(ex + look, ey + 2, hrx * .095, hrx * .095, (30, 22, 20), line=False)
-            ink.ell(ex + look + 3, ey - 2, 3.2, 3.2, (255, 255, 255), line=False)
-        lift = 12 + (e * 10 if talk else 0) + (10 if (kind == "q" and talk and s > 0) else 0)
-        ink.line((ex - rx_, ey - ry_ - lift + 6), (ex + rx_, ey - ry_ - lift - (4 if s > 0 else 0)), 7, sp["hair"])
+    if face is not None:
+        face_mod.draw_eyes_brows(ink, sp, cx, hy, hrx, hry, face, blink or (i % 90) < 3, look)
+    else:
+        for s in (-1, 1):
+            ex = cx + s * hrx * .38
+            rx_, ry_ = hrx * .2, hrx * (.27 if kind == "ex" and talk else .24)
+            if blink:
+                ink.line((ex - rx_, ey + 4), (ex + rx_, ey + 4), 4, dark(skin, .35))
+            else:
+                ink.ell(ex, ey, rx_, ry_, (252, 250, 245))
+                ink.ell(ex + look, ey + 2, hrx * .095, hrx * .095, (30, 22, 20), line=False)
+                ink.ell(ex + look + 3, ey - 2, 3.2, 3.2, (255, 255, 255), line=False)
+            lift = 12 + (e * 10 if talk else 0) + (10 if (kind == "q" and talk and s > 0) else 0)
+            ink.line((ex - rx_, ey - ry_ - lift + 6), (ex + rx_, ey - ry_ - lift - (4 if s > 0 else 0)), 7, sp["hair"])
     # nose
     ink.ell(cx, hy + hry * .14, hrx * .13 * sp.get("nose", 1), hrx * .1 * sp.get("nose", 1), mix(skin, (190, 100, 80), .35))
     # moustache + mouth
@@ -190,15 +197,18 @@ def draw_char(sp, ps, i, e, talk, kind, blink, ph):
         for s in (-1, 1):
             ink.rot(cx + s * hrx * .27, hy + hry * .36, hrx * .34, hrx * .1, s * -.25, sp["hair"])
             ink.ell(cx + s * hrx * .6, hy + hry * .27, hrx * .07, hrx * .07, sp["hair"], line=False)
-    if talk:
-        op = (6 + e * 36) * (hrx / 95)
-        ink.ell(cx, my + op / 2, hrx * .21 * (1 + .15 * math.sin(i * .9)), op / 2 + 2, (112, 22, 32))
-        if op > 16:
-            ink.ell(cx, my + op * .8, hrx * .13, op * .22, (226, 100, 110), line=False)
-        if sp.get("teeth") and op > 10:
-            ink.rr(cx - hrx * .15, my + 2, cx + hrx * .15, my + 10, 3, (252, 250, 245), line=False)
+    if face is not None:
+        face_mod.draw_mouth(ink, sp, cx, hy, hrx, hry, face, i, e, talk)
     else:
-        ink.arc(cx, my - 6, hrx * .24, hry * .16, 15, 165, 5, dark(skin, .4))
+        if talk:
+            op = (6 + e * 36) * (hrx / 95)
+            ink.ell(cx, my + op / 2, hrx * .21 * (1 + .15 * math.sin(i * .9)), op / 2 + 2, (112, 22, 32))
+            if op > 16:
+                ink.ell(cx, my + op * .8, hrx * .13, op * .22, (226, 100, 110), line=False)
+            if sp.get("teeth") and op > 10:
+                ink.rr(cx - hrx * .15, my + 2, cx + hrx * .15, my + 10, 3, (252, 250, 245), line=False)
+        else:
+            ink.arc(cx, my - 6, hrx * .24, hry * .16, 15, 165, 5, dark(skin, .4))
 
     # head gear
     if sp["hat"] == "topi":
@@ -483,13 +493,13 @@ class StorybookRenderer(Renderer):
             self._bg[look] = paint_location(self.W, self.H, look)
         return self._bg[look]
 
-    def _static_char(self, k, ps, i, blink):
+    def _static_char(self, k, ps, i, blink, face=None):
         ph_i = (i % 72) // 3
-        key = (k, round(ps, 3), ph_i, blink)
+        key = (k, round(ps, 3), ph_i, blink) + ((face,) if face else ())
         if key not in self._cache:
             if len(self._cache) > 160:
                 self._cache.clear()
-            self._cache[key] = draw_char(CAST[k], ps, i, 0, False, "n", blink, 2 * math.pi * ph_i / 24 + k * 1.3)
+            self._cache[key] = draw_char(CAST[k], ps, i, 0, False, "n", blink, 2 * math.pi * ph_i / 24 + k * 1.3, **({"face": face} if face else {}))
         return self._cache[key]
 
     # ---- layers
@@ -625,6 +635,12 @@ class StorybookRenderer(Renderer):
                                         fill=(130, 30, 30, 255), outline=(52, 32, 24, 255), width=1)
         return picture
 
+    def _face_kw(self, is_speaker):
+        """{"face": id} for a code-drawn character when faces are on for this picture, else {} (the face it always had)."""
+        f = getattr(self, "_face", None)
+        got = (f[0] if is_speaker else f[1]) if f else None
+        return {"face": got} if got else {}
+
     def _speaker_head(self):
         """(x, y) in pixels of the middle of the speaker's head as last drawn, or None (nobody on screen)."""
         got = getattr(self, "_speaker_pic", None)
@@ -649,9 +665,9 @@ class StorybookRenderer(Renderer):
             x, y, s = lerp(hx, fr[0], f) * W, lerp(hy, fr[1], f) * H, lerp(hs, fr[2], f)
             ps = (H / 1920.0) * 1.35 * s
             if k == speaker and talk:
-                ci = draw_char(sp, ps, i, float(e), True, kind, False, 0.0)
+                ci = draw_char(sp, ps, i, float(e), True, kind, False, 0.0, **self._face_kw(True))
             else:
-                ci = self._static_char(k, ps, i, (i + k * 37) % 90 < 3)
+                ci = self._static_char(k, ps, i, (i + k * 37) % 90 < 3, **self._face_kw(k == speaker))
             items.append((y, x, ci, ps))
             if k == speaker:
                 self._speaker_pic = (ci, int(x - ci.width / 2), int(y - GY * ps))
@@ -687,9 +703,9 @@ class StorybookRenderer(Renderer):
             if cid in ("chacha", "gulu", "khala"):
                 index = {"chacha": 0, "gulu": 1, "khala": 2}[cid]
                 if cid == speaker_id and talk:
-                    picture = draw_char(CAST[index], ps, i, float(e), True, kind, False, 0.0)
+                    picture = draw_char(CAST[index], ps, i, float(e), True, kind, False, 0.0, **self._face_kw(True))
                 else:
-                    picture = self._static_char(index, ps, i, (i + index * 37) % 90 < 3)
+                    picture = self._static_char(index, ps, i, (i + index * 37) % 90 < 3, **self._face_kw(cid == speaker_id))
             else:
                 picture = self._character_picture(cid, ps)
                 if picture is None:
@@ -730,7 +746,7 @@ class StorybookRenderer(Renderer):
                 d.text((W // 2, y), ln, font=self.Fc, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(40, 24, 16)); y += r(CAPTION_STEP)
         return img
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None):
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None, face=None):
         """`look` wins over `theme`; props and selected cast ids add drawn layers."""
         theme = theme if theme in THEMES else "day"
         look = scn.Look(*look) if look else scn.from_theme(theme)
@@ -739,6 +755,7 @@ class StorybookRenderer(Renderer):
         speaker = max(0, min(len(character_ids) - 1, int(speaker or 0)))
         if cast_present is None and speaker >= len(CAST):
             cast_present = (character_ids[speaker],)
+        self._face = face                         # (speaker's face id, the others' face id) or None: the faces it always had
         img = self.layer_background(look, now)
         img = self.layer_props(img, look, now, props)
         img = self._layer_characters(img, look, i, e, talk, kind, speaker, cast_present)
