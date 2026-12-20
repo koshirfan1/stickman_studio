@@ -30,10 +30,7 @@ const SIZES = [
 ];
 
 function defaultVoice(language) {
-  const l = String(language || '');
-  if (l.includes('Urdu')) return 'ur-PK-AsadNeural';
-  if (l.includes('Hindi')) return 'hi-IN-MadhurNeural';
-  return 'en-GB-RyanNeural';
+  return 'offline';
 }
 
 function renderSettings() {

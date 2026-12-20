@@ -23,7 +23,7 @@ LEGACY = {
     "hashtags": ["#baarish", "chai"], "title": "Baarish", "sub": "Chai wali shaam", "topic": "baarish aur chai",
     "description": "ek chhoti kahani",
     "opts": {"lang": "Roman Urdu (Urdu in English letters)", "style": "Funny", "dur": "90", "custom": "75",
-             "voice": "ur-PK-AsadNeural", "size": "1080x1920", "theme": "auto", "look": "storybook"},
+             "voice": "offline", "size": "1080x1920", "theme": "auto", "look": "storybook"},
 }
 
 
@@ -118,7 +118,7 @@ class StkMigrationTests(unittest.TestCase):
         b, s = fmt.read_json(out, "brief.json"), fmt.read_json(out, "script.json")
         self.assertEqual((b["language"], b["style"], b["minutes"], b["size"]),
                          ("Roman Urdu (Urdu in English letters)", "Funny", 1.5, [1080, 1920]))
-        self.assertEqual(b["legacy_opts"]["voice"], "ur-PK-AsadNeural")
+        self.assertEqual(b["legacy_opts"]["voice"], "offline")
         self.assertEqual((s["title"], s["subtitle"], s["hashtags"]), ("Baarish", "Chai wali shaam", ["#baarish", "chai"]))
         self.assertEqual([(ln["id"], ln["speaker"]) for ln in s["lines"]], [(1, "gulu"), (2, "chacha"), (3, "khala")])
         self.assertTrue(b["script"].startswith("gulu: Barish ho rahi thi.\nPhir dhoop nikli.\nkhala: "))

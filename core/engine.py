@@ -1,5 +1,5 @@
 """Stickman Studio engine: script (+ optional audio) -> finished stick figure video."""
-import asyncio, math, os, random, re, shutil, subprocess, sys, tempfile, uuid, wave
+import math, os, random, re, shutil, subprocess, sys, tempfile, uuid, wave
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -61,14 +61,6 @@ def split_script(text):
     return out
 
 # ------------------------------------------------------------------ voices
-def synth_edge(sents, voice, speed, files):
-    import edge_tts
-    pct = int(round((speed - 1) * 100))
-    async def go():
-        for s, f in zip(sents, files):
-            await edge_tts.Communicate(s, voice, rate=f"{pct:+d}%").save(f)
-    asyncio.run(go())
-
 def synth_pyttsx3(sents, voice, speed, files):
     import pyttsx3
     eng = pyttsx3.init(); eng.setProperty("rate", int(175 * speed))
@@ -76,14 +68,18 @@ def synth_pyttsx3(sents, voice, speed, files):
     eng.runAndWait()
 
 def tts_build(sents, voice, speed, tmp):
-    """Synthesize sentence by sentence, return audio array + exact (start,end) per sentence."""
-    files = [os.path.join(tmp, f"s{i}.mp3" if voice != "offline" else f"s{i}.wav") for i in range(len(sents))]
-    (synth_pyttsx3 if voice == "offline" else synth_edge)(sents, voice, speed, files)
+    """Synthesize sentence by sentence using the offline voice, returning audio array + (start, end) per sentence."""
+    if voice != "offline":
+        raise RuntimeError(
+            f"Unsupported voice '{voice}'. Edge TTS has been removed; use an ElevenLabs voice ('eleven:<voice_id>'), 'offline', 'silent', or your own audio file."
+        )
+    files = [os.path.join(tmp, f"s{i}.wav") for i in range(len(sents))]
+    synth_pyttsx3(sents, voice, speed, files)
     parts, timings, t = [np.zeros(int(SR * 0.4), dtype=np.float32)], [], 0.4
     gap = np.zeros(int(SR * 0.25), dtype=np.float32)
     for i, f in enumerate(files):
         if not os.path.exists(f) or os.path.getsize(f) == 0:
-            raise RuntimeError("Voice generation failed (no audio created). Check internet for online voices.")
+            raise RuntimeError("Offline voice generation failed (no audio created).")
         w = os.path.join(tmp, f"w{i}.wav"); to_wav(f, w)
         _, x = read_wav(w); d = len(x) / SR
         timings.append((t, t + d)); parts += [x, gap]; t += d + 0.25
@@ -490,7 +486,7 @@ def sfx_filter(cues, first, base, mix):
     return ";".join(parts)
 
 # ------------------------------------------------------------------ main
-def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", theme="auto",
+def generate(script, out, duration=60, audio=None, voice="silent", theme="auto",
              size=(1080, 1920), fps=30, title="", sub="", captions=True, progress=None,
              scenes=None, style=None, music=None, music_vol=0.15, cap_scale=1.0,
              use_whisper=False, whisper_model="small", whisper_lang=None, tts_cfg=None, sfx_vol=sfx_mod.DEFAULT_MIX):

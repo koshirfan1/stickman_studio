@@ -5,7 +5,7 @@ PROJECT STRUCTURE
 -----------------
   core/
     ai.py        AI Director (Claude API & local Ollama)
-    engine.py    Stickman animation renderer, Edge/Offline/ElevenLabs TTS, Faster-Whisper & FFmpeg
+    engine.py    Stickman animation renderer, Offline/ElevenLabs TTS, Faster-Whisper & FFmpeg
     tts_eleven.py  ElevenLabs voices (speech, voice list, models, credits) with a local cache
     storybook.py Storybook look: painted market square, 3 original characters, long cast shadows
     cli.py       Command-line runner (`python -m core.cli ...`) used by SKILL.md

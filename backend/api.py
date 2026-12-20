@@ -228,13 +228,6 @@ def health():
 def voices():
     return jsonify({
         "voices": [
-            {"id": "en-GB-RyanNeural", "name": "English UK - Male (Ryan)"},
-            {"id": "en-GB-SoniaNeural", "name": "English UK - Female (Sonia)"},
-            {"id": "en-US-GuyNeural", "name": "English US - Male (Guy)"},
-            {"id": "en-US-JennyNeural", "name": "English US - Female (Jenny)"},
-            {"id": "ur-PK-AsadNeural", "name": "Urdu - Male (Asad)"},
-            {"id": "ur-PK-UzmaNeural", "name": "Urdu - Female (Uzma)"},
-            {"id": "hi-IN-MadhurNeural", "name": "Hindi - Male (Madhur)"},
             {"id": "offline", "name": "Offline Voice (Windows, no internet)"},
             {"id": "silent", "name": "No Voice (Silent Video)"},
         ]
@@ -582,7 +575,7 @@ def generate_video():
     scenes = data.get("scenes") or None
     audio = data.get("audio") or None
     duration = float(data.get("duration", 60))
-    voice = data.get("voice", "en-GB-RyanNeural")
+    voice = data.get("voice", "silent")
     theme = data.get("theme", "auto")
     size = tuple(data.get("size", [720, 1280]))
     fps = int(data.get("fps", 30))

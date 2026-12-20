@@ -642,9 +642,9 @@ ST.audio = function audio(root) {
     return;
   }
   const r = renderSettings();
-  const edgeVoices = S.voices.map((v) => [v.id, v.name]);
-  if (S.cfg && S.cfg.has_eleven_api_key) edgeVoices.push(['eleven:auto', 'ElevenLabs automatic (premade)']);
-  const voice = select(edgeVoices, r.voice);
+  const baseVoices = S.voices.map((v) => [v.id, v.name]);
+  if (S.cfg && S.cfg.has_eleven_api_key) baseVoices.push(['eleven:auto', 'ElevenLabs automatic (premade)']);
+  const voice = select(baseVoices, r.voice);
   const elevenNote = h('p', { class: 'hint' }, '');
   voice.onchange = () => { saveRenderSettings({ voice: voice.value, voice_manual: true }); renderRail(); };
   if (S.cfg && S.cfg.has_eleven_api_key) {
@@ -763,7 +763,7 @@ ST.audio = function audio(root) {
   }).catch((e) => { characterPanel.append(h('p', { class: 'error-text small' }, e.message)); });
   root.append(h('div', { class: 'page narrow' },
     pageHead('Audio', 'The voice, background music and captions for the final video.', h('button', { class: 'btn primary', type: 'button', onclick: () => go('preview') }, 'Continue to preview')),
-    field('Voice', voice, { hint: 'With an ElevenLabs key, Auto uses a premade ElevenLabs voice by default. Choose an Edge voice here to use it instead.' }), elevenNote,
+    field('Voice', voice, { hint: 'With an ElevenLabs key, Auto uses ElevenLabs voices by default. Choose Offline or Silent to avoid using credits.' }), elevenNote,
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Background music'), h('div', { class: 'row gap center' }, pickMusic, musicName, clearBtn),
       h('div', { class: 'row gap center' }, h('span', { class: 'muted small' }, 'Volume'), vol, volOut)),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Sound effects'),
@@ -773,7 +773,7 @@ ST.audio = function audio(root) {
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Captions'),
       h('div', { class: 'row gap center' }, h('label', { class: 'check' }, caps, 'Show captions'), field('Size', capSize))),
     h('section', { class: 'cast-voices' }, h('h2', {}, 'Character voices'),
-      h('p', { class: 'muted small' }, 'Assign ElevenLabs voices by speaker. Choosing a voice saves it automatically; Auto mode uses those assignments instead of Edge-TTS. Auditions use cached 30-50 character clips.'),
+      h('p', { class: 'muted small' }, 'Assign ElevenLabs voices by speaker. Choosing a voice saves it automatically; Auto mode uses those assignments. Auditions use cached 30-50 character clips.'),
       h('div', { class: 'row gap center' }, autoBtn), characterPanel, estimate)));
 };
 

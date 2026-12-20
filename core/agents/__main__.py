@@ -30,7 +30,7 @@ def main(argv=None):
     p.add_argument("--force", action="store_true", help="re-run even if nothing changed")
     p.add_argument("--offline", action="store_true", help="never call an AI")
     p.add_argument("--render", metavar="OUT.mp4", help="after the steps, render the video through the engine")
-    p.add_argument("--voice", default="silent", help="silent | offline | an Edge voice id | eleven:<voice_id>")
+    p.add_argument("--voice", default="silent", help="silent | offline | eleven:<voice_id>")
     p.add_argument("--duration", type=float, default=0, help="video seconds (default: from the word count)")
     p.add_argument("--size", default="720x1280")
     p.add_argument("--fps", type=int, default=30)

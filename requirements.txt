@@ -2,6 +2,5 @@ flask
 numpy
 pillow
 imageio-ffmpeg
-edge-tts
 pyttsx3
 faster-whisper

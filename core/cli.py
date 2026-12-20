@@ -38,7 +38,7 @@ def main():
     ap.add_argument("--style-prompt", default="Storytelling", help="AI style (Storytelling, Funny, etc.)")
     ap.add_argument("--lang", default="English (UK)", help="AI language")
     ap.add_argument("--duration", type=float, default=60, help="Target duration in seconds (for TTS/AI/silent)")
-    ap.add_argument("--voice", default="en-GB-RyanNeural", help="TTS voice ID, 'offline', 'silent', or 'eleven:<voice_id>' (needs eleven_api_key in the config)")
+    ap.add_argument("--voice", default="silent", help="Voice: 'silent', 'offline', or 'eleven:<voice_id>' (needs eleven_api_key in config)")
     ap.add_argument("--theme", default="auto", choices=["auto", "rain", "day", "night"])
     ap.add_argument("--size", default="1080x1920", help="WxH, e.g. 1080x1920 or 1920x1080")
     ap.add_argument("--fps", type=int, default=30)

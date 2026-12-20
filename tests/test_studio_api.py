@@ -270,11 +270,11 @@ class StudioApi(unittest.TestCase):
             self.wait(r.get_json()["job_id"])
         return render.call_args.kwargs
 
-    def test_a_chosen_edge_voice_is_never_switched_to_elevenlabs(self):
-        """Saved character voices must not silently spend ElevenLabs credits when the person chose another voice."""
-        kwargs = self._render_kwargs({"voice": "ur-PK-AsadNeural", "speaker_voices": {
+    def test_a_chosen_offline_voice_is_never_switched_to_elevenlabs(self):
+        """Saved character voices must not silently spend ElevenLabs credits when the person chose offline or silent."""
+        kwargs = self._render_kwargs({"voice": "offline", "speaker_voices": {
             "chacha": {"voice_id": "VoiceA12345", "model": "eleven_v3"}}})
-        self.assertEqual(kwargs["voice"], "ur-PK-AsadNeural")
+        self.assertEqual(kwargs["voice"], "offline")
         self.assertNotIn("tts_cfg", kwargs)
 
     def test_elevenlabs_voice_uses_each_characters_own_voice(self):

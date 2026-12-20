@@ -1136,7 +1136,7 @@ def render(pid):
               cap_scale=min(2.0, max(.5, float(data.get("cap_scale", 1.0)))), force=bool(data.get("force")))
     if data.get("duration"):
         kw["duration"] = float(data["duration"])
-    # A voice the person chose is respected: silent / offline / Edge stay as they are and never spend ElevenLabs
+    # A voice the person chose is respected: silent / offline stay as they are and never spend ElevenLabs
     # credits. Only an ElevenLabs voice ("eleven:<id>", or "eleven:auto" = cast every character by itself) does.
     if voice.startswith("eleven:"):
         kw["voice"], kw["tts_cfg"] = _voice_setup(d, data, voice, natural=not data.get("duration"))   # the video follows the audio unless a length was asked for

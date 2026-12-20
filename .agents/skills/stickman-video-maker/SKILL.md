@@ -19,7 +19,7 @@ Goal: turn a user's audio file, script, or topic into one finished MP4 using thi
    ```bash
    ffprobe -v error -show_entries format=duration -of csv=p=0 "INPUT_AUDIO"
    ```
-   Ensure Python dependencies from `requirements.txt` are installed (`numpy`, `pillow`, `imageio-ffmpeg`, `edge-tts`, `pyttsx3`, `faster-whisper`).
+   Ensure Python dependencies from `requirements.txt` are installed (`numpy`, `pillow`, `imageio-ffmpeg`, `pyttsx3`, `faster-whisper`).
 
 2. **Generate video from Audio (Whisper + Stickman Engine):**
    ```bash
@@ -30,12 +30,12 @@ Goal: turn a user's audio file, script, or topic into one finished MP4 using thi
    - To customize character look or music:
      `--color "#1a237e" --hat cap --glasses --music "bgm.mp3" --music-vol 0.15`
 
-3. **Generate video from Topic (AI Director + Edge TTS):**
+3. **Generate video from Topic (AI Director + ElevenLabs / Offline / Silent):**
    ```bash
-   python -m core.cli --topic "Your video topic" --duration 60 --voice en-GB-RyanNeural --out "output.mp4"
-   (Voice can also be `eleven:<voice_id>` when an ElevenLabs key is saved in the config. It costs credits; every sentence
-   is cached, so a repeat render is free. Free ElevenLabs plans only allow premade voices. Urdu needs a model that lists Urdu.)
+   python -m core.cli --topic "Your video topic" --duration 60 --voice eleven:auto --out "output.mp4"
    ```
+   - `--voice eleven:<voice_id>` or `eleven:auto` uses your ElevenLabs key from config (every sentence is cached, so a repeat render is free; free ElevenLabs plans allow premade voices; Urdu needs a model listing Urdu such as Eleven v3).
+   - Use `--voice offline` for local Windows speech, or `--voice silent` for silent video.
 
 4. **Check Output Quality:**
    - Verify both video and audio streams exist:
