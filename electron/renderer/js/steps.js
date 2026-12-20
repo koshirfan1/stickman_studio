@@ -64,12 +64,13 @@ ST.brief = function brief(root) {
   const style = select(S.opts.styles.map((x) => [x, x]), comedyOn ? 'Storytelling' : b.style, { disabled: comedyOn });   // switching Comedy off goes back to a normal style
   const comedy = h('input', { type: 'checkbox', id: 'brief-comedy', checked: comedyOn });
   comedy.onchange = () => { style.disabled = comedy.checked; };
+  const faces = h('input', { type: 'checkbox', id: 'brief-faces', checked: b.faces === 'expressive' });
   const mins = h('input', { class: 'input', type: 'number', min: 0.5, max: 30, step: 0.5, value: b.minutes });
   const notes = h('textarea', { class: 'textarea', rows: 2, dir: 'auto', value: b.notes || '', placeholder: 'For example: keep it funny, end with a question.' });
   const save = h('button', { class: 'btn primary', type: 'button' }, 'Save brief');
   save.onclick = () => busy(save, 'Saving...', async () => {
     const was = stepState('script');
-    const p = await call(`/v2/projects/${S.pid}/brief`, 'PUT', { topic: topic.value, script: own.value, language: lang.value, style: comedy.checked ? 'comedy' : style.value, minutes: Number(mins.value), notes: notes.value });
+    const p = await call(`/v2/projects/${S.pid}/brief`, 'PUT', { topic: topic.value, script: own.value, language: lang.value, style: comedy.checked ? 'comedy' : style.value, minutes: Number(mins.value), notes: notes.value, faces: faces.checked ? 'expressive' : 'natural' });
     setProject(p);
     toast(p.steps.script.status === 'stale' && was !== 'stale' ? 'Brief saved. The script no longer matches it.' : 'Brief saved.');
   });
@@ -81,6 +82,8 @@ ST.brief = function brief(root) {
     h('div', { class: 'row gap' }, field('Language', lang), field('Style', style), field('Length, minutes', mins)),
     h('div', { class: 'field' }, h('label', { class: 'check', for: 'brief-comedy' }, comedy, ' Comedy mode'),
       h('span', { class: 'hint' }, 'The script is written as a short comedy (a hook, jokes that build, an end on the last punchline) and the director may add sound effects, zooms, shakes, pop-up words and signs. Your own script is never changed.')),
+    h('div', { class: 'field' }, h('label', { class: 'check', for: 'brief-faces' }, faces, ' Expressive faces'),
+      h('span', { class: 'hint' }, 'The mood of each shot shows on the face of Chacha, Gulu and Khala (eyes, brows and mouth), and the director may change a face or the hands on a beat, add a close-up and use light such as a TV glow. The other characters are still pictures: they keep their face.')),
     field('Extra instructions', notes)));
 };
 
@@ -419,6 +422,88 @@ ST.scenes = function scenes(root) {
         h('span', { class: 'hint' }, 'The sign is a prop: move or remove it in the list above.')));
   };
 
+  /* ---- Look: face changes, hand poses and light. The planner may fill these; a person can add and remove them. */
+  const lookBox = (sh) => {
+    const lv = S.vocab.look;
+    if (!lv) return null;
+    const win = (S.p.windows || {})[sh.id];
+    const t0 = win ? Math.round((win[0] + 0.3) * 10) / 10 : 1;
+    const outside = (t) => win && (t < win[0] - 0.05 || t > win[1] + 0.05);
+    S.lookDraft = S.lookDraft || {};
+    const draft = (S.lookDraft[sh.id] = S.lookDraft[sh.id] || {});
+    const keep = (key, el, fallback) => {
+      if (draft[key] != null) el.value = draft[key];
+      else if (fallback != null) el.value = fallback;
+      el.addEventListener('input', () => { draft[key] = el.value; });
+      el.addEventListener('change', () => { draft[key] = el.value; });
+      return el;
+    };
+    const readNum = (inp, lo, hi, what) => {
+      const v = Number(inp.value);
+      if (inp.value === '' || !(v >= lo && v <= hi)) { toast(`${what} must be a number from ${lo} to ${hi}.`, 'error'); return null; }
+      return Math.round(v * 100) / 100;
+    };
+    const readTime = (inp) => {
+      const v = readNum(inp, 0, 3600, 'The time in seconds');
+      if (v === null) return null;
+      if (outside(v)) { toast(`That time is outside this shot (${secs(win[0])} to ${secs(win[1])}); the video would leave it out.`, 'error'); return null; }
+      return v;
+    };
+    const nice = (id) => titleCase(String(id).replace(/_/g, ' '));
+    const chip = (text, remove) => h('button', { type: 'button', class: 'chip cue', title: 'Click to remove', 'aria-label': `Remove ${text}`, onclick: remove }, text, h('span', { 'aria-hidden': 'true' }, ' \u00d7'));
+    const beats = (key, field_, list, pickOptions, noun) => {
+      const cur_ = sh[key] || [];
+      const chips = h('div', { class: 'chips' }, cur_.map((b, i) => chip(`${nice(b[field_])} at ${secs(b.at)}`, () => { edit({ [key]: cur_.filter((_, k) => k !== i) }); paintEditor(); })));
+      const pick = keep(`${key}Pick`, select(pickOptions, draft[`${key}Pick`] || pickOptions[0][0], { id: `${key}-pick-${sh.id}` }));
+      const at = keep(`${key}At`, h('input', { class: 'input num', id: `${key}-at-${sh.id}`, type: 'number', min: 0, step: 0.1 }), t0);
+      const add = h('button', { class: 'btn quiet', type: 'button' }, `Add ${noun}`);
+      add.onclick = () => {
+        if (cur_.length >= lv.beats_max) { toast(`A shot can have up to ${lv.beats_max} of these.`); return; }
+        const t = readTime(at); if (t === null) return;
+        edit({ [key]: [...cur_, { at: t, [field_]: pick.value }].sort((a, b) => a.at - b.at) }); delete draft[`${key}At`]; paintEditor();
+      };
+      return [chips, h('div', { class: 'row gap end' }, field(nice(noun), pick), h('div', { class: 'field small-field' }, h('label', { class: 'field-label', for: `${key}-at-${sh.id}` }, 'At (seconds)'), at), add)];
+    };
+    const L = sh.light || {}, srcs = L.sources || [];
+    const setLight = (next) => { const has = (next.sources && next.sources.length) || next.dark != null; edit({ light: has ? next : null }); paintEditor(); };
+    const srcChips = h('div', { class: 'chips' }, srcs.map((s, i) => chip(`${nice(s.kind)} at ${s.x}, ${s.y}`, () => setLight({ ...L, sources: srcs.filter((_, k) => k !== i) }))));
+    const dark = keep('dark', h('input', { class: 'input num', id: `light-dark-${sh.id}`, type: 'number', min: 0, max: lv.dark_max, step: 0.05, placeholder: `${lv.dark_default}` }), L.dark != null ? L.dark : null);
+    const darkSet = h('button', { class: 'btn quiet', type: 'button' }, 'Set darkness');
+    darkSet.onclick = () => {
+      if (dark.value === '') { const { dark: _d, ...rest } = L; setLight(rest); return; }
+      const v = readNum(dark, 0, lv.dark_max, 'Darkness'); if (v === null) return;
+      setLight({ ...L, dark: v });
+    };
+    const kind = keep('lightKind', select(lv.light_kinds.map((x) => [x.id, x.label]), draft.lightKind || lv.light_kinds[0].id, { id: `light-kind-${sh.id}` }));
+    const lx = keep('lightX', h('input', { class: 'input num', id: `light-x-${sh.id}`, type: 'number', min: 0, max: 1, step: 0.05 }), 0.5);
+    const ly = keep('lightY', h('input', { class: 'input num', id: `light-y-${sh.id}`, type: 'number', min: 0, max: 1, step: 0.05 }), 0.4);
+    const lr = keep('lightR', h('input', { class: 'input num', id: `light-r-${sh.id}`, type: 'number', min: lv.radius[0], max: lv.radius[1], step: 0.05, placeholder: `${lv.radius_default}` }));
+    const srcAdd = h('button', { class: 'btn quiet', type: 'button' }, 'Add light');
+    srcAdd.onclick = () => {
+      if (srcs.length >= lv.light_max) { toast(`A shot can have up to ${lv.light_max} lights.`); return; }
+      const x = readNum(lx, 0, 1, 'Across'); if (x === null) return;
+      const y = readNum(ly, 0, 1, 'Down'); if (y === null) return;
+      const one = { kind: kind.value, x, y };
+      if (lr.value !== '') { const r = readNum(lr, lv.radius[0], lv.radius[1], 'Size'); if (r === null) return; one.radius = r; }
+      setLight({ ...L, sources: [...srcs, one] }); delete draft.lightR;
+    };
+    const small = (label, inp, id) => h('div', { class: 'field small-field' }, h('label', { class: 'field-label', for: id }, label), inp);
+    const faceOpts = lv.faces.map((x) => [x.id, x.label]), poseOpts = lv.poses.map((x) => [x.id, x.label]);
+    const speakerStatic = (S.vocab.cast.find((c) => c.id === sh.speaker) || {}).expressive === false;
+    const used = (sh.expression || []).length || (sh.gesture || []).length || srcs.length || L.dark != null;
+    return h('details', { class: 'comedy-box look-box', open: !!used },
+      h('summary', {}, 'Look: faces, hands and light'),
+      h('p', { class: 'hint' }, win ? `This shot is on screen from ${secs(win[0])} to ${secs(win[1])}. Times count from the start of the video. These appear in the rendered video, not in the picture on the right.`
+        : 'Times count from the start of the video. Make the voices first to see when this shot is on screen.'),
+      speakerStatic ? h('p', { class: 'hint warn-note', role: 'note' }, `${castName(sh.speaker)} is a still picture: its face and hands cannot change, so face and hand changes will not show.`) : null,
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Face changes (the speaker)'), ...beats('expression', 'face', sh.expression, faceOpts, 'face')),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Hands (the speaker)'), ...beats('gesture', 'pose', sh.gesture, poseOpts, 'pose')),
+      h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Light'), srcChips,
+        h('div', { class: 'row gap end' }, small('Darkness', dark, `light-dark-${sh.id}`), darkSet),
+        h('div', { class: 'row gap end' }, field('Source', kind), small('Across (0 to 1)', lx, `light-x-${sh.id}`), small('Down (0 to 1)', ly, `light-y-${sh.id}`), small('Size (optional)', lr, `light-r-${sh.id}`), srcAdd),
+        h('span', { class: 'hint' }, 'A TV or a window also throws a beam on the floor. Leave Darkness empty for the usual amount when there is a light.')));
+  };
+
   /* ---- editor for the selected shot */
   const editor = h('div', { class: 'editor' });
   const paintEditor = () => {
@@ -456,11 +541,12 @@ ST.scenes = function scenes(root) {
       }, { multi: true }), { group: true, planned: true }),
       placedList(sh),
       comedyBox(sh),
+      lookBox(sh),
       h('div', { class: 'row gap' },
         h('label', { class: 'check', for: 'shot-talk' }, talk, ' Mouths move with the voice'),
         field('How the characters stand', pose, { hint: 'Automatic follows the mood.' })),
       h('div', { class: 'row gap' }, field('Camera', camShot), field('Camera move', camMove)),
-      field('Transition into this shot', trans, { planned: true, hint: first ? 'The first shot has nothing before it.' : 'Between two different places, the video fades automatically.' }));
+      field('Transition into this shot', trans, { hint: first ? 'The first shot has nothing before it.' : 'Fade and Slide only show between two different places; otherwise the video simply cuts.' }));
     paintStageNote();
   };
 

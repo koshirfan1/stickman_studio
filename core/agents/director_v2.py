@@ -10,7 +10,7 @@ from the start of the video, the same clock as timing.json.
 """
 import re
 
-from core import comedy, props_plan, voice_timing
+from core import comedy, direction, props_plan, voice_timing
 from core.agents import asset_builder, llm, schemas, vocab
 from core.agents.schemas import SchemaError
 from core.assets import figures, prop_art
@@ -84,10 +84,12 @@ def voices_summary(voices):
                      for v in voices or [])
 
 
-def build_prompt(script, timing, voices=None, drawn=None, style=None):
+def build_prompt(script, timing, voices=None, drawn=None, style=None, expressive=False):
     parts = [RULES, "Library:\n" + library_summary(drawn)]
     if comedy.is_comedy(style):
         parts.insert(1, comedy.director_guide())
+    if direction.enabled(style, expressive):
+        parts.insert(1, direction.director_guide())
     if voices:
         parts.append("Voices (who speaks each role):\n" + voices_summary(voices))
     parts.append("Lines (id, speaker, text, start and end in seconds):\n" + llm.dumps(voice_timing.line_times(script, timing)))
@@ -224,7 +226,7 @@ def clamp(shots, timing):
 
 
 # ---------------------------------------------------------------- the plan
-def plan(cfg, script, timing, voices=None, ask_fn=None, builder=None, style=None):
+def plan(cfg, script, timing, voices=None, ask_fn=None, builder=None, style=None, expressive=False):
     """-> {"analysis", "shots", "repairs", "assets": [log...]} (validated). `builder` (asset_builder.Builder) finds or draws what
     the plan names that the library lacks. Network, key and rate-limit errors propagate: the caller falls back to the simple
     planner. A plan with errors is sent back ONCE with the exact errors; if it is still wrong the times and positions are
@@ -233,7 +235,7 @@ def plan(cfg, script, timing, voices=None, ask_fn=None, builder=None, style=None
         raise RuntimeError("The line times do not match this script: make the voices (or the estimate) again.")
     from core.assets.registry import LIBRARY_ROOT
     builder = builder or asset_builder.Builder(LIBRARY_ROOT, ask_fn=None)      # nothing can be drawn without an AI: only reuse
-    prompt = build_prompt(script, timing, voices, style=style)
+    prompt = build_prompt(script, timing, voices, style=style, expressive=expressive)
     repairs, state = [], {"asks": 0}
 
     def counted(cfg_, system, user, max_tokens):
@@ -252,6 +254,8 @@ def plan(cfg, script, timing, voices=None, ask_fn=None, builder=None, style=None
         out = schemas.normalize_shots(apply_mapping(data, mapping), script, repairs)
         if not comedy.is_comedy(style):                  # comedy effects belong to the comedy style only
             comedy.strip(out["shots"]["shots"], repairs)
+        if not direction.enabled(style, expressive):     # face, hand and light directions need comedy or expressive faces
+            direction.strip(out["shots"]["shots"], repairs)
         errors = validate(out["shots"]["shots"], timing)
         if errors and state["asks"] < 2:
             raise SchemaError("; ".join(errors[:6]))

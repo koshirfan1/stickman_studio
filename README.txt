@@ -376,3 +376,16 @@ THE PLACES AND THE TV ROOM (core/locations.py)
   "night" the room is dark and the screen lights it (a blue glow and a spill on the floor); the shot field "light" (core/light.py)
   adds a flickering beam on top. Pick it with location "tv_room" and time "night" for a dark TV room.
   The two library counts in tests/test_assets.py (13 -> 14 locations) were the only existing test lines changed.
+
+DIRECTOR, REVIEWER AND SCREENS FOR CAMERA, FACES, HANDS AND LIGHT (core/direction.py)
+-------------------------------------------------------------------------------------
+  Brief switch "Expressive faces" (brief.json "faces": "natural" | "expressive"). With it on, or with the style comedy, the Director is
+  given "Picture rules" built from the code (camera, expression, gesture, light: the real ids and limits) and may use the fields; with
+  neither, expression / gesture / light are taken out of its answer with a repair note, and the offline planner never writes them.
+  The camera needs no switch (close-ups and moves work for every project). The shots step re-runs when the switch changes.
+  Reviewer (warnings, never errors): a close-up with nobody listed in the shot (code close_without_speaker), a face or hand beat
+  outside its shot (beat_outside_shot), more than 6 face or hand beats in one shot (too_many_beats), and a still-picture speaker given a
+  face or hand beat (static_character_beat: it cannot show it). The Director's own check still sends a beat outside its shot back once.
+  Screens: the Brief has the switch; a shot card has a "Look: faces, hands and light" box (add / remove face changes, hand poses and
+  lights, set the darkness; times are checked against the shot's window, a still-picture speaker is told it cannot change). The Transition
+  field no longer says "planned": slide and fade are drawn. Tests: tests/test_direction.py and 5 new jsdom checks in tests/ui/run.js.

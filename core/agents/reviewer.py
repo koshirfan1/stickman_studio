@@ -6,7 +6,7 @@ hospital will look like the bazaar, or that a prop has no drawing yet. Given the
 other or outside the picture, a prop hidden behind the cast. Every issue carries a `code` (stable, for the UI
 and for other agents) and, where there is an obvious way out, a `fix` that is only ever offered, never applied.
 """
-from core import comedy, props_plan, voice_timing
+from core import comedy, direction, props_plan, voice_timing
 from core.agents import vocab
 from core.assets.manifest import EMOTIONS, TIMES, WEATHERS
 from core.assets.registry import default_registry
@@ -158,6 +158,7 @@ def _motion_issues(add, shots, windows):
 
 
 MAX_EFFECTS_PER_SHOT = 4
+MAX_BEATS_PER_SHOT = direction.MAX_BEATS_PER_SHOT
 LONG_SHOT_SECONDS = 8
 
 
@@ -186,6 +187,28 @@ def _comedy_issues(add, shots, windows, style):
                 "Add a few on the punchlines (they are optional).", "comedy_no_gags")
         elif all(has) and len(shots) >= 4:
             add("warn", "shots", "Every shot has an effect, so none stands out. Keep them for the peak and the last punchline.", "comedy_effects_everywhere")
+
+
+def _look_issues(add, shots, windows, drawn):
+    """Camera, face, hand and light directions: the speaker must be there for a close-up, a beat must lie inside its shot, a shot should not
+    be crowded with beats, and a still-picture character cannot change its face or hands."""
+    static = set(vocab.CAST) - set(drawn["expressive"]) if drawn and drawn.get("expressive") is not None else set()
+    for sh in shots:
+        w = windows.get(sh["id"])
+        cam = sh.get("camera") or {}
+        if cam.get("shot") == "close" and not sh["cast_present"]:
+            add("warn", sh["id"], "A close-up needs the speaker in the shot; nobody is listed, so it will aim at the middle of the picture.", "close_without_speaker")
+        for key, label, what in (("expression", "face", "face"), ("gesture", "pose", "gesture")):
+            beats = sh.get(key) or []
+            for b in beats:
+                if w and not w[0] - 0.05 <= b["at"] <= w[1] + 0.05:
+                    add("warn", sh["id"], f"The {what} '{b[label]}' is at {b['at']:g} s but the shot is on screen from {w[0]:g} to {w[1]:g} s: "
+                        "it will not be shown.", "beat_outside_shot")
+            if len(beats) > MAX_BEATS_PER_SHOT:
+                add("warn", sh["id"], f"{len(beats)} {what} changes in one shot is a lot; keep the best {MAX_BEATS_PER_SHOT} or fewer.", "too_many_beats")
+            if beats and sh["speaker"] in static:
+                add("warn", sh["id"], f"{sh['speaker']} is a still picture: its {what} cannot change, so this will not be shown. "
+                    "Give the lines to a character drawn by code or remove it.", "static_character_beat")
 
 
 def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0, timing=None, style=None):
@@ -272,6 +295,7 @@ def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0, timing=None,
     windows = voice_timing.shot_windows(shots, timing) if timing else {}
     _motion_issues(add, shots, windows)
     _comedy_issues(add, shots, windows, style)
+    _look_issues(add, shots, windows, drawn)
     if size:
         try:
             _layout_issues(add, lines, shots, tuple(int(v) for v in size), cap_scale)

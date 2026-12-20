@@ -51,7 +51,8 @@ def _inputs(project_dir, step):
     timing = timing_for(project_dir, script)          # exact line times, when they were made for THIS script
     when = [timing["inputs"]] if timing else []
     if step == "shots":
-        return brief, _hash(script["lines"], brief.get("use_ai", True), *when, *(["comedy"] if comedy.is_comedy(brief.get("style")) else []))
+        return brief, _hash(script["lines"], brief.get("use_ai", True), *when, *(["comedy"] if comedy.is_comedy(brief.get("style")) else []),
+                            *(["expressive"] if brief.get("faces") == "expressive" else []))
     shots = read(project_dir, "shots.json")
     if shots is None:
         raise RuntimeError("No shots.json yet: run the 'shots' step first.")
@@ -158,7 +159,7 @@ def _plan_v2(cfg, script, timing, ask_fn, project_dir, opts, brief_style=None):
     draw = opts.get("draw_ask") or (ai_props.props_ask_fn(cfg, 3000) if llm.ai_available(cfg) else None)
     builder = asset_builder.Builder(opts.get("library_root") or LIBRARY_ROOT, ask_fn=draw)
     voices = voice_library.role_voice_summary(read(project_dir, "voices.json"), voice_library.load()) if project_dir else []
-    return director_v2.plan(cfg, script, timing, voices, ask_fn=ask_fn, builder=builder, style=brief_style)
+    return director_v2.plan(cfg, script, timing, voices, ask_fn=ask_fn, builder=builder, style=brief_style, expressive=project_faces(project_dir))
 
 
 def _do_shots(brief, script, cfg, ask_fn, timing=None, project_dir=None, opts=None):

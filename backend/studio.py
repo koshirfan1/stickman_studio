@@ -18,7 +18,7 @@ from core.agents.schemas import SchemaError
 from core.assets import prop_art
 from core.assets.registry import LIBRARY_ROOT, AssetRegistry
 from core.project import format as pfmt
-from core import comedy, fx, props_plan, sfx, sign_art, tts_eleven, voice_casting, voice_library, voice_lines, voice_timing
+from core import comedy, direction, face, fx, gesture, light, props_plan, sfx, sign_art, tts_eleven, voice_casting, voice_library, voice_lines, voice_timing
 from core.agents import voice_caster
 from core.character_profiles import load_profiles, voice_route
 
@@ -180,6 +180,10 @@ def get_vocab():
                    "fx_max": fx.MAX_PER_SHOT, "sfx_default_volume": sfx.DEFAULT_MIX,
                    "sfx": [{"id": i, "label": _label(i)} for i in sfx.IDS],
                    "fx": [{"id": "punch", "label": "Punch in"}, {"id": "shake", "label": "Shake"}, {"id": "label", "label": "Pop-up words"}]},
+        "look": {"faces": [{"id": i, "label": _label(i)} for i in face.IDS], "poses": [{"id": i, "label": _label(i)} for i in gesture.POSES],
+                 "light_kinds": [{"id": i, "label": _label(i)} for i in light.KINDS], "beats_max": direction.MAX_BEATS_PER_SHOT,
+                 "dark_max": light.DARK_MAX, "dark_default": light.DARK_DEFAULT, "light_max": light.MAX_SOURCES,
+                 "radius": list(light.RADIUS), "radius_default": light.RADIUS_DEFAULT},
     })
 
 

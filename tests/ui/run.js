@@ -314,6 +314,70 @@ function pythonRequest(port) {
       assert.deepStrictEqual(bad.map((e) => e.id), []);
       assert.deepStrictEqual($$('.comedy-box button.chip').filter((b) => !b.getAttribute('aria-label')).length, 0);
     });
+    /* ---------------------------------------------------------------- Look: faces, hands and light */
+    await check('a shot card can add and remove a face change; a time outside the shot is refused', async () => {
+      await waitFor(() => $('.look-box'), 'the look box');
+      const win = S().p.windows['s02'];
+      type($('#expression-pick-s02'), 'angry');
+      type($('#expression-at-s02'), String(win[1] + 5));
+      click(byText('button', 'Add face', $('.look-box')));
+      await waitFor(() => /outside this shot/.test(txt($('.toast'))), 'the refusal');
+      assert(!(await project()).shots.shots[1].expression, 'nothing was saved');
+      const at = Math.round((win[0] + 0.3) * 100) / 100;
+      type($('#expression-at-s02'), String(at));
+      click(byText('button', 'Add face', $('.look-box')));
+      await waitFor(async () => { const e = (await project()).shots.shots[1].expression; return e && e.length === 1 && e[0].face === 'angry' && e[0].at === at; }, 'the face to be saved');
+      assert($$('.look-box .chip.cue').some((c) => /Angry at/.test(c.textContent)));
+      click($$('.look-box .chip.cue').find((c) => /Angry/.test(c.textContent)));
+      await waitFor(async () => !(await project()).shots.shots[1].expression, 'the face to be removed');
+    });
+    await check('hand poses are added and saved', async () => {
+      const win = S().p.windows['s02'];
+      const at = Math.round((win[0] + 0.4) * 100) / 100;
+      type($('#gesture-pick-s02'), 'point');
+      type($('#gesture-at-s02'), String(at));
+      click(byText('button', 'Add pose', $('.look-box')));
+      await waitFor(async () => { const g = (await project()).shots.shots[1].gesture; return g && g[0].pose === 'point' && g[0].at === at; }, 'the pose to be saved');
+      click($$('.look-box .chip.cue').find((c) => /Point/.test(c.textContent)));
+      await waitFor(async () => !(await project()).shots.shots[1].gesture, 'the pose to be removed');
+    });
+    await check('light: a TV source and the darkness are validated and saved, and light can be removed again', async () => {
+      type($('#light-kind-s02'), 'tv');
+      type($('#light-x-s02'), '3');
+      click(byText('button', 'Add light', $('.look-box')));
+      await waitFor(() => /Across must be a number from 0 to 1/.test(txt($('.toast'))), 'the bad number to be refused');
+      assert(!(await project()).shots.shots[1].light, 'nothing was saved');
+      type($('#light-x-s02'), '0.7'); type($('#light-y-s02'), '0.4');
+      click(byText('button', 'Add light', $('.look-box')));
+      await waitFor(async () => { const l = (await project()).shots.shots[1].light; return l && l.sources && l.sources[0].kind === 'tv' && l.sources[0].x === 0.7; }, 'the light to be saved');
+      type($('#light-dark-s02'), '0.5');
+      click(byText('button', 'Set darkness', $('.look-box')));
+      await waitFor(async () => (await project()).shots.shots[1].light.dark === 0.5, 'the darkness to be saved');
+      click($$('.look-box .chip.cue').find((c) => /Tv at/.test(c.textContent)));
+      await waitFor(async () => { const l = (await project()).shots.shots[1].light; return l && !l.sources && l.dark === 0.5; }, 'the source to be removed');
+      type($('#light-dark-s02'), '');
+      click(byText('button', 'Set darkness', $('.look-box')));
+      await waitFor(async () => !(await project()).shots.shots[1].light, 'all light to be removed');
+    });
+    await check('the controls of the look box have labels and its chips say what they remove', async () => {
+      const bad = $$('.look-box input, .look-box select').filter((e) => !(e.labels && e.labels.length) && !e.getAttribute('aria-label'));
+      assert.deepStrictEqual(bad.map((e) => e.id), []);
+      assert.deepStrictEqual($$('.look-box button.chip').filter((b) => !b.getAttribute('aria-label')).length, 0);
+    });
+    await check('the Brief has an Expressive faces switch that is saved and shown again', async () => {
+      window.eval("go('brief')");
+      await waitFor(() => $('#brief-faces'), 'the brief');
+      assert.strictEqual($('#brief-faces').checked, false);
+      $('#brief-faces').checked = true; fire($('#brief-faces'), 'change');
+      click(byText('button', 'Save brief'));
+      await waitFor(async () => (await project()).brief.faces === 'expressive' && S().p.brief.faces === 'expressive', 'the faces switch to be saved');
+      window.eval("go('brief')");
+      await waitFor(() => $('#brief-faces') && $('#brief-faces').checked, 'the switch to show on');
+      assert(($('#brief-faces').labels || []).length > 0, 'it has a label');
+      $('#brief-faces').checked = false; fire($('#brief-faces'), 'change');
+      click(byText('button', 'Save brief'));
+      await waitFor(async () => (await project()).brief.faces === 'natural' && S().p.brief.faces === 'natural', 'the switch to go off');
+    });
     await check('the Brief has a Comedy switch that sets the style, and clearing it goes back to a normal style', async () => {
       window.eval("go('brief')");
       await waitFor(() => $('#brief-comedy'), 'the brief');
