@@ -389,3 +389,26 @@ DIRECTOR, REVIEWER AND SCREENS FOR CAMERA, FACES, HANDS AND LIGHT (core/directio
   Screens: the Brief has the switch; a shot card has a "Look: faces, hands and light" box (add / remove face changes, hand poses and
   lights, set the darkness; times are checked against the shot's window, a still-picture speaker is told it cannot change). The Transition
   field no longer says "planned": slide and fade are drawn. Tests: tests/test_direction.py and 5 new jsdom checks in tests/ui/run.js.
+
+EVEN LOUDNESS (optional, off by default)
+----------------------------------------
+  Brief field "loudness": true (Audio screen: "Even out the loudness") brings the finished sound (voice + music + sound effects) to
+  -16 LUFS with ffmpeg's loudnorm, two passes: the same mix is first measured, then a fixed gain is applied, so the result is exact and a
+  loud sound effect cannot fool it. True peak stays under -1.5 dB. Off (the default, and anything but true) adds nothing to the ffmpeg
+  command, so older videos are made exactly as before. Tests (tests/test_loudness.py) measure the output with ffmpeg's EBU R128 meter:
+  plain voice, a loud voice, with music, with sound effects, at -16 and -20, all within 1 LU, and the video keeps its length.
+  Not done: loudness for a video whose audio file is silent (nothing to measure, it stays silent).
+
+Speed (reference quality, step 10)
+----------------------------------
+Nothing in the picture changes; frames are byte-identical to before (tests/test_speed.py).
+- The long floor shadow of a character was blurred again on every frame. A character
+  standing still keeps the same picture, so the shadow is now made once and reused
+  (small cache, 12 entries, checked by identity, picture and settings).
+- Light (core/light.py) now works on 8-bit pictures with a lookup table for the
+  darkness and a cached glow per flicker level, instead of float arithmetic on every pixel.
+Measured on 2 CPUs, 3 scenes, silent voice:
+  720x1280   15 ms/frame (about 0.44x real time)
+  1080x1920  47 -> 35 ms/frame (1.37x -> 1.06x real time); light overhead 40 -> 14 ms
+What is left: the blur on the speaking character, resize, paste and the ffmpeg encode.
+Rendering on several cores or on a GPU is not done (open decision D3).

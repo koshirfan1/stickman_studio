@@ -406,6 +406,15 @@ function pythonRequest(port) {
       await waitFor(async () => (await project()).brief.sfx === true, 'the switch to come back on');
       assert(!$$('#sfx-on, #sfx-vol').some((e) => !(e.labels && e.labels.length)), 'both have labels');
     });
+    await check('the Audio screen has an even-loudness switch that is off by default and is saved', async () => {
+      await waitFor(() => $('#loud-on'), 'the loudness switch');
+      assert.strictEqual($('#loud-on').checked, false);
+      assert(($('#loud-on').labels || []).length > 0, 'it has a label');
+      $('#loud-on').checked = true; fire($('#loud-on'), 'change');
+      await waitFor(async () => (await project()).brief.loudness === true, 'the switch to be saved');
+      $('#loud-on').checked = false; fire($('#loud-on'), 'change');
+      await waitFor(async () => (await project()).brief.loudness === false, 'the switch to go off again');
+    });
 
     /* ---------------------------------------------------------------- a failure stays in the page */
     await check('a quota stop is explained in the page, and running again continues', async () => {

@@ -1,5 +1,5 @@
 """Stickman Studio engine: script (+ optional audio) -> finished stick figure video."""
-import math, os, random, re, shutil, subprocess, sys, tempfile, uuid, wave
+import json, math, os, random, re, shutil, subprocess, sys, tempfile, uuid, wave
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
@@ -472,6 +472,34 @@ def face_kw(m, now):
     return out
 
 
+LOUDNESS_DEFAULT = -16.0           # LUFS: a common level for online video (speech sounds neither faint nor shouted)
+
+
+def loud_filter(target, measured=None):
+    """ffmpeg's loudness normaliser to `target` LUFS (true peak at most -1.5 dB), then back to a normal sample rate (loudnorm works at 192 kHz).
+    With `measured` (the numbers of a first pass over the same sound) the gain is fixed (linear), which lands on the target exactly."""
+    f = f"loudnorm=I={float(target):.1f}:TP=-1.5:LRA=11"
+    if measured:
+        f += (f":measured_I={measured['input_i']}:measured_TP={measured['input_tp']}:measured_LRA={measured['input_lra']}"
+              f":measured_thresh={measured['input_thresh']}:offset={measured['target_offset']}:linear=true")
+    return f + ",aresample=48000"
+
+
+def measure_loudness(inputs, graph, target, total):
+    """First pass: run the finished audio (the same filter graph the video gets, minus the normaliser) through loudnorm and read what it
+    measured. `inputs` are the audio inputs after a dummy input 0 (the video's place); `graph` ends in [a] or is None for a plain [1:a].
+    -> the numbers, or None if ffmpeg could not measure (then the single-pass normaliser is used)."""
+    head = (graph[:-3] + "[pre];[pre]") if graph else "[1:a]"
+    cmd = [ffmpeg_exe(), "-hide_banner", "-nostats", "-f", "lavfi", "-t", f"{total:.3f}", "-i", "anullsrc=r=48000:cl=mono", *inputs,
+           "-filter_complex", f"{head}loudnorm=I={float(target):.1f}:TP=-1.5:LRA=11:print_format=json[o]", "-map", "[o]", "-f", "null", "-"]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, creationflags=NOWIN)
+        got = json.loads(r.stderr[r.stderr.rindex("{"):r.stderr.rindex("}") + 1])
+        return got if all(k in got for k in ("input_i", "input_tp", "input_lra", "input_thresh", "target_offset")) and float(got["input_i"]) > -70 else None
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError):
+        return None
+
+
 def sfx_filter(cues, first, base, mix):
     """ffmpeg filter graph: the voice (and music, built by `base`) plus every cue delayed to its second. Ends in [a].
     Each cue is padded with silence so all inputs stay active, which keeps amix's 1/N scaling constant; volume=N undoes it."""
@@ -489,7 +517,7 @@ def sfx_filter(cues, first, base, mix):
 def generate(script, out, duration=60, audio=None, voice="silent", theme="auto",
              size=(1080, 1920), fps=30, title="", sub="", captions=True, progress=None,
              scenes=None, style=None, music=None, music_vol=0.15, cap_scale=1.0,
-             use_whisper=False, whisper_model="small", whisper_lang=None, tts_cfg=None, sfx_vol=sfx_mod.DEFAULT_MIX):
+             use_whisper=False, whisper_model="small", whisper_lang=None, tts_cfg=None, sfx_vol=sfx_mod.DEFAULT_MIX, loudness=None):
     P = progress or (lambda f, m: None)
     W, H = (int(v) // 2 * 2 for v in size)  # libx264 needs even dimensions
     if not (64 <= W <= 4096 and 64 <= H <= 4096): raise RuntimeError("Video size must be between 64 and 4096 pixels.")
@@ -629,9 +657,20 @@ def generate(script, out, duration=60, audio=None, voice="silent", theme="auto",
         if has_music: cmd += ["-stream_loop", "-1", "-i", music]
         if sfx_cues:   # laid over the voice (and music): the voice keeps its level and the video keeps its length
             for c in sfx_cues: cmd += ["-i", sfx_mod.path_for(c["id"])]
-            cmd += ["-filter_complex", sfx_filter(sfx_cues, 3 if has_music else 2, mus, sfx_vol), "-map", "0:v", "-map", "[a]"]
+            graph = sfx_filter(sfx_cues, 3 if has_music else 2, mus, sfx_vol)
         elif has_music:
-            cmd += ["-filter_complex", mus + "[a]", "-map", "0:v", "-map", "[a]"]
+            graph = mus + "[a]"
+        else:
+            graph = None
+        if loudness is not None:        # two passes: measure the finished mix, then apply a fixed gain (exact, and a transient cannot fool it)
+            P(.04, "Measuring the loudness...")
+            ins = ["-i", audio_path] + (["-stream_loop", "-1", "-i", music] if has_music else []) + [a for c in sfx_cues for a in ("-i", sfx_mod.path_for(c["id"]))]
+            lf = loud_filter(loudness, measure_loudness(ins, graph, loudness, total))
+            if graph: graph = graph[:-3] + "[pre];[pre]" + lf + "[a]"
+        if graph:
+            cmd += ["-filter_complex", graph, "-map", "0:v", "-map", "[a]"]
+        elif loudness is not None:
+            cmd += ["-af", lf]
         cmd += ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", part]
         head_cache = {}
         errlog = open(os.path.join(tmp, "ffmpeg.log"), "w+b")

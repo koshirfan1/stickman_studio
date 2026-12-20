@@ -753,6 +753,8 @@ ST.audio = function audio(root) {
   }, 300);
   sfxOn.onchange = () => { sfxVol.disabled = !sfxOn.checked; saveSfx({ sfx: sfxOn.checked }); };
   sfxVol.oninput = () => { sfxVolOut.textContent = `${sfxVol.value}%`; saveSfx({ sfx_vol: sfxVol.value / 100 }); };
+  const loudOn = h('input', { type: 'checkbox', id: 'loud-on', checked: S.p.brief.loudness === true });
+  loudOn.onchange = () => saveSfx({ loudness: loudOn.checked });
   const pickMusic = h('button', { class: 'btn quiet', type: 'button' }, 'Choose music file');
   pickMusic.onclick = async () => {
     const f = await window.api.openFileDialog({ title: 'Select background music', filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'm4a', 'ogg', 'aac'] }] });
@@ -856,6 +858,9 @@ ST.audio = function audio(root) {
       h('div', { class: 'row gap center' }, h('label', { class: 'check', for: 'sfx-on' }, sfxOn, 'Play sound effects'),
         h('label', { class: 'muted small', for: 'sfx-vol' }, 'Volume'), sfxVol, sfxVolOut),
       h('span', { class: 'hint' }, 'Used by shots that have sound effects (Comedy mode). Switched off, the video is made as if they were not there.')),
+    h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Loudness'),
+      h('div', { class: 'row gap center' }, h('label', { class: 'check', for: 'loud-on' }, loudOn, 'Even out the loudness (about -16 LUFS)')),
+      h('span', { class: 'hint' }, 'The finished sound is brought to the usual level for online video, so a quiet voice is lifted and a loud one eased. Off by default: the mix is left exactly as it is.')),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Captions'),
       h('div', { class: 'row gap center' }, h('label', { class: 'check' }, caps, 'Show captions'), field('Size', capSize))),
     h('section', { class: 'cast-voices' }, h('h2', {}, 'Character voices'),

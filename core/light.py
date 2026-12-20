@@ -10,7 +10,7 @@ import json
 import math
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 KINDS = ("tv", "window", "lamp")
 MAX_SOURCES = 3
@@ -124,24 +124,41 @@ def _glow_layer(light, size):
             fade = np.clip(1 - (ys - cy) / max(1.0, H - cy), 0, 1) ** 1.2 * .8 + .2
             acc += (np.asarray(m, np.float32) / 255.0 * fade * BEAM[kind])[..., None] * col
     dark = light.get("dark", DARK_DEFAULT if light.get("sources") else 0.0)
-    if len(_cache) >= 4:
-        _cache.pop(next(iter(_cache)))
+    if len([c for c in _cache if c[0] != "img"]) >= 4:
+        _cache.pop(next(c for c in _cache if c[0] != "img"))
     _cache[k] = (np.clip(acc, 0, 1), dark)
     return _cache[k]
 
 
+GAIN_STEPS = 32            # the TV's flicker is rounded to 1/32 so each level's picture is made once and reused: still a fixed function of time
+
+
+def _gain_image(light, size, gain_q):
+    """The glow at one flicker level as an 8-bit picture (cached with the glow)."""
+    key = ("img", _key(light, size), gain_q)
+    if key not in _cache:
+        glow, _ = _glow_layer(light, size)
+        arr = (np.clip(glow * (gain_q / GAIN_STEPS), 0, 1) * 255 + .5).astype(np.uint8)
+        if len(_cache) >= 24:
+            for k in [k for k in _cache if k[0] == "img"][:8]:
+                _cache.pop(k)
+        _cache[key] = Image.fromarray(arr, "RGB")
+    return _cache[key]
+
+
 def apply(img, light, now=0.0):
-    """The picture with the light on it (a pure function of the picture, the light and `now`)."""
+    """The picture with the light on it (a pure function of the picture, the light and `now`). Done with Pillow's own blends on cached
+    pictures, so a full-size frame costs a few milliseconds."""
     if not light:
         return img
     W, H = img.size
-    glow, dark = _glow_layer(light, (W, H))
-    base = np.asarray(img.convert("RGB"), np.float32) / 255.0
+    _, dark = _glow_layer(light, (W, H))
+    rgb = img.convert("RGB")
     if dark:
-        base = base * np.array([1 - dark, 1 - dark * .85, 1 - dark * .6], np.float32)
+        ks = (1 - dark, 1 - dark * .85, 1 - dark * .6)
+        rgb = rgb.point([min(255, int(round(v * ks[c] / 1.0))) for c in range(3) for v in range(256)])   # a per-colour multiply as a lookup: fast
     gain = 1.0
     if any(s["kind"] == "tv" for s in light.get("sources", [])):
         gain = 1 + FLICKER * math.sin(now * 23.0) * math.sin(now * 7.3 + 1.0)
-    g = np.clip(glow * gain, 0, 1)
-    out = 1 - (1 - base) * (1 - g)                          # screen blend: light adds, never burns out
-    return Image.fromarray((np.clip(out, 0, 1) * 255 + .5).astype(np.uint8), "RGB").convert(img.mode)
+    out = ImageChops.screen(rgb, _gain_image(light, (W, H), int(round(gain * GAIN_STEPS))))   # screen blend: light adds, never burns out
+    return out.convert(img.mode)

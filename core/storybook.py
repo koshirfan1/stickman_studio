@@ -269,8 +269,22 @@ def draw_char(sp, ps, i, e, talk, kind, blink, ph, face=None, gesture=None):
     return im.resize((cwp, chp), Image.BOX)
 
 
+_shadows = {}      # id(picture) -> (picture, feet_row, alpha, result): a character standing still keeps the same picture, so its shadow is made once
+
+
 def make_shadow(char_img, feet_row, alpha):
     """Long shadow lying on the floor: the silhouette squashed and leaning to the right."""
+    hit = _shadows.get(id(char_img))
+    if hit and hit[0] is char_img and hit[1] == feet_row and hit[2] == alpha:
+        return hit[3]
+    out = _make_shadow(char_img, feet_row, alpha)
+    if len(_shadows) >= 12:
+        _shadows.pop(next(iter(_shadows)))
+    _shadows[id(char_img)] = (char_img, feet_row, alpha, out)
+    return out
+
+
+def _make_shadow(char_img, feet_row, alpha):
     w, hgt = char_img.size
     squash, shear = .42, .5
     a = char_img.getchannel("A").point(lambda v: int(v * alpha))

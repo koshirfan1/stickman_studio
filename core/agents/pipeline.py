@@ -326,6 +326,15 @@ def project_sfx(project_dir):
     return b.get("sfx") is not False, float(v) if ok else sfx.DEFAULT_MIX
 
 
+def project_loudness(project_dir):
+    """The loudness target in LUFS when the brief asks for an even loudness (`loudness: true`), else None (the mix is left as it is)."""
+    from core import engine
+    try:
+        return engine.LOUDNESS_DEFAULT if (read(project_dir, "brief.json") or {}).get("loudness") is True else None
+    except fmt.ProjectFileError:
+        return None
+
+
 def project_faces(project_dir):
     """True when the brief asks for expressive faces (`faces: "expressive"`); the default is the faces the characters always had."""
     try:
@@ -414,6 +423,7 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
     mouth = project_mouth(project_dir)
     sfx_on, sfx_vol = project_sfx(project_dir)
     faces_on = project_faces(project_dir)
+    loudness = project_loudness(project_dir)
     scenes = to_engine_scenes(script, shots, mouth, sfx_on, faces_on)
     has_sfx = any(sc.get("sfx") for sc in scenes)
     if not duration:
@@ -426,7 +436,7 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
                tts_cfg.get("model"), tts_cfg.get("speaker_voices", {}), tts_cfg.get("line_settings")]
               + ([tts_cfg.get("role_voices"), tts_cfg.get("narrator_voice"), tts_cfg.get("line_gap"), tts_cfg.get("natural_timing")]
                  if any(k in tts_cfg for k in ("role_voices", "narrator_voice", "line_gap", "natural_timing")) else [])
-              + ([("sfx", sfx_vol)] if has_sfx else []))
+              + ([("sfx", sfx_vol)] if has_sfx else []) + ([("loudness", loudness)] if loudness is not None else []))
     last = fmt.get_step_status(project_dir, "render")
     if not force and last.get("hash") == h and last.get("out") == out and os.path.exists(out):
         return {"status": "cached", "output": out, "message": last.get("message", "")}
@@ -435,7 +445,7 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
         script="", out=out, duration=float(duration), audio=None, voice=voice, theme="auto", size=size, fps=int(fps),
         title=script.get("title", ""), sub=script.get("subtitle", ""), captions=bool(captions), progress=progress,
         scenes=scenes, style={"look": look}, music=music, music_vol=float(music_vol), cap_scale=float(cap_scale),
-        tts_cfg=tts_cfg, use_whisper=False, sfx_vol=sfx_vol)
+        tts_cfg=tts_cfg, use_whisper=False, sfx_vol=sfx_vol, **({"loudness": loudness} if loudness is not None else {}))
     fmt.mark_step_done(project_dir, "render", h, "engine",
                        extra={"out": path, "message": msg, "plan": plan_hash(script, shots, mouth, sfx_on, faces_on)})
     return {"status": "done", "output": path, "message": msg}

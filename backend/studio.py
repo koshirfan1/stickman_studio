@@ -35,7 +35,7 @@ def _drawn():
 
 
 RENDER_LOOKS = ("storybook", "stickman")
-BRIEF_FIELDS = ("topic", "script", "language", "style", "minutes", "notes", "use_ai", "mode", "size", "platform", "mouth", "sfx", "sfx_vol", "faces")
+BRIEF_FIELDS = ("topic", "script", "language", "style", "minutes", "notes", "use_ai", "mode", "size", "platform", "mouth", "sfx", "sfx_vol", "faces", "loudness")
 
 
 def register(app, host):
@@ -402,6 +402,8 @@ def put_brief(pid):
         raise ValueError("Mouth must be 'audio' (follows the voice) or 'still'.")
     if "faces" in brief and brief["faces"] not in ("natural", "expressive"):
         raise ValueError("Faces must be 'natural' (the faces the characters always had) or 'expressive'.")
+    if "loudness" in brief and not isinstance(brief["loudness"], bool):
+        raise ValueError("Even loudness must be on (true) or off (false).")
     if "sfx" in brief and not isinstance(brief["sfx"], bool):
         raise ValueError("Sound effects must be on (true) or off (false).")
     if "sfx_vol" in brief and (isinstance(brief["sfx_vol"], bool) or not isinstance(brief["sfx_vol"], (int, float))
