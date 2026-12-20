@@ -105,11 +105,13 @@ CW, CH, GY = 460, 700, 660   # design box of one character, feet on y = GY
 
 
 from core import face as face_mod
+from core import gesture as gesture_mod
 
 
-def draw_char(sp, ps, i, e, talk, kind, blink, ph, face=None):
+def draw_char(sp, ps, i, e, talk, kind, blink, ph, face=None, gesture=None):
     """One character as an RGBA image CW*ps x CH*ps. e = voice level 0..1, ph = idle angle.
-    `face` = a core/face.py id: brows, eyes and mouth come from that preset; None = the face this function always drew."""
+    `face` = a core/face.py id: brows, eyes and mouth come from that preset; None = the face this function always drew.
+    `gesture` = a core/gesture.py pose: where the hands go; None = the arms this function always drew."""
     ss = 2
     k = ps * ss
     cwp, chp = int(CW * ps), int(CH * ps)
@@ -227,7 +229,9 @@ def draw_char(sp, ps, i, e, talk, kind, blink, ph, face=None):
     # arms (drawn last so hands can reach the face)
     for s in (-1, 1):
         sx, sy = cx + s * bw * .84, ttop + 38 * h
-        if talk and kind == "ex":
+        if gesture:
+            hx, hy2 = gesture_mod.hand(gesture, s, sx, sy, cx, (hy, hrx, hry), ttop, th, bw, h, i)
+        elif talk and kind == "ex":
             hx, hy2 = sx + s * 95, sy - 150 - e * 30
         elif talk and kind == "q":
             if s > 0:
@@ -493,13 +497,13 @@ class StorybookRenderer(Renderer):
             self._bg[look] = paint_location(self.W, self.H, look)
         return self._bg[look]
 
-    def _static_char(self, k, ps, i, blink, face=None):
+    def _static_char(self, k, ps, i, blink, face=None, gesture=None):
         ph_i = (i % 72) // 3
-        key = (k, round(ps, 3), ph_i, blink) + ((face,) if face else ())
+        key = (k, round(ps, 3), ph_i, blink) + ((face,) if face else ()) + ((("g", gesture),) if gesture else ())
         if key not in self._cache:
             if len(self._cache) > 160:
                 self._cache.clear()
-            self._cache[key] = draw_char(CAST[k], ps, i, 0, False, "n", blink, 2 * math.pi * ph_i / 24 + k * 1.3, **({"face": face} if face else {}))
+            self._cache[key] = draw_char(CAST[k], ps, i, 0, False, "n", blink, 2 * math.pi * ph_i / 24 + k * 1.3, **({"face": face} if face else {}), **({"gesture": gesture} if gesture else {}))
         return self._cache[key]
 
     # ---- layers
@@ -639,7 +643,8 @@ class StorybookRenderer(Renderer):
         """{"face": id} for a code-drawn character when faces are on for this picture, else {} (the face it always had)."""
         f = getattr(self, "_face", None)
         got = (f[0] if is_speaker else f[1]) if f else None
-        return {"face": got} if got else {}
+        g = getattr(self, "_gesture", None) if is_speaker else None
+        return {**({"face": got} if got else {}), **({"gesture": g} if g else {})}
 
     def _speaker_head(self):
         """(x, y) in pixels of the middle of the speaker's head as last drawn, or None (nobody on screen)."""
@@ -746,7 +751,7 @@ class StorybookRenderer(Renderer):
                 d.text((W // 2, y), ln, font=self.Fc, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(40, 24, 16)); y += r(CAPTION_STEP)
         return img
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None, face=None):
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None, face=None, gesture=None):
         """`look` wins over `theme`; props and selected cast ids add drawn layers."""
         theme = theme if theme in THEMES else "day"
         look = scn.Look(*look) if look else scn.from_theme(theme)
@@ -755,6 +760,7 @@ class StorybookRenderer(Renderer):
         speaker = max(0, min(len(character_ids) - 1, int(speaker or 0)))
         if cast_present is None and speaker >= len(CAST):
             cast_present = (character_ids[speaker],)
+        self._gesture = gesture                   # the speaker's pose id or None
         self._face = face                         # (speaker's face id, the others' face id) or None: the faces it always had
         img = self.layer_background(look, now)
         img = self.layer_props(img, look, now, props)

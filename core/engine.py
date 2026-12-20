@@ -10,6 +10,7 @@ from core import sfx as sfx_mod
 from core import fx as fx_mod
 from core import camera as camera_mod
 from core import face as face_mod
+from core import gesture as gesture_mod
 
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SR = 24000
@@ -373,7 +374,7 @@ class Renderer:
         if cur: lines.append(cur)
         return lines
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None, face=None):
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None, face=None, gesture=None):
         # (props and the extended cast are only drawn by the storybook look)
         # the classic stickman only knows rain / day / night: a v2 `look` is mapped down to the nearest one
         if look: theme = scene_mod.legacy_theme(scene_mod.Look(*look))
@@ -464,9 +465,13 @@ def fx_for(plan, timings, total):
 
 def face_kw(m, now):
     """{"face": (speaker's face, the others' face)} for a moment whose scene asks for faces, else {} (the picture is unchanged)."""
-    if not m.face:
-        return {}
-    return {"face": (face_mod.at(m.face, m.beats, now), face_mod.at(m.face, (), now))}
+    out = {}
+    if m.face:
+        out["face"] = (face_mod.at(m.face, m.beats, now), face_mod.at(m.face, (), now))
+    pose = gesture_mod.at(m.gestures, now) if m.gestures else None
+    if pose:
+        out["gesture"] = pose
+    return out
 
 
 def sfx_filter(cues, first, base, mix):
@@ -598,6 +603,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         talk_list = timeline_mod.talk_for(plan, sents)
         slide_list = timeline_mod.slide_for(plan, sents)
         face_list = timeline_mod.face_for(plan, sents)
+        gesture_list = timeline_mod.gesture_for(plan, sents)
         if plan and len(plan) == len(sents):
             kinds = [POSES.get(sc.get("pose", "normal"), "n") for sc in plan]
         else:
@@ -635,7 +641,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
             ff = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=errlog, creationflags=NOWIN)
             tl = timeline_mod.Timeline.build(sents, timings, th_list, look_list, kinds, speakers,
                                              theme if theme in THEMES else "day", props_list, cast_list, talk_list,
-                                             slide_list if any(slide_list) else None, face_list)
+                                             slide_list if any(slide_list) else None, face_list, gesture_list)
             try:
                 for i in range(n):
                     now = i / fps

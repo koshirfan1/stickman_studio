@@ -333,3 +333,14 @@ EXPRESSIVE FACES (core/face.py)
   Left out on purpose: the 12 static picture characters (no face changes), real lip-sync from phonemes, eyes that follow things.
   Screens for faces (a switch in the Brief and beats on the shot card) and Director/Reviewer wording are Step 8 of the plan; until then
   the field is set in brief.json / shots.json (or through the API: PUT brief {"faces": "expressive"}). Tests: tests/test_faces.py.
+
+GESTURES (core/gesture.py)
+--------------------------
+  Shot field "gesture": [{"at": 8.0, "pose": "point"}, ...] moves the SPEAKER's hands (the arms bend to reach them) at those seconds
+  (from the START of the video, like fx). Poses: down (rest), point (right arm out), wide (both out), head (hands on head),
+  belly (hands on belly), wave (right arm up and waving). A pose stays until the next beat; before the first beat, and for everyone who
+  is not speaking, the arms do what they always did. Only the three code-drawn characters (the 12 picture characters stay as they are).
+  Up to 12 beats; unknown poses and bad times are dropped with a repair note; a beat outside its shot is reported by the Director's check
+  and dropped by its clamp. A hand never gets closer than 32 design units to the edge of the character's box, so arms stay in the picture.
+  It works with faces (core/face.py), the camera and the effects. Upper body only: no legs, walking, sitting or in-betweens.
+  Like faces, there is no screen for it yet (Step 8): set it in shots.json. Tests: tests/test_gestures.py.

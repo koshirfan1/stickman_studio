@@ -158,9 +158,9 @@ def validate(shots, timing):
             if w and not w[0] - MARGIN <= item["at"] <= w[1] + MARGIN:
                 errors.append(f"shot {sh['id']}: the {what} '{item.get('id') or item.get('type')}' is at {item['at']} s but the shot is on screen "
                               f"from {w[0]} to {w[1]} s; keep every 'at' inside the shot")
-        for b in sh.get("expression") or []:
+        for b, what in [(x, f"face '{x['face']}'") for x in sh.get("expression") or []] + [(x, f"gesture '{x['pose']}'") for x in sh.get("gesture") or []]:
             if w and not w[0] - MARGIN <= b["at"] <= w[1] + MARGIN:
-                errors.append(f"shot {sh['id']}: the face '{b['face']}' is at {b['at']} s but the shot is on screen from {w[0]} to {w[1]} s; "
+                errors.append(f"shot {sh['id']}: the {what} is at {b['at']} s but the shot is on screen from {w[0]} to {w[1]} s; "
                               "keep every 'at' inside the shot")
         objs = props_plan.objects(sh["props"])
         if not sh["props"] and not sh["cast_present"]:
@@ -189,14 +189,15 @@ def clamp(shots, timing):
                 moved = round(min(max(item["at"], w[0]), w[1]), 3)
                 notes.append(f"shot {sh['id']}: '{item.get('id') or item.get('type')}' was moved from {item['at']} s to {moved} s, into the shot")
                 item["at"] = moved
-        if w and sh.get("expression"):                   # a face change outside its shot cannot be shown: dropped, with a note
-            keep = [b for b in sh["expression"] if w[0] <= b["at"] <= w[1]]
-            if len(keep) != len(sh["expression"]):
-                notes.append(f"shot {sh['id']}: {len(sh['expression']) - len(keep)} face change(s) outside the shot were dropped")
-                if keep:
-                    sh["expression"] = keep
-                else:
-                    sh.pop("expression")
+        for key, name in (("expression", "face change"), ("gesture", "gesture")):   # outside its shot it cannot be shown: dropped, with a note
+            if w and sh.get(key):
+                keep = [b for b in sh[key] if w[0] <= b["at"] <= w[1]]
+                if len(keep) != len(sh[key]):
+                    notes.append(f"shot {sh['id']}: {len(sh[key]) - len(keep)} {name}(s) outside the shot were dropped")
+                    if keep:
+                        sh[key] = keep
+                    else:
+                        sh.pop(key)
         for o in props_plan.objects(sh["props"]):
             def cl(t, w=w):
                 return t if not w else round(min(max(t, w[0]), w[1]), 3)
