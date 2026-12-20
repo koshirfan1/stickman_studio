@@ -65,7 +65,7 @@ class ShippedLibraryTests(unittest.TestCase):
 
     def test_loads_clean(self):
         self.assertEqual(self.reg.errors, [])
-        self.assertEqual(len(self.reg.ids("location")), 13)
+        self.assertEqual(len(self.reg.ids("location")), 14)
         self.assertGreaterEqual(len(self.reg.ids("prop")), 10)
         self.assertEqual(self.reg.ids("character"), [
             "chacha", "gulu", "khala", "school_boy", "school_girl", "chai_wala", "traffic_police", "doctor",
@@ -190,5 +190,5 @@ class BrokenManifestDoesNotStopTheApp(unittest.TestCase):
                                 "from core.agents import vocab; print(len(vocab.LOCATIONS))" % root],
                                capture_output=True, text=True, timeout=120)
             self.assertEqual(r.returncode, 0, r.stderr[-600:])
-            self.assertEqual(r.stdout.strip(), "13")
+            self.assertEqual(r.stdout.strip(), "14")
             self.assertIn("drawing room.json", r.stderr)   # and it said why

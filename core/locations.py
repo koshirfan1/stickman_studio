@@ -296,6 +296,87 @@ def paint_drawing_room(W, H, look):
     return img, lights
 
 
+# ------------------------------------------------------------------ tv room
+def paint_tv_room(W, H, look):
+    """A family TV room: a sofa, a television on a low cabinet, a window with curtains, a frame, a lamp and a rug on a wooden floor.
+    At night the screen lights the room (a blue glow and a spill on the floor): use time "night" for the dark TV room."""
+    BW, BH, X, Y = _canvas(W, H)
+    img = Image.new("RGB", (BW, BH), (190, 198, 196))
+    gy0 = int(Y(HORIZON))
+    img.paste(_gradient(BW, gy0, (196, 206, 204), (176, 188, 188)), (0, 0))
+    d = _pen(img, "RGBA")
+    d.rectangle([0, 0, BW, Y(.035)], fill=(232, 228, 216, 255))                 # cornice
+    d.rectangle([0, gy0 - Y(.03), BW, gy0], fill=(236, 232, 220, 255))          # skirting board
+    d.rectangle([0, gy0 - Y(.034), BW, gy0 - Y(.028)], fill=(200, 194, 180, 255))
+
+    # window with curtains (far left)
+    wx0, wx1, wy0, wy1 = X(.04), X(.26), Y(.10), Y(.36)
+    d.rectangle([wx0 - 8, wy0 - 8, wx1 + 8, wy1 + 10], fill=(244, 240, 230, 255))
+    img.paste(_gradient(int(wx1 - wx0), int(wy1 - wy0), SKY_TOP, SKY_LOW), (int(wx0), int(wy0)))
+    d = _pen(img, "RGBA")
+    d.rectangle([(wx0 + wx1) / 2 - 3, wy0, (wx0 + wx1) / 2 + 3, wy1], fill=(244, 240, 230, 255))
+    for a, b in ((wx0 - X(.03), wx0 + X(.04)), (wx1 - X(.04), wx1 + X(.03))):
+        d.polygon([(a, wy0 - 16), (b, wy0 - 16), (b, wy1 + 6), (a, wy1 + 6)], fill=(70, 112, 104, 255))
+        for k in range(1, 4):
+            xx = a + (b - a) * k / 4
+            d.line([xx, wy0 - 14, xx, wy1], fill=(48, 84, 80, 200), width=3)
+    d.rectangle([wx0 - X(.04), wy0 - 24, wx1 + X(.04), wy0 - 12], fill=(112, 84, 60, 255))
+
+    # sofa (left, against the wall): back, arms, seat, cushions
+    sx0, sx1, sy0, sy1 = X(.05), X(.46), Y(.40), Y(.62)
+    d.rounded_rectangle([sx0, sy0, sx1, sy1 - Y(.06)], radius=22, fill=(150, 78, 70, 255), outline=(104, 52, 48, 255), width=4)
+    d.rounded_rectangle([sx0 - X(.02), sy0 + Y(.06), sx0 + X(.05), sy1], radius=16, fill=(132, 66, 60, 255), outline=(104, 52, 48, 255), width=4)
+    d.rounded_rectangle([sx1 - X(.05), sy0 + Y(.06), sx1 + X(.02), sy1], radius=16, fill=(132, 66, 60, 255), outline=(104, 52, 48, 255), width=4)
+    d.rounded_rectangle([sx0 + X(.04), sy0 + Y(.10), sx1 - X(.04), sy1 - Y(.005)], radius=14, fill=(166, 90, 80, 255), outline=(104, 52, 48, 255), width=3)
+    mid = (sx0 + sx1) / 2
+    d.line([mid, sy0 + Y(.11), mid, sy1 - Y(.01)], fill=(104, 52, 48, 255), width=3)
+    d.rounded_rectangle([sx0 + X(.06), sy0 + Y(.035), sx0 + X(.14), sy0 + Y(.13)], radius=10, fill=(226, 184, 92, 255), outline=(150, 112, 50, 255), width=3)
+    for lx in (sx0 + X(.02), sx1 - X(.01)):
+        d.rectangle([lx, sy1, lx + X(.015), sy1 + Y(.02)], fill=(86, 58, 42, 255))
+
+    # the television on a low cabinet (centre-right)
+    cx0, cx1 = X(.52), X(.90)
+    cab_top = Y(.50)
+    d.rectangle([cx0, cab_top, cx1, gy0 - Y(.03)], fill=(132, 92, 64, 255), outline=(92, 62, 44, 255), width=4)
+    d.line([(cx0 + cx1) / 2, cab_top + 4, (cx0 + cx1) / 2, gy0 - Y(.03)], fill=(92, 62, 44, 255), width=3)
+    for kx in ((cx0 * 3 + cx1) / 4, (cx0 + cx1 * 3) / 4):
+        d.ellipse([kx - 7, cab_top + Y(.04), kx + 7, cab_top + Y(.04) + 14], fill=(222, 178, 70, 255))
+    tx0, tx1, ty1 = X(.55), X(.87), cab_top - Y(.02)
+    ty0 = ty1 - (tx1 - tx0) * .62                                              # a wide screen, whatever the picture's shape
+    d.rectangle([(tx0 + tx1) / 2 - 8, ty1, (tx0 + tx1) / 2 + 8, cab_top], fill=(40, 40, 46, 255))
+    d.rectangle([(tx0 + tx1) / 2 - X(.06), cab_top - 8, (tx0 + tx1) / 2 + X(.06), cab_top], fill=(40, 40, 46, 255))
+    d.rounded_rectangle([tx0, ty0, tx1, ty1], radius=8, fill=(34, 34, 40, 255), outline=(20, 20, 24, 255), width=4)
+    sw, sh = int(tx1 - tx0 - 20), int(ty1 - ty0 - 20)
+    img.paste(_gradient(sw, sh, (92, 148, 214), (46, 92, 170)), (int(tx0 + 10), int(ty0 + 10)))
+    d = _pen(img, "RGBA")
+    d.polygon([(tx0 + 14, ty0 + 12), (tx0 + 14 + sw * .42, ty0 + 12), (tx0 + 14 + sw * .22, ty0 + 10 + sh)], fill=(255, 255, 255, 34))
+    d.ellipse([tx1 - 22, ty1 - 14, tx1 - 12, ty1 - 6], fill=(220, 60, 50, 255))   # standby light
+
+    # a frame and a standing lamp (right edge)
+    d.rectangle([X(.60), Y(.07), X(.80), Y(.17)], fill=(222, 178, 70, 255))
+    d.rectangle([X(.61), Y(.08), X(.79), Y(.16)], fill=(92, 132, 150, 255))
+    d.polygon([(X(.61), Y(.16)), (X(.69), Y(.10)), (X(.74), Y(.14)), (X(.79), Y(.11)), (X(.79), Y(.16))], fill=(70, 100, 84, 255))
+    lx = X(.945)
+    d.line([lx, Y(.30), lx, gy0 - Y(.03)], fill=(84, 60, 44, 255), width=5)
+    d.polygon([(lx - X(.04), Y(.30)), (lx + X(.04), Y(.30)), (lx + X(.025), Y(.20)), (lx - X(.025), Y(.20))], fill=(246, 222, 160, 255), outline=(190, 160, 100, 255))
+
+    # wooden floor in perspective + a rug in front of the TV
+    img = _perspective_floor(img.convert("RGB"), BW, BH, gy0, (176, 134, 96), (148, 108, 74), (96, 68, 46), Y(.40), spokes=22, rows=10, span=1.4, alpha=90)
+    d = _pen(img, "RGBA")
+    d.polygon([(X(.22), Y(.72)), (X(.78), Y(.72)), (X(.93), Y(.97)), (X(.07), Y(.97))], fill=(70, 98, 118, 255))
+    d.polygon([(X(.26), Y(.745)), (X(.74), Y(.745)), (X(.87), Y(.95)), (X(.13), Y(.95))], outline=(226, 196, 120, 255), width=4)
+    img = img.convert("RGB")
+    screen_x, screen_y = (tx0 + tx1) / 2, (ty0 + ty1) / 2
+
+    def lights(img, look):
+        if look.time != "night":
+            return img
+        img = _glow(img, screen_x, screen_y, X(.34), (110, 160, 255, 175))         # the screen lights the room
+        img = _glow(img, screen_x, Y(.70), X(.40), (100, 150, 245, 95))             # and the floor in front of it
+        return _glow(img, lx, Y(.22), X(.10), (255, 220, 150, 50))
+    return img, lights
+
+
 # ------------------------------------------------------------------ school
 def paint_school(W, H, look):
     """A school: brick building with two rows of windows, entrance and clock tower, a flag, trees and a paved yard."""
@@ -921,6 +1002,7 @@ scn.register_location("park", paint_park)
 scn.register_location("road", paint_road)
 scn.register_location("home", paint_home)
 scn.register_location("kitchen", paint_kitchen)
+scn.register_location("tv_room", paint_tv_room)
 scn.register_location("hospital", paint_hospital)
 scn.register_location("field", paint_field)
 scn.register_location("masjid", paint_masjid)

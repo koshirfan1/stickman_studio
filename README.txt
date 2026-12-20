@@ -366,3 +366,13 @@ LIGHT (core/light.py)
   with the scene and the caption stays white. A shot without "light" is drawn exactly as before, and unknown kinds or bad numbers are
   dropped with a repair note. Left out: a small scene shown inside the TV screen. No screen for it yet (Step 8): set it in shots.json.
   Tests: tests/test_light.py.
+
+THE PLACES AND THE TV ROOM (core/locations.py)
+----------------------------------------------
+  Checked, not assumed: all 13 old locations have their own painter and their own picture (no two renders are equal; the kitchen is a
+  real kitchen, not the bazaar). tests/test_tv_room.py now guards this for every location in the library.
+  New: "tv_room" (names: tv room, tv lounge, television room, lounge, tv wala kamra): a sofa, a television on a low cabinet, a window
+  with curtains, a frame, a standing lamp and a rug on a wooden floor, painted in the same code-drawn style as the other places. With time
+  "night" the room is dark and the screen lights it (a blue glow and a spill on the floor); the shot field "light" (core/light.py)
+  adds a flickering beam on top. Pick it with location "tv_room" and time "night" for a dark TV room.
+  The two library counts in tests/test_assets.py (13 -> 14 locations) were the only existing test lines changed.
