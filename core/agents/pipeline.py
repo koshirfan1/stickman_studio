@@ -358,6 +358,8 @@ def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True):
             scene["sfx"], scene["shot"] = sh["sfx"], sh["id"]
         if sh.get("fx"):
             scene["fx"], scene["shot"] = sh["fx"], sh["id"]
+        if sh.get("transition_in") == "slide" and ln["id"] == sh["line_ids"][0]:
+            scene["transition"] = "slide"                  # only the shot's first line, only when asked: older plans stay as they were
         if camera_mod.active(sh.get("camera")):          # medium and wide standing still are today's picture: nothing is written
             scene["camera"], scene["shot"] = dict(sh["camera"]), sh["id"]
         drawn = [p for p in sh.get("props") or [] if props_plan.is_sign(p) or prop_art.has_art(props_plan.prop_id(p))]

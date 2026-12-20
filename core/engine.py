@@ -588,6 +588,7 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         props_list = timeline_mod.props_for(plan, sents)
         cast_list = timeline_mod.cast_for(plan, sents)
         talk_list = timeline_mod.talk_for(plan, sents)
+        slide_list = timeline_mod.slide_for(plan, sents)
         if plan and len(plan) == len(sents):
             kinds = [POSES.get(sc.get("pose", "normal"), "n") for sc in plan]
         else:
@@ -624,7 +625,8 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
         try:
             ff = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=errlog, creationflags=NOWIN)
             tl = timeline_mod.Timeline.build(sents, timings, th_list, look_list, kinds, speakers,
-                                             theme if theme in THEMES else "day", props_list, cast_list, talk_list)
+                                             theme if theme in THEMES else "day", props_list, cast_list, talk_list,
+                                             slide_list if any(slide_list) else None)
             try:
                 for i in range(n):
                     now = i / fps
@@ -633,9 +635,22 @@ def generate(script, out, duration=60, audio=None, voice="en-GB-RyanNeural", the
                     if tf and tf["labels"]:
                         for lb in tf["labels"]:
                             lb["pos"] = label_place(lb, (W, H), m, head_cache)
-                    ff.stdin.write(R.frame(i, now, float(env[i]), bool(speaking[i]) and m.talk, m.theme, m.text, m.kind, m.fade,
-                                           m.speaker, m.look, m.props, m.cast_present, **({"fx": tf} if tf else {}),
-                                           **({"camera": cam} if (cam := camera_mod.at(cam_track, now)) else {})).tobytes())
+                    cam = camera_mod.at(cam_track, now)
+                    sl = tl.slide_at(now) if any(slide_list) else None
+                    if sl:                         # the new shot slides in over the old one (which keeps its own picture and caption)
+                        old, x = sl
+                        im_old = R.frame(i, now, float(env[i]), bool(speaking[i]) and old.talk, old.theme, old.text, old.kind, 0,
+                                         old.speaker, old.look, old.props, old.cast_present)
+                        im_new = R.frame(i, now, float(env[i]), bool(speaking[i]) and m.talk, m.theme, m.text, m.kind, 0,
+                                         m.speaker, m.look, m.props, m.cast_present, **({"fx": tf} if tf else {}),
+                                         **({"camera": cam} if cam else {}))
+                        im = im_old.copy()
+                        im.paste(im_new, (int(round(W * (1 - x))), 0))
+                    else:
+                        im = R.frame(i, now, float(env[i]), bool(speaking[i]) and m.talk, m.theme, m.text, m.kind, m.fade,
+                                     m.speaker, m.look, m.props, m.cast_present, **({"fx": tf} if tf else {}),
+                                     **({"camera": cam} if cam else {}))
+                    ff.stdin.write(im.tobytes())
                     if i % 15 == 0: P(.2 + .75 * i / n, f"Rendering video... {int(100 * i / n)}%")
                 ff.stdin.close()
             except (BrokenPipeError, OSError):

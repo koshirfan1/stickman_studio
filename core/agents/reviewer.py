@@ -158,6 +158,7 @@ def _motion_issues(add, shots, windows):
 
 
 MAX_EFFECTS_PER_SHOT = 4
+LONG_SHOT_SECONDS = 8
 
 
 def _comedy_issues(add, shots, windows, style):
@@ -174,6 +175,11 @@ def _comedy_issues(add, shots, windows, style):
             add("warn", sh["id"], f"{len(items)} sound and camera effects in one shot is crowded; keep the best {MAX_EFFECTS_PER_SHOT} or fewer.",
                 "too_many_effects")
     if comedy.is_comedy(style) and shots:
+        for sh in shots:
+            w = windows.get(sh["id"])
+            if w and w[1] - w[0] > LONG_SHOT_SECONDS:
+                add("warn", sh["id"], f"This shot lasts about {w[1] - w[0]:.0f} s. A comedy usually cuts every 2 to 6 seconds; "
+                    "consider splitting it (another angle, a cutaway, a close-up).", "comedy_long_shot")
         has = [bool(sh.get("sfx") or sh.get("fx") or any(props_plan.is_sign(p) for p in sh["props"])) for sh in shots]
         if not any(has):
             add("warn", "shots", "The style is comedy but no shot has a sound effect, a camera effect or a sign. "

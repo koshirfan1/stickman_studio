@@ -36,6 +36,8 @@ def director_guide():
 - A sign gag: a prop object {{"id": "prop.sign", "text": "1-{sign_art.MAX_TEXT} characters", "x", "y", "height"}} (it needs no entry in "needs"). Use at most one per video, for a joke the picture can tell.
 - Every "at" is seconds from the START OF THE VIDEO and must lie inside that shot's window, like the prop times.
 - Put the strongest effect on the peak and the last punchline. Do not put an effect on every line: a gag that happens every time is no gag.
+- Pacing: shots of about 2 to 6 seconds work well for a comedy; mostly hard cuts ("transition_in": "cut"). Use "slide" only now and then for a change of place.
+  When the story allows it, cut away and come back to the same place (place A, place B, back to A, then C, back to A): the return is a joke of its own.
 - Use only the ids and types above. Anything else is thrown away."""
 
 

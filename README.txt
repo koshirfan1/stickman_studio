@@ -306,3 +306,13 @@ CAMERA (core/camera.py)
   The camera works on the background, props, characters and weather; the grain, the comedy effects (punch, shake, label) and
   the caption are added after, so the caption never zooms. Only scenes with close or a move carry a "camera" key.
   Same plan -> same frames, a second render is identical. Tests: tests/test_camera.py.
+
+SLIDE TRANSITION AND COMEDY PACING
+----------------------------------
+  transition_in: "slide" (only used when the place changes, like fade; otherwise it becomes cut) now draws: the new shot slides in
+  from the right over the first 0.25 s (eased), over the old shot's last picture. Only the shot's first line carries
+  "transition": "slide" in the scene, so every older plan is stored, hashed and drawn exactly as before. "cut" stays an instant cut,
+  "fade" stays the 0.3 s fade. During a slide the Look fade is not used (no double effect).
+  Comedy only: the Director is told that shots of about 2 to 6 seconds work well, mostly hard cuts, and to cut away and come back
+  to the same place when the story allows it; the Reviewer warns (never errors) about a comedy shot longer than 8 s
+  (code comedy_long_shot). Other styles get neither. Tests: tests/test_slide.py.

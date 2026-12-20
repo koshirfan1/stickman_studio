@@ -5,17 +5,19 @@ Rules (the same ones the renderer always used):
   - a segment starts .05 s early, so the picture changes just before the voice does
   - its caption shows from .05 s before it starts to .25 s after it ends
   - when the Look changes between two segments, the new one fades in over the first .3 s
+  - a segment marked `slide` (the first line of a shot with transition_in "slide") slides in from the right over the first .25 s
 """
 from collections import namedtuple
 
 from core import scene as scene_mod
 
-Segment = namedtuple("Segment", "start end text kind speaker theme look props cast_present talk", defaults=((), None, True))
+Segment = namedtuple("Segment", "start end text kind speaker theme look props cast_present talk slide", defaults=((), None, True, False))
 Moment = namedtuple("Moment", "text kind speaker theme look fade props cast_present talk", defaults=((), None, True))
 
 LEAD = .05
 TAIL = .25
 FADE = .3
+SLIDE = .25
 
 
 class Timeline:
@@ -26,7 +28,7 @@ class Timeline:
 
     @classmethod
     def build(cls, sents, timings, theme_list, look_list, kinds, speakers, default_theme="day", props_list=None,
-              cast_list=None, talk_list=None):
+              cast_list=None, talk_list=None, slide_list=None):
         """Parallel per-sentence lists (the shape the engine builds) -> a Timeline. `timings` may be empty: then there is
         no caption and no change of scene, only the first sentence's look."""
         segs = []
@@ -34,7 +36,8 @@ class Timeline:
             segs.append(Segment(s0, s1, sents[k], kinds[k], speakers[k], theme_list[k], look_list[k],
                                 tuple(props_list[k]) if props_list and k < len(props_list) else (),
                                 tuple(cast_list[k]) if cast_list and k < len(cast_list) and cast_list[k] is not None else None,
-                                bool(talk_list[k]) if talk_list and k < len(talk_list) else True))
+                                bool(talk_list[k]) if talk_list and k < len(talk_list) else True,
+                                bool(slide_list[k]) if slide_list and k < len(slide_list) else False))
         tl = cls(segs, default_theme)
         tl._first = (theme_list[0], look_list[0]) if theme_list else None
         return tl
@@ -56,7 +59,10 @@ class Timeline:
             self._idx = 0
         while self._idx + 1 < len(segs) and now >= segs[self._idx + 1].start - LEAD:
             self._idx += 1
-        i = self._idx
+        return self._moment(self._idx, now)
+
+    def _moment(self, i, now):
+        segs = self.segments
         seg = segs[i]
         shown = seg.start - LEAD <= now <= seg.end + TAIL
         fade = 0
@@ -64,6 +70,18 @@ class Timeline:
             fade = 1 - (now - seg.start) / FADE
         return Moment(seg.text if shown else "", seg.kind if shown else "n", seg.speaker, seg.theme, seg.look, fade,
                       seg.props, seg.cast_present, seg.talk)
+
+    def slide_at(self, now):
+        """During the first SLIDE seconds of a `slide` segment: (what the old shot still shows, how far the new one has come 0..1);
+        else None. A pure function of `now`: the same second always gives the same answer."""
+        segs = self.segments
+        for i in range(1, len(segs)):
+            if segs[i].slide and 0 <= now - (segs[i].start - LEAD) < SLIDE:
+                if now < segs[i].start - LEAD or (i + 1 < len(segs) and now >= segs[i + 1].start - LEAD):
+                    return None
+                x = (now - (segs[i].start - LEAD)) / SLIDE
+                return self._moment(i - 1, now), x * x * (3 - 2 * x)
+        return None
 
 
 def props_for(plan, sents):
@@ -100,3 +118,9 @@ def looks_for(plan, sents, theme_list):
     """One Look per sentence: from the scene's own location/time/weather, else from its theme (what old projects did)."""
     have = bool(plan) and len(plan) == len(sents)
     return [scene_mod.from_scene(plan[k] if have else None, theme_list[k]) for k in range(len(sents))]
+
+
+def slide_for(plan, sents):
+    """True for the sentence that starts a shot whose transition is `slide` (only written into scenes by the v2 plan)."""
+    have = bool(plan) and len(plan) == len(sents)
+    return [bool(plan[k].get("transition") == "slide") if have else False for k in range(len(sents))]
