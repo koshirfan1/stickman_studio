@@ -71,6 +71,16 @@ def legacy_theme(look):
     return "night" if look.time == "night" else "day"
 
 
+# Rooms. Their wall, furniture and floor are one fixed picture, so the camera does not drift over them: props and characters
+# are placed on the frame, and a background that slid under them made the fridge, table and TV wander between cuts.
+# Open-air places (bazaar, street, park, road, field) keep the slow pan, and so do old projects, which are all bazaar.
+INDOOR = frozenset({"drawing_room", "school", "home", "kitchen", "hospital", "masjid", "office", "police_station"})
+
+
+def is_indoor(location_id):
+    return location_id in INDOOR
+
+
 def shadow_alpha(look):
     if look.weather == "rain":
         return .14
@@ -79,5 +89,5 @@ def shadow_alpha(look):
     return .18 if look.weather in ("fog", "cloudy") else .32
 
 
-__all__ = ["Look", "DEFAULT_LOCATION", "register_location", "has_painter", "painter_for", "painted_locations",
+__all__ = ["Look", "DEFAULT_LOCATION", "INDOOR", "is_indoor", "register_location", "has_painter", "painter_for", "painted_locations",
            "missing_painters", "from_theme", "from_scene", "legacy_theme", "shadow_alpha"]

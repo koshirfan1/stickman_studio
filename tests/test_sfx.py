@@ -187,9 +187,10 @@ class Mix(Base):
 
     def test_cues_mix_over_music_too(self):
         music = os.path.join(self.tmp.name, "m.wav"); tone(music, 1.0, amp=0.1)
-        out = self.render(self.scenes([{"id": "ding", "at": 2.0, "vol": 1}]), "m.mp4", music=music)
+        # shot s01 (the first line) ends at ~1.78 s in a 4 s silent render, so the cue must start inside it
+        out = self.render(self.scenes([{"id": "ding", "at": 1.5, "vol": 1}]), "m.mp4", music=music)
         x, r = samples(out)
-        self.assertGreater(rms(x, r, 2.0, 2.4), rms(x, r, 0.6, 1.0))
+        self.assertGreater(rms(x, r, 1.5, 1.9), rms(x, r, 0.6, 1.0))
 
 
 def first_sound(x, rate, thr=0.01):

@@ -124,6 +124,18 @@ class LayerTests(unittest.TestCase):
         self.assertEqual(scn.painted_locations().count("test_flat"), 1)
         self.assertTrue(scn.has_painter("test_flat"))
 
+    def test_a_room_does_not_drift_but_an_open_air_place_still_pans(self):
+        R = renderer()
+        for room in sorted(scn.INDOOR):
+            look = scn.Look(room, "day", "clear")
+            self.assertEqual(h(R.layer_background(look, 0.0)), h(R.layer_background(look, 7.3)), room)
+        out = scn.Look("bazaar", "day", "clear")           # old projects: the slow pan is kept, so they render as before
+        self.assertNotEqual(h(R.layer_background(out, 0.0)), h(R.layer_background(out, 7.3)))
+        self.assertTrue(scn.is_indoor("kitchen") and not scn.is_indoor("bazaar") and not scn.is_indoor(None))
+
+    def test_every_indoor_place_is_a_library_location(self):
+        self.assertLessEqual(scn.INDOOR, set(default_registry().ids("location")))
+
     def test_background_cache_is_bounded(self):
         R = renderer(size=(90, 160))
         for t in ("morning", "day", "evening", "night"):
