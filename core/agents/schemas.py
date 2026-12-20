@@ -6,7 +6,7 @@ They raise SchemaError only when nothing usable is left (e.g. zero lines).
 """
 import re
 
-from core import face as face_mod, fx as fx_mod, gesture as gesture_mod, props_plan, sfx as sfx_mod
+from core import face as face_mod, fx as fx_mod, gesture as gesture_mod, light as light_mod, props_plan, sfx as sfx_mod
 from core.agents import SCHEMA_VERSION, vocab
 
 
@@ -157,6 +157,7 @@ def normalize_shots(data, script, repairs=None):
         effects = fx_mod.clean(sh.get("fx"), repairs, label)
         beats = face_mod.clean(sh.get("expression"), repairs, label)
         moves = gesture_mod.clean(sh.get("gesture"), repairs, label)
+        lit = light_mod.clean(sh.get("light"), repairs, label)
         pose = sh.get("pose")
         if pose is not None and pose not in vocab.ENGINE_POSES:
             repairs.append(f"{label}: 'pose' must be one of {', '.join(vocab.ENGINE_POSES)}; ignored")
@@ -194,7 +195,7 @@ def normalize_shots(data, script, repairs=None):
                       "cast_present": present, "speaker": speaker, "emotion": emo, "props": props,
                       "camera": camera, "transition_in": transition,
                       **({"cast": []} if nobody else {}), **({} if talk is None else {"talk": talk}),
-                      **({} if pose is None else {"pose": pose}), **({"sfx": cues} if cues else {}), **({"fx": effects} if effects else {}), **({"expression": beats} if beats else {}), **({"gesture": moves} if moves else {}),
+                      **({} if pose is None else {"pose": pose}), **({"sfx": cues} if cues else {}), **({"fx": effects} if effects else {}), **({"expression": beats} if beats else {}), **({"gesture": moves} if moves else {}), **({"light": lit} if lit else {}),
                       **({"why": why} if why else {})})
         prev = {"location": loc, "time": tm, "weather": wx}
         for c in present:

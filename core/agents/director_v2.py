@@ -67,7 +67,10 @@ def library_summary(drawn=None):
     if figs:
         rows.append("figures you can place: " + ", ".join(f"{pid} ({p['base']}, {p['pose']})" for pid, p in sorted(figs.items())
                                                            if pid in drawn["prop"]))
-    rows.append("characters: " + "; ".join(f"{c}: {vocab.CAST_INFO.get(c, c)[:60]}" for c in vocab.CAST))
+    expressive = drawn.get("expressive")
+    rows.append("characters: " + "; ".join(f"{c}: {vocab.CAST_INFO.get(c, c)[:60]}"
+                                           + ("" if expressive is None or c in expressive else " [static picture: no face changes, no gestures]")
+                                           for c in vocab.CAST))
     rows.append("figure bases (characters a figure can be drawn from): " + ", ".join(b["id"] for b in figures.bases()))
     rows.append(f"times: {', '.join(vocab.TIMES)}; weather: {', '.join(vocab.WEATHERS)}; emotions: {', '.join(vocab.EMOTIONS)}; "
                 f"poses: {', '.join(vocab.ENGINE_POSES)}; camera shot: {', '.join(vocab.CAMERA_SHOTS)}; "

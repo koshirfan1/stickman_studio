@@ -751,7 +751,7 @@ class StorybookRenderer(Renderer):
                 d.text((W // 2, y), ln, font=self.Fc, fill="white", anchor="mm", stroke_width=r(6), stroke_fill=(40, 24, 16)); y += r(CAPTION_STEP)
         return img
 
-    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None, face=None, gesture=None):
+    def frame(self, i, now, e, talk, theme, text, kind, fade, speaker=0, look=None, props=(), cast_present=None, fx=None, camera=None, face=None, gesture=None, light=None):
         """`look` wins over `theme`; props and selected cast ids add drawn layers."""
         theme = theme if theme in THEMES else "day"
         look = scn.Look(*look) if look else scn.from_theme(theme)
@@ -766,6 +766,9 @@ class StorybookRenderer(Renderer):
         img = self.layer_props(img, look, now, props)
         img = self._layer_characters(img, look, i, e, talk, kind, speaker, cast_present)
         img = self.layer_weather(img, look)
+        if light:                                 # glow, beams, darker mood: on the layers, before the camera, the grain and the caption
+            from core import light as light_mod
+            img = light_mod.apply(img, light, now)
         if camera:                                # close-up / push / pan: on the layers, before grain, effects and caption
             from core import camera as camera_mod
             img = camera_mod.apply(img, camera_mod.window(camera, camera.get("p", 0), (self.W, self.H), self._speaker_head()))

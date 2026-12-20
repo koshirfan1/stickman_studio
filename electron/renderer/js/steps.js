@@ -541,6 +541,7 @@ ST.assets = function assets(root) {
         h('div', { class: 'asset-top' }, h('strong', {}, titleCase(a.id.split('.').pop())), badge(a.drawn)),
         h('p', { class: 'asset-names', dir: 'auto' }, [...new Set(a.names)].slice(0, 4).join(', ')),
         h('p', { class: 'muted small' }, `${titleCase(a.kind)}${a.tags && a.tags.length ? `, ${a.tags.slice(0, 3).join(', ')}` : ''}`),
+        a.kind === 'character' ? h('p', { class: 'muted small' }, a.expressive ? 'Drawn by code: face and hands can change.' : 'Still picture: its face and arms never change.') : null,
         a.kind === 'prop' ? h('button', { class: 'btn quiet asset-draw', type: 'button', onclick: () => drawPropDialog({ id: a.id, name: titleCase(a.id.split('.').pop()) }, repaint) }, h('span', { class: 'btn-ico' }, icon('spark')), a.drawn ? 'Redraw with AI' : 'Draw with AI') : null))
         : [h('p', { class: 'muted' }, 'Nothing in the library matches that. Use "Draw a new asset with AI" below to make a prop.')]));
     } catch (e) { results.replaceChildren(h('p', { class: 'error-text' }, e.message)); }

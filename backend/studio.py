@@ -166,7 +166,8 @@ def _cast_parts(character_id):
 @bp.get("/vocab")
 def get_vocab():
     drawn = _drawn()
-    cast = [{"id": c, "name": _cast_parts(c)[0], "info": _cast_parts(c)[1], "drawn": True} for c in vocab.CAST]
+    cast = [{"id": c, "name": _cast_parts(c)[0], "info": _cast_parts(c)[1], "drawn": c in drawn["cast"],
+             "expressive": c in drawn["expressive"]} for c in vocab.CAST]
     return jsonify({
         "cast": cast, "default_speaker": vocab.DEFAULT_SPEAKER,
         "locations": [{"id": i, "label": _label(i), "also": _also(a, i), "drawn": i in drawn["location"]} for i, a in vocab.LOCATIONS.items()],
@@ -198,7 +199,8 @@ def _library():
         if ("location", i) not in seen:
             items.append({"id": i, "kind": "location", "names": [i] + a, "tags": [], "origin": "builtin", "drawn": i in drawn["location"]})
     for c, a in vocab.CAST.items():
-        items.append({"id": c, "kind": "character", "names": a, "tags": [_cast_parts(c)[1]], "origin": "builtin", "drawn": True})
+        items.append({"id": c, "kind": "character", "names": a, "tags": [_cast_parts(c)[1]], "origin": "builtin", "drawn": c in drawn["cast"],
+                      "expressive": c in drawn["expressive"]})
     for i, a in vocab.PROPS.items():
         items.append({"id": i, "kind": "prop", "names": a, "tags": [], "origin": "builtin", "drawn": i in drawn["prop"]})
     return items

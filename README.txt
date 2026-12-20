@@ -344,3 +344,25 @@ GESTURES (core/gesture.py)
   and dropped by its clamp. A hand never gets closer than 32 design units to the edge of the character's box, so arms stay in the picture.
   It works with faces (core/face.py), the camera and the effects. Upper body only: no legs, walking, sitting or in-betweens.
   Like faces, there is no screen for it yet (Step 8): set it in shots.json. Tests: tests/test_gestures.py.
+
+WHICH CHARACTERS CAN CHANGE THEIR FACE (core/assets/drawn.py)
+-------------------------------------------------------------
+  Three characters are drawn by code (Chacha, Gulu, Khala): their face (core/face.py) and hands (core/gesture.py) can change. The other
+  twelve are still pictures from the library: they can stand in a shot and speak (the mouth opens), but face and arms never change.
+  drawn()["expressive"] lists the code-drawn ones; drawn()["cast"] now lists the characters the renderer can really show (the
+  code-drawn ones plus those that have a drawing in the library), instead of always all of them. Nobody is hidden: /v2/vocab and the
+  library rows keep every character and carry "expressive": true|false next to "drawn". The library card says "Drawn by code: face and
+  hands can change." or "Still picture: its face and arms never change." and the Director's character list marks the static ones
+  "[static picture: no face changes, no gestures]". Tests: tests/test_expressive_flag.py.
+
+LIGHT (core/light.py)
+---------------------
+  Shot field "light": {"dark": 0 to 0.8, "sources": [{"kind": "tv"|"window"|"lamp", "x": 0-1, "y": 0-1, "color": "#rrggbb" or [r,g,b],
+  "radius": 0.1-1}]} (a bare list is read as the sources; up to 3). x, y are fractions of the picture, radius a fraction of its width.
+  Every source draws a soft glow; a "tv" and a "window" also throw a beam on the floor (the window's leans toward the middle); a TV
+  flickers a little (a fixed function of time: a second render is identical). "dark" is a darker, slightly blue mood; with sources and
+  no "dark" the picture is darkened by 0.3 so the glow shows ("dark": 0 keeps it as bright as it was).
+  Drawn on the finished layers (place, props, characters) before the camera, the grain, the effects and the caption, so the light moves
+  with the scene and the caption stays white. A shot without "light" is drawn exactly as before, and unknown kinds or bad numbers are
+  dropped with a repair note. Left out: a small scene shown inside the TV screen. No screen for it yet (Step 8): set it in shots.json.
+  Tests: tests/test_light.py.

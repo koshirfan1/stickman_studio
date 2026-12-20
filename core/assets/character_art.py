@@ -16,6 +16,15 @@ def load(character_id):
     return ai_props.render_prop({"shapes": shapes}, 512, trim=True)
 
 
+def has_art(character_id):
+    """Does this character have a usable drawing in the library? (Checked without painting it.)"""
+    from core.assets import ai_props
+    from core.assets.registry import default_registry
+
+    manifest = default_registry().get(character_id, "character")
+    return bool(manifest) and manifest.get("source") == "vector" and not ai_props.validate_shapes((manifest.get("params") or {}).get("shapes"))
+
+
 def image(character_id, height_px):
     """Return the character drawing resized to a target height while preserving its aspect ratio."""
     art = load(character_id)

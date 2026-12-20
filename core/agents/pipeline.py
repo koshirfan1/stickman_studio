@@ -370,6 +370,8 @@ def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True, faces=False):
             scene["face"] = face_mod.preset_for(sh.get("emotion"))
             if sh.get("expression"):
                 scene["expression"], scene["shot"] = sh["expression"], sh["id"]
+        if sh.get("light"):                                # only written when asked for
+            scene["light"], scene["shot"] = sh["light"], sh["id"]
         if sh.get("gesture"):                              # only written when asked for
             scene["gesture"], scene["shot"] = sh["gesture"], sh["id"]
         if sh.get("transition_in") == "slide" and ln["id"] == sh["line_ids"][0]:
