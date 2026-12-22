@@ -378,6 +378,20 @@ function pythonRequest(port) {
       click(byText('button', 'Save brief'));
       await waitFor(async () => (await project()).brief.faces === 'natural' && S().p.brief.faces === 'natural', 'the switch to go off');
     });
+    await check('the Brief has a Keep the furniture the same switch that is off by default, saved and shown again', async () => {
+      window.eval("go('brief')");
+      await waitFor(() => $('#brief-setlock'), 'the brief');
+      assert.strictEqual($('#brief-setlock').checked, false);
+      assert(($('#brief-setlock').labels || []).length > 0, 'it has a label');
+      $('#brief-setlock').checked = true; fire($('#brief-setlock'), 'change');
+      click(byText('button', 'Save brief'));
+      await waitFor(async () => (await project()).brief.set_lock === true && S().p.brief.set_lock === true, 'the switch to be saved');
+      window.eval("go('brief')");
+      await waitFor(() => $('#brief-setlock') && $('#brief-setlock').checked, 'the switch to show on');
+      $('#brief-setlock').checked = false; fire($('#brief-setlock'), 'change');
+      click(byText('button', 'Save brief'));
+      await waitFor(async () => (await project()).brief.set_lock === false, 'the switch to go off');
+    });
     await check('the Brief has a Comedy switch that sets the style, and clearing it goes back to a normal style', async () => {
       window.eval("go('brief')");
       await waitFor(() => $('#brief-comedy'), 'the brief');

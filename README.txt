@@ -412,3 +412,11 @@ Measured on 2 CPUs, 3 scenes, silent voice:
   1080x1920  47 -> 35 ms/frame (1.37x -> 1.06x real time); light overhead 40 -> 14 ms
 What is left: the blur on the speaking character, resize, paste and the ffmpeg encode.
 Rendering on several cores or on a GPU is not done (open decision D3).
+
+Set lock and role check (reference quality, step 3)
+---------------------------------------------------
+tests/test_set_lock.py covers the brief option `set_lock` (core/set_dressing.py: off by default, validated by the API, plan hash and
+"stale" follow it, signs and moving objects are never carried, the back row stays within its limit, a new place starts empty).
+Reviewer: new warning `role_changes_character` when the lines of one role are given to different characters.
+Fix: a room whose painter is missing is drawn as the bazaar, so it drifts like the bazaar (core/storybook.py layer_background);
+before, the "unknown location falls back" test failed on c041486.

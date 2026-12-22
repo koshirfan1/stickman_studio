@@ -525,7 +525,7 @@ class StorybookRenderer(Renderer):
         bg = self.bg(look)
         bw_, bh_ = bg.size
         loc = look.location if isinstance(look, scn.Look) else (look[0] if isinstance(look, (tuple, list)) else None)
-        if scn.is_indoor(loc):            # a room stays put: same wall and furniture in every shot and every cut (the picture is cropped from its middle)
+        if scn.is_indoor(loc) and scn.has_painter(loc):            # a room stays put: same wall and furniture in every shot and every cut (the picture is cropped from its middle)
             ox, oy = (bw_ - self.W) // 2, (bh_ - self.H) // 2
             return bg.crop((ox, oy, ox + self.W, oy + self.H))
         ox = int(clamp01(.5 + .5 * math.sin(now * .25)) * (bw_ - self.W))

@@ -211,6 +211,18 @@ def _look_issues(add, shots, windows, drawn):
                     "Give the lines to a character drawn by code or remove it.", "static_character_beat")
 
 
+def _cast_issues(add, lines):
+    """A role is one character for the whole video: if the lines of one role are given to different characters, the viewer sees a new person."""
+    who = {}
+    for ln in lines.values():
+        role, speaker = (ln.get("role") or "").strip().lower(), ln.get("speaker")
+        if role and speaker:
+            who.setdefault(role, {}).setdefault(speaker, ln["id"])
+    for role, speakers in who.items():
+        if len(speakers) > 1:
+            add("warn", list(speakers.values())[1], f"The role '{role}' is played by {' and '.join(speakers)}: one role should keep one character in the whole video.", "role_changes_character")
+
+
 def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0, timing=None, style=None):
     """-> {"ok": bool, "issues": [{"level": "error|warn", "code", "where", "message", "fix"?}], "summary": {...}}
     `drawn` = what the renderer can draw ({"location": set, "prop": set}); asked of the renderer when not given.
@@ -296,6 +308,7 @@ def review(script, shots_doc, drawn=None, size=None, cap_scale=1.0, timing=None,
     _motion_issues(add, shots, windows)
     _comedy_issues(add, shots, windows, style)
     _look_issues(add, shots, windows, drawn)
+    _cast_issues(add, lines)
     if size:
         try:
             _layout_issues(add, lines, shots, tuple(int(v) for v in size), cap_scale)
