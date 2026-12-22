@@ -45,8 +45,25 @@ def plain(props):
     return [p for p in props or () if isinstance(p, str)]
 
 
+def is_slot(p):
+    """True for a back-row prop pinned to one place by the set lock: {"id": ..., "slot": n} (core/set_dressing.py).
+    A plan never carries this: clean_object() does not keep a "slot" key."""
+    return isinstance(p, dict) and isinstance(p.get("slot"), int)
+
+
 def objects(props):
-    return [p for p in props or () if isinstance(p, dict)]
+    return [p for p in props or () if isinstance(p, dict) and not is_slot(p)]
+
+
+def back_row(props, count):
+    """[(slot, id)] for the back-row props of a shot. Pinned entries keep their slot. Plain ids are handed out by size:
+    the smallest prop gets the best-seen spot (a book hidden behind a character is lost); tall props show anyway."""
+    from core.assets import prop_art
+    pinned = [(p["slot"], prop_id(p)) for p in props or () if is_slot(p) and 0 <= p["slot"] < count]
+    if pinned:
+        return sorted(pinned)
+    shown = sorted(list(dict.fromkeys(plain(props)))[:count], key=lambda p: prop_art.SIZES.index(prop_art.size_of(p)))
+    return list(enumerate(shown))
 
 
 def _num(v, lo, hi):

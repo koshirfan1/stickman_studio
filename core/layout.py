@@ -70,12 +70,11 @@ def caption_box(text, size, cap_scale=1.0):
 
 def prop_boxes(props, size):
     """[{"id", "box"}] for the props of a shot that have a drawing, placed exactly like StorybookRenderer.layer_props."""
-    from core.assets import prop_art
+    from core import props_plan
     W, H = size
     R = _renderer(W, H)
     out = []
-    shown = sorted(list(dict.fromkeys(p for p in props or () if isinstance(p, str)))[:len(sb.PROP_SLOTS)], key=lambda p: prop_art.SIZES.index(prop_art.size_of(p)))
-    for k, pid in enumerate(shown):
+    for k, pid in props_plan.back_row(props, len(sb.PROP_SLOTS)):
         pic = R._prop_picture(pid)
         if pic is None:
             continue

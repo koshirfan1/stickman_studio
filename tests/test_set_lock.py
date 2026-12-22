@@ -5,8 +5,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from PIL import Image
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core import engine, set_dressing
+from core import engine, props_plan, set_dressing
+from core import scene as scn
 from core.agents import pipeline, reviewer, vocab
 
 
@@ -117,6 +120,76 @@ class Roles(unittest.TestCase):
 
     def test_lines_without_a_role_are_not_checked(self):
         self.assertEqual(self.issues([{"id": 1, "speaker": "chacha", "text": "x"}, {"id": 2, "speaker": "gulu", "text": "y"}]), [])
+
+
+class Slots(unittest.TestCase):
+    """A locked room keeps each prop in its place, not only in the picture."""
+    BIG, SMALL = "prop.auto_rickshaw", "prop.bucket"
+
+    def where(self, props):
+        from core import layout
+        return {p["id"]: p["box"] for p in layout.prop_boxes(props, (360, 640))}
+
+    def test_a_prop_does_not_move_when_another_joins_the_room(self):
+        got = set_dressing.locked_slots([S("kitchen", [self.BIG]), S("kitchen", [self.SMALL]), S("kitchen", [])])
+        first = self.where(got[0])[self.BIG]
+        self.assertEqual(self.where(got[1])[self.BIG], first)
+        self.assertEqual(self.where(got[2])[self.BIG], first)
+        self.assertEqual(self.where(got[2])[self.SMALL], self.where(got[1])[self.SMALL])
+
+    def test_the_first_shot_of_a_room_looks_like_it_did_without_the_lock(self):
+        got = set_dressing.locked_slots([S("kitchen", [self.BIG, self.SMALL])])
+        self.assertEqual(self.where(got[0]), self.where([self.BIG, self.SMALL]))
+
+    def test_placed_objects_are_left_alone(self):
+        sign = {"id": "prop.sign", "text": "SALE", "x": .5, "y": .5, "height": .2}
+        got = set_dressing.locked_slots([S("kitchen", [self.BIG, sign])])
+        self.assertEqual(props_plan.objects(got[0]), [sign])
+
+    def test_a_full_room_gives_the_dropped_props_slot_to_the_newcomer(self):
+        names = ["prop.table", "prop.chair", "prop.auto_rickshaw", "prop.wall_clock", "prop.bucket"]
+        got = set_dressing.locked_slots([S("kitchen", [n]) for n in names])
+        before, after = self.where(got[3]), self.where(got[4])
+        self.assertEqual(len(after), 4)
+        for name in ("prop.chair", "prop.auto_rickshaw", "prop.wall_clock"):
+            self.assertEqual(after[name], before[name], name)
+
+    def test_the_renderer_draws_the_kept_prop_on_the_same_pixels(self):
+        from core.storybook import StorybookRenderer
+        R = StorybookRenderer(360, 640, "", "", False, {"look": "storybook"}, 1.0)
+        got = set_dressing.locked_slots([S("kitchen", [self.BIG]), S("kitchen", [self.SMALL])])
+        area = tuple(int(v) for v in self.where(got[0])[self.BIG])
+        right_of_newcomer = int(self.where(got[1])[self.SMALL][2]) + 1             # leave out where the two overlap
+        area = (max(area[0], right_of_newcomer), area[1], area[2], area[3])
+        def draw(props):
+            return R.layer_props(Image.new("RGB", (360, 640)), scn.Look("kitchen", "day", "clear"), 0.0, props).crop(area).tobytes()
+        self.assertEqual(draw(got[0]), draw(got[1]))
+
+
+class Pictures(unittest.TestCase):
+    """The pictures in the app show what the video will show."""
+    def test_thumbnails_follow_the_lock(self):
+        from backend import api, studio
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["STICKMAN_PROJECTS"] = os.path.join(tmp, "projects")
+            self.addCleanup(os.environ.pop, "STICKMAN_PROJECTS", None)
+            old = api.CFG_FILE; api.CFG_FILE = os.path.join(tmp, "config.json")
+            self.addCleanup(setattr, api, "CFG_FILE", old)
+            c = api.app.test_client()
+            pid = c.post("/v2/projects", json={"script": "Chacha: Salam.\nGulu: Kya haal?", "name": "T"}).get_json()["id"]
+            d = studio._dir(pid)
+            pipeline.run_step(d, "script"); pipeline.run_step(d, "shots")
+            shots = pipeline.read(d, "shots.json")
+            first = shots["shots"][0]
+            shots["shots"] = [dict(first, id="s01", line_ids=[1], location="kitchen", props=["prop.table"]),
+                              dict(first, id="s02", line_ids=[2], location="kitchen", props=[])]
+            pipeline._write(d, "shots.json", shots)
+            thumbs = lambda: c.post(f"/v2/projects/{pid}/thumbs", json={}).get_json()["thumbs"]["s02"]
+            preview = lambda: c.post(f"/v2/projects/{pid}/preview", json={"shot": "s02"}).get_json()["thumb"]
+            off, off_preview = thumbs(), preview()
+            self.assertEqual(c.put(f"/v2/projects/{pid}/brief", json={"set_lock": True}).status_code, 200)
+            self.assertNotEqual(thumbs(), off)
+            self.assertNotEqual(preview(), off_preview)
 
 
 if __name__ == "__main__":

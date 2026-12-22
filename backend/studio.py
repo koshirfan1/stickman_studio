@@ -18,7 +18,7 @@ from core.agents.schemas import SchemaError
 from core.assets import prop_art
 from core.assets.registry import LIBRARY_ROOT, AssetRegistry
 from core.project import format as pfmt
-from core import comedy, direction, face, fx, gesture, light, props_plan, sfx, sign_art, tts_eleven, voice_casting, voice_library, voice_lines, voice_timing
+from core import comedy, direction, face, fx, gesture, light, props_plan, set_dressing, sfx, sign_art, tts_eleven, voice_casting, voice_library, voice_lines, voice_timing
 from core.agents import voice_caster
 from core.character_profiles import load_profiles, voice_route
 
@@ -490,7 +490,8 @@ def _png(img, fmt="PNG", **kw):
     return f"data:image/{mime};base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def _shot_pictures(script, shots, size, captions, only=None, fmt="JPEG"):
+def _shot_pictures(script, shots, size, captions, only=None, fmt="JPEG", room=None):
+    """`room` = the props of each shot id when the set lock is on (see _room_props); the pictures then match the video."""
     from core import engine
     R = engine.make_renderer(size[0], size[1], "", "", captions, {"look": "storybook"})
     order, by_id, out = list(vocab.CAST), {ln["id"]: ln for ln in script["lines"]}, {}
@@ -503,11 +504,19 @@ def _shot_pictures(script, shots, size, captions, only=None, fmt="JPEG"):
         cast_present = sh.get("cast_present") or []
         custom_cast = (() if sh.get("cast") == [] and not cast_present else
                        tuple(cast_present) if any(cid not in ("chacha", "gulu", "khala") for cid in cast_present) else None)
-        img = R.frame(40, props_plan.first_moment(sh.get("props"), 1.3), .7, sh.get("talk") is not False, vocab.to_engine_theme(sh["time"], sh["weather"]), text,
+        props = room.get(sh["id"], sh.get("props")) if room else sh.get("props")
+        img = R.frame(40, props_plan.first_moment(props, 1.3), .7, sh.get("talk") is not False, vocab.to_engine_theme(sh["time"], sh["weather"]), text,
                       engine.POSES.get(vocab.to_engine_pose(sh["emotion"]), "n"), 0, order.index(sh["speaker"]),
-                      (sh["location"], sh["time"], sh["weather"]), tuple(sh.get("props") or ()), custom_cast)
+                      (sh["location"], sh["time"], sh["weather"]), tuple(props or ()), custom_cast)
         out[sh["id"]] = _png(img, fmt, **({"quality": 82} if fmt == "JPEG" else {}))
     return out
+
+
+def _room_props(d, shots):
+    """{shot id: props} with the room's furniture kept in place, or None when the brief's set lock is off."""
+    if not pipeline.project_set_lock(d):
+        return None
+    return {sh["id"]: props for sh, props in zip(shots, set_dressing.locked_slots(shots))}
 
 
 @bp.post("/projects/<pid>/thumbs")
@@ -517,11 +526,12 @@ def thumbs(pid):
     if not (script and shots):
         return jsonify({"thumbs": {}})
     art = prop_art.fingerprint([p for s in shots["shots"] for p in props_plan.ids(s.get("props"))])    # a redrawn prop changes the pictures
-    key = (pid, pipeline._hash(script["lines"], shots["shots"], art))
+    room = _room_props(d, shots["shots"])
+    key = (pid, pipeline._hash(script["lines"], shots["shots"], art, room))
     if key not in _THUMBS:
         if len(_THUMBS) > 24:
             _THUMBS.clear()
-        _THUMBS[key] = _shot_pictures(script, shots["shots"], THUMB_SIZE, False)
+        _THUMBS[key] = _shot_pictures(script, shots["shots"], THUMB_SIZE, False, room=room)
     return jsonify({"thumbs": _THUMBS[key]})
 
 
@@ -542,8 +552,9 @@ def preview_shot(pid):
     for k, allowed in (("time", vocab.TIMES), ("weather", vocab.WEATHERS), ("emotion", vocab.EMOTIONS)):
         if shot[k] not in allowed:
             raise ValueError(f"Unknown {k} '{shot[k]}'")
-    pics = _shot_pictures(script, [shot], (360, 640), bool(data.get("captions", True)), fmt="PNG")
-    thumb = _shot_pictures(script, [shot], THUMB_SIZE, False)
+    room = _room_props(d, [shot if s["id"] == sid else s for s in shots["shots"]])      # the lock needs the shots before it
+    pics = _shot_pictures(script, [shot], (360, 640), bool(data.get("captions", True)), fmt="PNG", room=room)
+    thumb = _shot_pictures(script, [shot], THUMB_SIZE, False, room=room)
     return jsonify({"image": pics[sid], "thumb": thumb[sid]})
 
 

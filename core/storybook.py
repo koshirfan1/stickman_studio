@@ -545,18 +545,17 @@ class StorybookRenderer(Renderer):
         freely (core/props_plan.py). A prop with no drawing is skipped."""
         if not props:
             return img
-        plain = [p for p in props if isinstance(p, str)]
-        if plain:
-            img = self._layer_slot_props(img, look, plain)
-        free = [p for p in props if isinstance(p, dict)]
+        from core import props_plan
+        row = [p for p in props if isinstance(p, str) or props_plan.is_slot(p)]
+        if row:
+            img = self._layer_slot_props(img, look, row)
+        free = props_plan.objects(props)
         return self._layer_free_props(img, look, now, free) if free else img
 
     def _layer_slot_props(self, img, look, props):
-        from core.assets import prop_art
+        from core import props_plan
         items = []
-        # the smallest prop gets the best-seen spot (a book hidden behind a character is lost); tall props show anyway
-        shown = sorted(list(dict.fromkeys(props))[:len(PROP_SLOTS)], key=lambda p: prop_art.SIZES.index(prop_art.size_of(p)))
-        for k, pid in enumerate(shown):
+        for k, pid in props_plan.back_row(props, len(PROP_SLOTS)):
             pic = self._prop_picture(pid)
             if pic is not None:
                 items.append((PROP_SLOTS[k][1], PROP_SLOTS[k][0], pic))

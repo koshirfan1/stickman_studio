@@ -43,15 +43,18 @@ Ye guide bilkul seedhe aur aasaan alfaaz mein batati hai ke aap **aaj** is proje
 ### Agay Code Mein Kya Fix Karwana Hai (Exact Priority Order)
 Reference video (`Recording_2026-12-19_131538.mp4`) jaisi quality ke liye agle agent se **sirf is tarteeb (1 -> 4)** mein kaam karwayein:
 
-#### Phase 1 — Jo Engine Mein Ban Chuka Hai Use UI Mein Laana (**Step 8**)
-- **Masla:** `core/face.py` (12 emotions/expressions), `core/gesture.py` (6 hand poses), aur `core/light.py` (TV ki blue glow + floor light beam + dark room) backend mein ban chuke hain, lekin Studio UI screens mein inke buttons/controls abhi nahi hain.
+#### Phase 1 — Jo Engine Mein Ban Chuka Hai Use UI Mein Laana (**Step 8**) — DONE
+- **Ho chuka hai:** Scenes mein "Look: faces, hands and light" controls, Brief mein "Expressive faces", Director v2 prompts (`core/direction.py`), Reviewer checks, aur `test_sfx.py::test_cues_mix_over_music_too` ka fix (cue shot ke andar `at: 1.5` par).
+- Purani details (reference ke liye): `core/face.py` (12 emotions/expressions), `core/gesture.py` (6 hand poses), aur `core/light.py` (TV ki blue glow + floor light beam + dark room) backend mein ban chuke hain, lekin Studio UI screens mein inke buttons/controls abhi nahi hain.
 - **Kaam:**
   1. Studio UI ke Brief & Scenes cards mein **Faces**, **Gestures**, aur **Light** ke controls add karwana.
   2. Director v2 aur Reviewer prompts mein in fields ko activate karwana taake AI khud scenes mein `expression`, `gesture`, aur `light` lagaye.
   3. `tests/test_sfx.py` ka 1 failing test (`test_cues_mix_over_music_too`) fix karwana.
 
-#### Phase 2 — Consistent Background & Set Locking
-- **Masla:** `StorybookRenderer.layer_background()` mein background `math.sin` se drift karta rehta hai aur har shot mein AI `props` naye sire se likhta hai, jisse fridge/table/TV apni jagah badal lete hain.
+#### Phase 2 — Consistent Background & Set Locking — DONE (tests chalana baaki)
+- **Ho chuka hai:** `scene.INDOOR` kamron mein background drift band (`layer_background`; painter na ho to bazaar ki tarah drift). Brief ka `set_lock` switch (default off): `core/set_dressing.py` ek location ke plain props aage carry karta hai aur `locked_slots()` har prop ko apna slot deta hai. Thumbnails/preview bhi lock follow karte hain. Tests: `tests/test_set_lock.py`, `tests/test_render_layers.py`, `tests/ui/run.js`.
+- Purani details (reference ke liye):
+- **Masla (purana):** `StorybookRenderer.layer_background()` mein background `math.sin` se drift karta rehta hai aur har shot mein AI `props` naye sire se likhta hai, jisse fridge/table/TV apni jagah badal lete hain.
 - **Kaam:**
   1. Indoor/set shots par background sine-drift band karke **world-space canvas** par room + furniture props anchor karwana.
   2. **Persistent Set Dressing:** ek location ke props/furniture ko project state mein lock rakhna taake close-up/medium cuts mein room bilkul same rahe.
@@ -83,4 +86,4 @@ Reference video (`Recording_2026-12-19_131538.mp4`) jaisi quality ke liye agle a
 
 Jab aap agle agent se kaam shuru karwana chahein, toh sirf ye line likh dein:
 
-> `PROJECT_GUIDE.md` parho aur **Phase 1** (Step 8 UI for Faces/Gestures/Light + `test_sfx.py` fix) implement karo. Edge TTS removed hai, aur koi bara model download nahi karna.
+> `PROJECT_GUIDE.md` parho aur **Phase 3** (Parametric 2D Character Rig) implement karo. Edge TTS removed hai, aur koi bara model download nahi karna.

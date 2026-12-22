@@ -362,7 +362,7 @@ def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True, faces=False, se
             by_shot[lid] = sh
     order = list(vocab.CAST)
     scenes = []
-    kept = ({id(sh): p for sh, p in zip(shots_doc["shots"], set_dressing.locked_props(shots_doc["shots"]))}
+    kept = ({id(sh): p for sh, p in zip(shots_doc["shots"], set_dressing.locked_slots(shots_doc["shots"]))}
             if set_lock else {})
     for ln in script["lines"]:
         sh = by_shot.get(ln["id"])
