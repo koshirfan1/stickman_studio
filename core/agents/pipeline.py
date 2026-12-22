@@ -13,7 +13,7 @@ and editing script.json re-plans the shots but does not re-write the script.
 import os
 
 from core import props_plan, voice_timing
-from core import camera as camera_mod, comedy, face as face_mod
+from core import camera as camera_mod, comedy, face as face_mod, set_dressing
 from core.agents import SCHEMA_VERSION, asset_builder, director, director_v2, llm, offline, reviewer, schemas, script_writer, vocab
 from core.assets import prop_art
 from core.project import format as fmt
@@ -343,7 +343,15 @@ def project_faces(project_dir):
         return False
 
 
-def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True, faces=False):
+def project_set_lock(project_dir):
+    """True when the brief keeps a room's furniture from shot to shot (`set_lock: true`); off by default, so older projects do not change."""
+    try:
+        return (read(project_dir, "brief.json") or {}).get("set_lock") is True
+    except fmt.ProjectFileError:
+        return False
+
+
+def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True, faces=False, set_lock=False):
     """v2 plan -> the scene list core.engine.generate() understands (theme/pose/speaker per line).
 
     Today's renderer knows 3 themes, 3 poses and 3 speakers (the storybook cast), so richer data is mapped down.
@@ -354,6 +362,8 @@ def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True, faces=False):
             by_shot[lid] = sh
     order = list(vocab.CAST)
     scenes = []
+    kept = ({id(sh): p for sh, p in zip(shots_doc["shots"], set_dressing.locked_props(shots_doc["shots"]))}
+            if set_lock else {})
     for ln in script["lines"]:
         sh = by_shot.get(ln["id"])
         if sh is None:
@@ -388,18 +398,18 @@ def to_engine_scenes(script, shots_doc, mouth="audio", sfx=True, faces=False):
             scene["transition"] = "slide"                  # only the shot's first line, only when asked: older plans stay as they were
         if camera_mod.active(sh.get("camera")):          # medium and wide standing still are today's picture: nothing is written
             scene["camera"], scene["shot"] = dict(sh["camera"]), sh["id"]
-        drawn = [p for p in sh.get("props") or [] if props_plan.is_sign(p) or prop_art.has_art(props_plan.prop_id(p))]
+        drawn = [p for p in kept.get(id(sh), sh.get("props")) or [] if props_plan.is_sign(p) or prop_art.has_art(props_plan.prop_id(p))]
         if drawn:   # only props with a drawing change the picture; `prop_art` makes a redrawn prop count as a change
             scene["props"], scene["prop_art"] = drawn, prop_art.fingerprint(props_plan.ids(drawn))
         scenes.append(scene)
     return scenes
 
 
-def plan_hash(script, shots_doc, mouth="audio", sfx=True, faces=False):
+def plan_hash(script, shots_doc, mouth="audio", sfx=True, faces=False, set_lock=False):
     """Fingerprint of everything that changes the picture or the words of a video (None if the plan cannot be rendered yet).
     A render whose fingerprint differs from the current plan is out of date."""
     try:
-        return _hash(to_engine_scenes(script, shots_doc, mouth, sfx, faces), script.get("title"), script.get("subtitle"))
+        return _hash(to_engine_scenes(script, shots_doc, mouth, sfx, faces, set_lock), script.get("title"), script.get("subtitle"))
     except (KeyError, ValueError, TypeError, RuntimeError):
         return None
 
@@ -424,7 +434,8 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
     sfx_on, sfx_vol = project_sfx(project_dir)
     faces_on = project_faces(project_dir)
     loudness = project_loudness(project_dir)
-    scenes = to_engine_scenes(script, shots, mouth, sfx_on, faces_on)
+    set_lock = project_set_lock(project_dir)
+    scenes = to_engine_scenes(script, shots, mouth, sfx_on, faces_on, set_lock)
     has_sfx = any(sc.get("sfx") for sc in scenes)
     if not duration:
         duration = max(6.0, round(sum(len(sc["text"].split()) for sc in scenes) / 2.5, 1))
@@ -447,5 +458,5 @@ def render(project_dir, out=None, voice="silent", duration=None, size=(720, 1280
         scenes=scenes, style={"look": look}, music=music, music_vol=float(music_vol), cap_scale=float(cap_scale),
         tts_cfg=tts_cfg, use_whisper=False, sfx_vol=sfx_vol, **({"loudness": loudness} if loudness is not None else {}))
     fmt.mark_step_done(project_dir, "render", h, "engine",
-                       extra={"out": path, "message": msg, "plan": plan_hash(script, shots, mouth, sfx_on, faces_on)})
+                       extra={"out": path, "message": msg, "plan": plan_hash(script, shots, mouth, sfx_on, faces_on, set_lock)})
     return {"status": "done", "output": path, "message": msg}

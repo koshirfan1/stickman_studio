@@ -65,12 +65,13 @@ ST.brief = function brief(root) {
   const comedy = h('input', { type: 'checkbox', id: 'brief-comedy', checked: comedyOn });
   comedy.onchange = () => { style.disabled = comedy.checked; };
   const faces = h('input', { type: 'checkbox', id: 'brief-faces', checked: b.faces === 'expressive' });
+  const setLock = h('input', { type: 'checkbox', id: 'brief-setlock', checked: b.set_lock === true });
   const mins = h('input', { class: 'input', type: 'number', min: 0.5, max: 30, step: 0.5, value: b.minutes });
   const notes = h('textarea', { class: 'textarea', rows: 2, dir: 'auto', value: b.notes || '', placeholder: 'For example: keep it funny, end with a question.' });
   const save = h('button', { class: 'btn primary', type: 'button' }, 'Save brief');
   save.onclick = () => busy(save, 'Saving...', async () => {
     const was = stepState('script');
-    const p = await call(`/v2/projects/${S.pid}/brief`, 'PUT', { topic: topic.value, script: own.value, language: lang.value, style: comedy.checked ? 'comedy' : style.value, minutes: Number(mins.value), notes: notes.value, faces: faces.checked ? 'expressive' : 'natural' });
+    const p = await call(`/v2/projects/${S.pid}/brief`, 'PUT', { topic: topic.value, script: own.value, language: lang.value, style: comedy.checked ? 'comedy' : style.value, minutes: Number(mins.value), notes: notes.value, faces: faces.checked ? 'expressive' : 'natural', set_lock: setLock.checked });
     setProject(p);
     toast(p.steps.script.status === 'stale' && was !== 'stale' ? 'Brief saved. The script no longer matches it.' : 'Brief saved.');
   });
@@ -84,6 +85,8 @@ ST.brief = function brief(root) {
       h('span', { class: 'hint' }, 'The script is written as a short comedy (a hook, jokes that build, an end on the last punchline) and the director may add sound effects, zooms, shakes, pop-up words and signs. Your own script is never changed.')),
     h('div', { class: 'field' }, h('label', { class: 'check', for: 'brief-faces' }, faces, ' Expressive faces'),
       h('span', { class: 'hint' }, 'The mood of each shot shows on the face of Chacha, Gulu and Khala (eyes, brows and mouth), and the director may change a face or the hands on a beat, add a close-up and use light such as a TV glow. The other characters are still pictures: they keep their face.')),
+    h('div', { class: 'field' }, h('label', { class: 'check', for: 'brief-setlock' }, setLock, ' Keep the furniture the same'),
+      h('span', { class: 'hint' }, 'The furniture and objects of a room stay in every shot that follows in the same place, until the location changes. Signs and moving objects belong to their own shot only. Off: each shot shows only the props the director gave it.')),
     field('Extra instructions', notes)));
 };
 

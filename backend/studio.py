@@ -35,7 +35,7 @@ def _drawn():
 
 
 RENDER_LOOKS = ("storybook", "stickman")
-BRIEF_FIELDS = ("topic", "script", "language", "style", "minutes", "notes", "use_ai", "mode", "size", "platform", "mouth", "sfx", "sfx_vol", "faces", "loudness")
+BRIEF_FIELDS = ("topic", "script", "language", "style", "minutes", "notes", "use_ai", "mode", "size", "platform", "mouth", "sfx", "sfx_vol", "faces", "loudness", "set_lock")
 
 
 def register(app, host):
@@ -122,7 +122,7 @@ def view(d):
     if last.get("out"):
         render = {"out": last["out"], "exists": os.path.exists(last["out"]), "at": last.get("at"),
                   "message": last.get("message", ""),
-                  "stale": bool(script and shots and last.get("plan") != pipeline.plan_hash(script, shots, pipeline.project_mouth(d), pipeline.project_sfx(d)[0], pipeline.project_faces(d)))}
+                  "stale": bool(script and shots and last.get("plan") != pipeline.plan_hash(script, shots, pipeline.project_mouth(d), pipeline.project_sfx(d)[0], pipeline.project_faces(d), pipeline.project_set_lock(d)))}
     out = {"id": os.path.basename(d), "brief": _rd(d, "brief.json"), "script": script, "analysis": _rd(d, "analysis.json"),
            "shots": shots, "review": _rd(d, "review.json"), "steps": _step_states(d), "render": render}
     win = _windows(d, script, shots)
@@ -404,6 +404,8 @@ def put_brief(pid):
         raise ValueError("Faces must be 'natural' (the faces the characters always had) or 'expressive'.")
     if "loudness" in brief and not isinstance(brief["loudness"], bool):
         raise ValueError("Even loudness must be on (true) or off (false).")
+    if "set_lock" in brief and not isinstance(brief["set_lock"], bool):
+        raise ValueError("Keeping the furniture the same must be on (true) or off (false).")
     if "sfx" in brief and not isinstance(brief["sfx"], bool):
         raise ValueError("Sound effects must be on (true) or off (false).")
     if "sfx_vol" in brief and (isinstance(brief["sfx_vol"], bool) or not isinstance(brief["sfx_vol"], (int, float))
